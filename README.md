@@ -3,7 +3,7 @@
 > **AI-powered multi-platform creator intelligence, research, writing and publishing workspace.**  
 > **AI 全平台自媒体情报、选题、创作与排版工作台。**
 
-[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md)
+[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md)
 
 **Status: early development / RSS ingestion MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
@@ -69,7 +69,7 @@ python -m pip install .
 mediaforge
 ```
 
-当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；PyPI 发布和 Docker 镜像尚未发布。
+当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；GitHub Release 工作流已配置 wheel 和源码包构建，尚未发布版本标签或 PyPI 包。
 
 默认访问 `http://127.0.0.1:8765`。数据保存在项目目录 `data/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DB` 指定其他路径。
 
@@ -86,7 +86,15 @@ mediaforge
 - `GET /api/profile/analysis`
 - `POST /api/topics/generate` / `GET /api/topics`
 
-详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+Docker Compose 本地部署：
+
+```bash
+docker compose up --build
+```
+
+默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。若要远程访问，应先配置 HTTPS、身份认证和网络访问控制；当前版本不是多租户公网服务。
+
+详见 [docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
 
 ### 目录结构
 
