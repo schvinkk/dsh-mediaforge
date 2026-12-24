@@ -5,7 +5,7 @@
 
 [简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md)
 
-**Status: early development / MVP foundation.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
+**Status: early development / RSS ingestion MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
 ## 中文
 
@@ -39,9 +39,21 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - 第三方项目只在许可证允许的范围内复用代码/数据；所有借鉴、依赖、数据集和适配器在 [CREDITS.md](CREDITS.md) 明确署名。
 - AI 输出必须保留来源，标注不确定性，不编造热度、阅读量或事实。
 
+### 当前已实现（以代码和测试为准）
+
+- RSS 2.0 / Atom feed 解析与标准化。
+- URL canonicalization：移除常见追踪参数并按规范 URL 去重。
+- SQLite 本地持久化：来源元数据、内容摘要、作者和时间戳。
+- HTTP API：添加/列出来源、同步单个或全部来源、分页读取采集内容。
+- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果。
+- 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
+- GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵。
+
+**尚未实现**：账号文章导入与画像、趋势聚类和评分、AI 模型适配、选题工作流、多平台排版导出、发布接口、Skill 与 Web App 的双向工具调用。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
+
 ### 快速开始
 
-当前仓库处于 MVP 基础搭建阶段。运行最小本地服务：
+当前仓库包含可运行的 RSS 采集 MVP。运行本地服务：
 
 ```bash
 git clone https://github.com/schvinkk/dsh-mediaforge.git
@@ -49,7 +61,18 @@ cd dsh-mediaforge
 python -m mediaforge
 ```
 
-默认访问 `http://127.0.0.1:8765`。目前提供基础工作台与健康检查；热点源、AI 模型和发布平台连接器会按路线图逐步实现。详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+默认访问 `http://127.0.0.1:8765`。数据保存在项目目录 `data/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DB` 指定其他路径。
+
+添加公开 RSS/Atom 地址后，可在工作台点击「同步」或「同步全部来源」。也可调用：
+
+- `GET /api/health`
+- `GET /api/sources`
+- `POST /api/sources`，JSON: `{"name":"Example","url":"https://example.org/feed.xml"}`
+- `POST /api/sources/{id}/sync`
+- `POST /api/sources/sync`
+- `GET /api/items?limit=50&offset=0`
+
+详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ### 目录结构
 
