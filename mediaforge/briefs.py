@@ -32,7 +32,7 @@ class ResearchBriefBuilder:
             "score_breakdown": topic["score_breakdown"],
             "evidence_status": evidence_status,
             "source_count": len(source_names),
-            "evidence_count": len(evidence),
+            "evidence_count": topic["evidence_count"],
             "sources": evidence,
             "verification_checklist": [
                 "打开每个来源的原始页面，确认标题、发布时间和上下文。",
