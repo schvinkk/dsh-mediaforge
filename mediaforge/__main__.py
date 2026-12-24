@@ -11,7 +11,7 @@ from .ingestion import IngestionService
 from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
-from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant
+from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
 from .renderers import render_wechat_html
 from .storage import Database
