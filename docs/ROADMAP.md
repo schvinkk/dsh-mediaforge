@@ -20,7 +20,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
 - [x] Source-grounded Markdown research brief export with evidence links and verification checklist.
 - [x] Topic inbox with status filters and lifecycle actions (save, in progress, done, dismiss).
-- [ ] Automatic semantic account profile and writing-style analysis.
+- [x] Opt-in AI account profile suggestions from imported article samples; suggestions do not auto-save.
+- [ ] Deeper semantic account profile and writing-style model with evidence calibration.
 - [ ] Search, tagging and content calendar.
 - [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
 
