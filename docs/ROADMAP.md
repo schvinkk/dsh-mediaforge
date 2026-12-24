@@ -68,10 +68,12 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 ## Phase 5 — Universal Skill and DSH adapter
 
 - [x] Initial platform-agnostic Universal Skill instructions and examples (client conformance still pending).
-- [ ] Client compatibility notes for ChatGPT, Claude, Gemini, DeepSeek, Qwen, Doubao, Kimi, GLM and other compatible assistants.
-- [ ] Tool capability negotiation: distinguish instruction-only use from connected search/API tools.
-- [ ] Optional DSH plugin wrapping the same core API.
-- [ ] Conformance examples and manual compatibility test matrix.
+- [x] Initial local MCP host configuration notes for Claude Desktop, Cursor and VS Code; cloud-hosted clients still require an explicit trusted bridge.
+- [x] Skill capability negotiation distinguishes instruction-only, HTTP API and optional MCP tool-enabled modes.
+- [x] Optional standards-based MCP stdio adapter wrapping the same core API.
+- [ ] Optional DSH-native plugin wrapping the same core API.
+- [x] Automated in-memory MCP client test for tool discovery and calls.
+- [ ] Manual compatibility test matrix across supported AI hosts.
 
 **Acceptance:** the Skill remains useful as a portable instruction package even when no DSH plugin is installed. External actions are never claimed unless the active client actually provides the required tools.
 
