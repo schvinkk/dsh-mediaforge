@@ -82,6 +82,7 @@ $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
   if (files.length > 20) { $("#article-analysis").textContent = "一次最多导入 20 篇文章。"; return; }
+  if (files.reduce((sum, file) => sum + file.size, 0) > 3500000) { $("#article-analysis").textContent = "单次导入文件总大小不能超过 3.5 MB。"; return; }
   button.disabled = true;
   try {
     const articles = await Promise.all(files.map(async file => {
