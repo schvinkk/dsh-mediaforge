@@ -16,15 +16,15 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
 - [x] Import local articles (Markdown, HTML, TXT) with deduplication and local text statistics.
 - [ ] Export articles and support JSON import/export.
-- [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; article import pending).
+- [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; imported archive currently provides heuristic statistics only).
 - [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
 - [x] Source-grounded Markdown research brief export with evidence links and verification checklist.
 - [x] Topic inbox with status filters and lifecycle actions (save, in progress, done, dismiss).
 - [ ] Automatic semantic account profile and writing-style analysis.
 - [ ] Search, tagging and content calendar.
-- [ ] End-to-end tests using fixtures; no dependency on live platform scraping.
+- [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
 
-**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article export/JSON interchange and semantic profile analysis.
+**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, import an article archive, create an editable profile, generate multi-source topic candidates, manage topic status, export a source-grounded brief, and use an AI provider to create/edit/save a draft and platform variants. **Remaining acceptance:** article export/JSON interchange and semantic profile analysis.
 
 ## Phase 2 — Research and AI writing
 
@@ -35,7 +35,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [ ] AI-assisted research briefs with claim/evidence separation and counter-evidence.
 - [x] First AI-generated article draft and platform-specific Markdown variants.
 - [ ] Structured outlines, title alternatives, summaries and editorial template library.
-- [ ] Fact-check checklist, uncertainty labels and human approval checkpoints.
+- [x] Source verification checklist and explicit single-source/multi-source caveats in research briefs.
+- [ ] Claim-level fact-check automation and richer human approval checkpoints.
 - [ ] Prompt templates and reusable editorial workflows.
 
 **Acceptance:** generated drafts link back to source records; unsupported claims are flagged; model provider can be changed without changing the workflow.
@@ -45,9 +46,9 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Initial platform capability/output-contract registry for seven target platforms (exact platform limits and native markup remain to be verified).
 - [x] Basic safe WeChat HTML export for drafts/variants.
 - [ ] WeChat article themes, visual preview and official-editor validation.
-- [ ] Xiaohongshu carousel copy and image-card planning.
-- [ ] Douyin image-text copy and cover text.
-- [ ] Weibo, Baijiahao, Zhihu and Toutiao format profiles.
+- [x] AI Markdown variants for Xiaohongshu card scripts and Douyin image-text/storyboard copy.
+- [x] AI Markdown variants and output profiles for Weibo, Baijiahao, Zhihu and Toutiao.
+- [ ] Image generation, actual card layout and exportable asset packages.
 - [x] AI-assisted platform-specific Markdown variants stored against source drafts.
 - [ ] Cross-platform version comparison, reusable templates and final HTML/card export packages.
 
@@ -65,7 +66,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 5 — Universal Skill and DSH adapter
 
-- [ ] Complete platform-agnostic Skill instructions and examples.
+- [x] Initial platform-agnostic Universal Skill instructions and examples (client conformance still pending).
 - [ ] Client compatibility notes for ChatGPT, Claude, Gemini, DeepSeek, Qwen, Doubao, Kimi, GLM and other compatible assistants.
 - [ ] Tool capability negotiation: distinguish instruction-only use from connected search/API tools.
 - [ ] Optional DSH plugin wrapping the same core API.
