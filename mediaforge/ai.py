@@ -28,11 +28,15 @@ class AIConfig:
 
     @classmethod
     def from_env(cls) -> "AIConfig":
+        try:
+            timeout = float(os.environ.get("MEDIAFORGE_AI_TIMEOUT", "45"))
+        except ValueError:
+            timeout = 45.0
         return cls(
             base_url=os.environ.get("MEDIAFORGE_AI_BASE_URL", "").strip(),
             model=os.environ.get("MEDIAFORGE_AI_MODEL", "").strip(),
             api_key=os.environ.get("MEDIAFORGE_AI_API_KEY", ""),
-            timeout=float(os.environ.get("MEDIAFORGE_AI_TIMEOUT", "45")),
+            timeout=max(5.0, min(timeout, 120.0)),
             allow_local_http=os.environ.get("MEDIAFORGE_AI_ALLOW_LOCAL_HTTP", "").lower() in {"1", "true", "yes"},
         )
 
