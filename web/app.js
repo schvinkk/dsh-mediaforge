@@ -202,6 +202,20 @@ $("#generate-topics")?.addEventListener("click", async event => {
   } catch (error) { $("#topic-message").textContent = error.message; }
   finally { button.disabled = false; }
 });
+$("#import-opml")?.addEventListener("click", async event => {
+  const button = event.currentTarget; const file = $("#opml-file").files?.[0];
+  if (!file) { message("请先选择 OPML 文件。", true); return; }
+  if (file.size > 512 * 1024) { message("OPML 文件不能超过 512 KiB。", true); return; }
+  button.disabled = true;
+  try {
+    const result = await api("/api/sources/import-opml", {
+      method: "POST", body: JSON.stringify({ opml: await file.text() })
+    });
+    message(`发现 ${result.discovered} 个来源，新增 ${result.added} 个，重复 ${result.duplicates} 个。`);
+    await loadSources();
+  } catch (error) { message(error.message, true); }
+  finally { button.disabled = false; }
+});
 $("#source-form")?.addEventListener("submit", async event => {
   event.preventDefault();
   const button = event.submitter; button.disabled = true;
