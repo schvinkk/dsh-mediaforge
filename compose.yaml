@@ -7,7 +7,7 @@ services:
     container_name: dsh-mediaforge
     restart: unless-stopped
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
     environment:
       MEDIAFORGE_HOST: 0.0.0.0
       MEDIAFORGE_PORT: 8765
