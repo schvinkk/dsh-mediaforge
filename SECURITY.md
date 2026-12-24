@@ -16,15 +16,15 @@ Do not include API keys, session tokens, private article archives or personal in
 
 - The default Python server binds to 127.0.0.1.
 - Docker Compose binds its host port to 127.0.0.1 by default.
-- Public feed fetching rejects non-HTTP(S), localhost, private, loopback, link-local and reserved addresses; redirects are revalidated.
+- Public feed fetching rejects non-HTTP(S), localhost, private, loopback, link-local and reserved addresses. It validates every DNS answer and pins the outbound socket to a validated numeric IP; redirects are revalidated and environment proxies are disabled.
 - Feed response size and timeout limits plus per-host request spacing are applied.
 - AI API keys are read from environment variables and are not persisted in SQLite or returned by the status API.
 - Local article imports are stored in the local SQLite database.
 
 ## Known limitations
 
-- DNS validation and the subsequent HTTP connection are separate operations; DNS rebinding and other production-grade network isolation risks remain.
-- The local HTTP server has no user authentication or tenant isolation.
+- Docker Compose’s local-container exception assumes the host port mapping remains bound to `127.0.0.1`; changing it to a public interface requires removing the exception and configuring `MEDIAFORGE_AUTH_TOKEN`.
+- Loopback API requests validate Host and Origin headers to mitigate browser-based DNS rebinding. Non-loopback binds require `MEDIAFORGE_AUTH_TOKEN`; all API routes then require a Bearer token. Docker Compose has an explicit local-container exception because its published host port is pinned to `127.0.0.1`.
 - AI provider endpoints are configured by the local operator; generated text can still contain unsupported claims.
 - No social-platform publishing automation is enabled.
 
