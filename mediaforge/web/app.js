@@ -70,7 +70,30 @@ async function loadTopics() {
     row.append(heading, angle, why, source); return row;
   }));
 }
-async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics()]); }
+async function loadArticleAnalysis() {
+  const data = await api("/api/profile/analysis"); const a = data.analysis;
+  const el = $("#article-analysis");
+  if (!a.sample_count) { el.textContent = "尚未导入历史文章。"; return; }
+  const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
+  el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
+}
+async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis()]); }
+$("#import-articles")?.addEventListener("click", async event => {
+  const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
+  if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
+  if (files.length > 20) { $("#article-analysis").textContent = "一次最多导入 20 篇文章。"; return; }
+  button.disabled = true;
+  try {
+    const articles = await Promise.all(files.map(async file => {
+      if (file.size > 300000) throw new Error(file.name + " 超过 300 KB 限制。");
+      return { title: file.name.replace(/\.[^.]+$/, ""), content: await file.text() };
+    }));
+    const result = await api("/api/articles/import", { method: "POST", body: JSON.stringify({ articles }) });
+    $("#article-analysis").textContent = `收到 ${result.received} 篇，新增 ${result.inserted} 篇，重复 ${result.duplicates} 篇。`;
+    await loadArticleAnalysis();
+  } catch (error) { $("#article-analysis").textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("#profile-form")?.addEventListener("submit", async event => {
   event.preventDefault(); const button = event.submitter; button.disabled = true;
   const split = value => value.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean);
