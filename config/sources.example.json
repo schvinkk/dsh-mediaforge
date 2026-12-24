@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "policy": {
+    "public_sources_only": true,
+    "respect_robots_and_terms": true,
+    "max_requests_per_minute_per_host": 6,
+    "store_full_article_text_by_default": false
+  },
+  "sources": [
+    {
+      "id": "example-rss",
+      "name": "Example RSS feed",
+      "type": "rss",
+      "enabled": false,
+      "url": "https://example.com/feed.xml",
+      "notes": "Replace with a feed you are authorized to access."
+    }
+  ]
+}
