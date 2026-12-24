@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .ingestion import IngestionService
+from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant
