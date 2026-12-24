@@ -88,7 +88,8 @@ function renderDraft(draft, noticeText) {
       const label = document.createElement("b"); label.textContent = `平台版本 · ${select.options[select.selectedIndex].text}`;
       const variant = document.createElement("pre"); variant.textContent = result.variant.body_markdown;
       const variantNote = document.createElement("small"); variantNote.textContent = result.notice;
-      output.replaceChildren(label, variant, variantNote);
+      const exportVariant = document.createElement("a"); exportVariant.href = `/api/draft-variants/${result.variant.id}/export`; exportVariant.download = `mediaforge-${select.value}-${draft.id}.md`; exportVariant.textContent = "下载平台版本 Markdown";
+      output.replaceChildren(label, variant, variantNote, exportVariant);
     } catch (error) { $("#topic-message").textContent = error.message; }
     finally { variantButton.disabled = false; }
   });
