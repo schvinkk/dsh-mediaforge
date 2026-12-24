@@ -1,0 +1,60 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+from mediaforge.__main__ import Handler
+from mediaforge.ingestion import IngestionService
+from mediaforge.storage import Database
+
+
+class APIServerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        class TestServer(ThreadingHTTPServer):
+            daemon_threads = True
+        cls.server = TestServer(("127.0.0.1", 0), Handler)
+        cls.server.service = IngestionService(Database(":memory:"))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request_json(self, path, payload=None):
+        data = json.dumps(payload).encode() if payload is not None else None
+        req = Request(self.base + path, data=data,
+                      headers={"Content-Type": "application/json"} if data else {})
+        with urlopen(req, timeout=3) as response:
+            return response.status, json.loads(response.read().decode())
+
+    def test_add_source_and_list_sources(self):
+        status, result = self.request_json("/api/sources", {
+            "name": "Example", "url": "https://example.org/feed.xml"
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(result["source"]["name"], "Example")
+        _, listed = self.request_json("/api/sources")
+        self.assertEqual(len(listed["sources"]), 1)
+
+    def test_invalid_source_url_is_rejected(self):
+        req = Request(self.base + "/api/sources",
+                      data=json.dumps({"name": "bad", "url": "file:///etc/passwd"}).encode(),
+                      headers={"Content-Type": "application/json"})
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 400)
+
+    def test_items_endpoint(self):
+        _, result = self.request_json("/api/items?limit=10")
+        self.assertEqual(result["items"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
