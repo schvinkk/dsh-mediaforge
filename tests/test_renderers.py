@@ -24,7 +24,7 @@ class WeChatHTMLRendererTests(unittest.TestCase):
         self.assertNotIn('href="javascript:', result)
 
     def test_title_is_not_duplicated_when_body_starts_with_same_heading(self):
-        result = render_wechat_html("# Same title\\n\\nBody", "Same title")
+        result = render_wechat_html("# Same title\n\nBody", "Same title")
         self.assertEqual(result.count("<h1"), 1)
 
     def test_renders_code_fences_as_escaped_text(self):
