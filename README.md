@@ -44,12 +44,12 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - RSS 2.0 / Atom feed 解析与标准化。
 - URL canonicalization：移除常见追踪参数并按规范 URL 去重。
 - SQLite 本地持久化：来源元数据、内容摘要、作者和时间戳。
-- HTTP API：添加/列出来源、同步单个或全部来源、分页读取采集内容。
-- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果。
+- HTTP API：来源管理、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
+- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、生成规则选题。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
-- GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵。
+- GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现**：账号文章导入与画像、趋势聚类和评分、AI 模型适配、选题工作流、多平台排版导出、发布接口、Skill 与 Web App 的双向工具调用。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
+**尚未实现**：历史文章导入与自动画像、跨来源主题聚类/交叉验证、AI 模型适配、研究简报、多平台排版导出、发布接口、Skill 与 Web App 的双向工具调用。当前选题引擎仅为透明规则排序，不是 AI 语义分析，也不代表流量预测。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
 
 ### 快速开始
 
@@ -71,6 +71,8 @@ python -m mediaforge
 - `POST /api/sources/{id}/sync`
 - `POST /api/sources/sync`
 - `GET /api/items?limit=50&offset=0`
+- `GET /api/profile` / `PUT /api/profile`
+- `POST /api/topics/generate` / `GET /api/topics`
 
 详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
