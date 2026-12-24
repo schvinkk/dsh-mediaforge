@@ -257,6 +257,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
+            if path == "/api/profile/analyze":
+                client = OpenAICompatibleClient(AIConfig.from_env())
+                articles = self.server.service.db.get_creator_article_texts(10)
+                if not articles:
+                    return self._json(400, {"error": "Import creator-owned articles before profile analysis"})
+                suggestion = analyze_creator_profile(client, articles)
+                return self._json(200, {
+                    "suggestion": suggestion,
+                    "notice": "这是基于已导入文章的 AI 建议，不会自动覆盖账号画像；请核对后手动应用并保存。",
+                })
             if path == "/api/articles/import":
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
                 result = ArticleLibrary(self.server.service.db).import_articles(body.get("articles"))
