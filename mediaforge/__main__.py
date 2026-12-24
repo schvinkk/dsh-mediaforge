@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .ingestion import IngestionService
+from .articles import ArticleLibrary
 from .storage import Database
 from .topics import TopicEngine
 
@@ -19,6 +20,7 @@ HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
 DB_PATH = os.environ.get("MEDIAFORGE_DB", str(ROOT / "data" / "mediaforge.sqlite3"))
 MAX_REQUEST_BYTES = 64 * 1024
+MAX_IMPORT_REQUEST_BYTES = 2 * 1024 * 1024
 
 
 class MediaForgeHTTPServer(ThreadingHTTPServer):
@@ -44,13 +46,13 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")
 
-    def _read_json(self) -> dict:
+    def _read_json(self, max_bytes: int = MAX_REQUEST_BYTES) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
             raise ValueError("Invalid Content-Length") from exc
-        if length <= 0 or length > MAX_REQUEST_BYTES:
-            raise ValueError("Request body must be between 1 byte and 64 KiB")
+        if length <= 0 or length > max_bytes:
+            raise ValueError(f"Request body must be between 1 byte and {max_bytes} bytes")
         raw = self.rfile.read(length)
         try:
             value = json.loads(raw.decode("utf-8"))
@@ -67,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
                 "stage": "rss-ingestion-mvp",
-                "capabilities": ["rss_atom_ingestion", "sqlite_persistence", "creator_profile", "rule_based_topics"],
+                "capabilities": ["rss_atom_ingestion", "sqlite_persistence", "creator_profile", "rule_based_topics", "creator_article_import"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
@@ -75,6 +77,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
             return self._json(200, {"topics": self.server.service.db.list_topics()})
+        if path == "/api/articles":
+            return self._json(200, {"articles": self.server.service.db.list_creator_articles()})
+        if path == "/api/profile/analysis":
+            return self._json(200, {"analysis": ArticleLibrary(self.server.service.db).analyze()})
         if path == "/api/items":
             params = parse_qs(parsed.query)
             try:
@@ -113,6 +119,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
+            if path == "/api/articles/import":
+                body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
+                result = ArticleLibrary(self.server.service.db).import_articles(body.get("articles"))
+                return self._json(201, result)
             if path == "/api/sources":
                 body = self._read_json()
                 source = self.server.service.add_source(
