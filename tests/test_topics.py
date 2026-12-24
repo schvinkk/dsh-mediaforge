@@ -46,6 +46,25 @@ class TopicEngineTests(unittest.TestCase):
         self.assertEqual(engine.generate()["inserted"], 1)
         self.assertEqual(engine.generate()["inserted"], 0)
 
+    def test_similar_stories_cluster_and_retain_multiple_sources(self):
+        source = self.db.add_source("Second AI News", "https://another.example/feed.xml")
+        self.db.save_items(source["id"], [{
+            "title": "OpenAI 新一代 GPT 模型正式发布",
+            "url": "https://another.example/story",
+            "canonical_url": "https://another.example/story",
+            "summary": "大模型和 Agent 能力更新",
+            "author": "Reporter",
+            "published_at": "2026-12-25T11:00:00Z",
+            "fetched_at": "2026-12-25T11:00:00Z",
+            "content_hash": "c",
+        }])
+        result = TopicEngine(self.db).generate()
+        self.assertEqual(result["generated"], 1)
+        topic = self.db.list_topics()[0]
+        self.assertEqual(topic["evidence_count"], 2)
+        self.assertEqual(topic["evidence_source_count"], 2)
+        self.assertIn("2 个来源", topic["rationale"])
+
 
 if __name__ == "__main__":
     unittest.main()
