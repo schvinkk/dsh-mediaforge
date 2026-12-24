@@ -22,7 +22,14 @@ jobs:
       - name: Test
         run: python -m unittest discover -v
       - name: Validate JavaScript syntax
-        run: node --check web/app.js
+        run: node --check web/app.js && node --check mediaforge/web/app.js
+      - name: Check packaged assets match source assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for name in ("index.html", "app.js", "style.css"):
+              assert (Path("web") / name).read_bytes() == (Path("mediaforge/web") / name).read_bytes(), name
+          PY
       - name: Build wheel
         run: python -m pip wheel . --no-deps -w dist
       - name: Verify wheel contents and installed assets
@@ -37,4 +44,5 @@ jobs:
               assert "mediaforge/web/style.css" in names
           PY
           python -m pip install --no-deps --target .test-install dist/*.whl
-          PYTHONPATH=.test-install python -c "from mediaforge.__main__ import WEB; assert WEB.is_dir() and (WEB / 'index.html').is_file()"
+          cd /tmp
+          PYTHONPATH="$GITHUB_WORKSPACE/.test-install" python -c "from mediaforge.__main__ import WEB; assert WEB.is_dir() and (WEB / 'index.html').is_file()"
