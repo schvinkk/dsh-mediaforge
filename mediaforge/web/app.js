@@ -1,4 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
+let platformProfiles = [];
 const message = (text, isError = false) => {
   const el = $("#source-message");
   if (el) { el.textContent = text; el.className = isError ? "message error" : "message"; }
@@ -47,6 +48,37 @@ async function loadItems() {
     row.append(title, summary, meta); return row;
   }));
 }
+async function loadPlatforms() {
+  const data = await api("/api/platforms"); platformProfiles = data.platforms || [];
+}
+function renderDraft(draft, noticeText) {
+  const viewer = $("#draft-output"); viewer.replaceChildren();
+  const heading = document.createElement("b"); heading.textContent = draft.title;
+  const body = document.createElement("pre"); body.textContent = draft.body_markdown;
+  const note = document.createElement("small"); note.textContent = noticeText;
+  const controls = document.createElement("div"); controls.className = "variant-controls";
+  const select = document.createElement("select");
+  for (const profile of platformProfiles) {
+    const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.label; select.append(option);
+  }
+  const button = document.createElement("button"); button.type = "button"; button.textContent = "生成平台版本";
+  const output = document.createElement("div"); output.className = "variant-output";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const result = await api(`/api/drafts/${draft.id}/variants`, {
+        method: "POST", body: JSON.stringify({ platform: select.value })
+      });
+      const label = document.createElement("b"); label.textContent = `平台版本 · ${select.options[select.selectedIndex].text}`;
+      const variant = document.createElement("pre"); variant.textContent = result.variant.body_markdown;
+      const variantNote = document.createElement("small"); variantNote.textContent = result.notice;
+      output.replaceChildren(label, variant, variantNote);
+    } catch (error) { $("#topic-message").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  controls.append(select, button);
+  viewer.append(heading, controls, body, note, output);
+}
 async function loadAIStatus() {
   const data = await api("/api/ai/status"); const el = $("#ai-status");
   if (!el) return;
@@ -80,11 +112,7 @@ async function loadTopics() {
       draftButton.disabled = true;
       try {
         const result = await api("/api/drafts/generate", { method: "POST", body: JSON.stringify({ topic_id: topic.id }) });
-        const viewer = $("#draft-output"); viewer.replaceChildren();
-        const heading = document.createElement("b"); heading.textContent = result.draft.title;
-        const body = document.createElement("pre"); body.textContent = result.draft.body_markdown;
-        const note = document.createElement("small"); note.textContent = result.notice;
-        viewer.append(heading, body, note);
+        renderDraft(result.draft, result.notice);
         $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (error) { $("#topic-message").textContent = error.message; }
       finally { draftButton.disabled = false; }
@@ -99,7 +127,7 @@ async function loadArticleAnalysis() {
   const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
   el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
 }
-async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus()]); }
+async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms()]); }
 $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
