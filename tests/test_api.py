@@ -11,6 +11,8 @@ from urllib.error import HTTPError
 from mediaforge.__main__ import Handler
 from mediaforge.ingestion import IngestionService
 from mediaforge.storage import Database
+from mediaforge.ingestion import IngestionService
+from mediaforge.storage import Database
 
 
 class APIServerTests(unittest.TestCase):
@@ -29,6 +31,9 @@ class APIServerTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
+
+    def setUp(self):
+        self.server.service = IngestionService(Database(":memory:"))
 
     def request_json(self, path, payload=None):
         data = json.dumps(payload).encode() if payload is not None else None
