@@ -1,5 +1,6 @@
 import json
 import os
+from types import SimpleNamespace
 from unittest.mock import patch
 import threading
 import unittest
@@ -116,6 +117,32 @@ class APIServerTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as ctx:
                 urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 503)
+
+    def test_draft_generation_saves_model_output(self):
+        db = self.server.service.db
+        source = db.add_source("Draft source", "https://draft.example/feed.xml")
+        db.save_items(source["id"], [{
+            "title": "AI model launch",
+            "url": "https://draft.example/story",
+            "canonical_url": "https://draft.example/story",
+            "summary": "Source excerpt",
+            "author": "Publisher",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:00:00Z",
+            "content_hash": "draft-api-test",
+        }])
+        from mediaforge.topics import TopicEngine
+        TopicEngine(db).generate()
+        topic_id = db.list_topics()[0]["id"]
+        fake_client = SimpleNamespace(config=SimpleNamespace(model="mock-model"))
+        with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
+             patch("mediaforge.__main__.generate_article_draft", return_value="# Draft title\\n\\nDraft body"):
+            status, result = self.request_json("/api/drafts/generate", {"topic_id": topic_id})
+        self.assertEqual(status, 201)
+        self.assertEqual(result["draft"]["model"], "mock-model")
+        self.assertIn("Draft body", result["draft"]["body_markdown"])
+        _, drafts = self.request_json("/api/drafts")
+        self.assertGreaterEqual(len(drafts["drafts"]), 1)
 
 
 if __name__ == "__main__":
