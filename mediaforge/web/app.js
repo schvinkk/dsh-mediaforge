@@ -112,6 +112,7 @@ async function loadTopics() {
       draftButton.disabled = true;
       try {
         const result = await api("/api/drafts/generate", { method: "POST", body: JSON.stringify({ topic_id: topic.id }) });
+        await loadPlatforms();
         renderDraft(result.draft, result.notice);
         $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (error) { $("#topic-message").textContent = error.message; }
