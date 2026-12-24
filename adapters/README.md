@@ -1,0 +1,36 @@
+# Client and Runtime Adapters
+
+MediaForge has one portable Skill core and optional integrations.
+
+## Universal Skill
+
+The canonical instruction package is `skills/mediaforge/SKILL.md`. It is written to be portable across compatible AI assistants. It does not assume DSH, DeepSeek, a particular vendor, a specific tool schema, or a specific MCP server.
+
+A client can use it in either mode:
+
+- **Instruction-only mode:** the assistant follows the workflow using user-provided links, pasted text and files. It must disclose that live search, account access, image generation or publishing are unavailable when they are not exposed by the client.
+- **Tool-enabled mode:** the assistant may use that client's available search, browser, file, image, model or publishing tools, but only within actual permissions and user approval.
+
+## Client compatibility
+
+| AI environment | Intended use | Notes |
+|---|---|---|
+| ChatGPT | Import/use the Skill instructions where supported; use connected tools when available | Do not assume every account has the same connectors or actions. |
+| Claude | Use the Skill as project/custom instructions or a supported Skill package | Optional MCP tools are separate from the Skill. |
+| Gemini | Adapt the instructions to Gems or supported workflow features | Tool and file capabilities vary by product surface. |
+| DeepSeek | Paste or configure the Skill instructions in a compatible workflow | No DeepSeek-only dependency. |
+| Qwen / Tongyi | Use as assistant instructions or compatible agent workflow | Model/tool access depends on the host. |
+| Doubao | Use as assistant instructions or compatible agent workflow | Model/tool access depends on the host. |
+| Kimi | Use as assistant instructions or compatible agent workflow | Model/tool access depends on the host. |
+| GLM / Zhipu | Use as assistant instructions or compatible agent workflow | Model/tool access depends on the host. |
+| Other compatible assistants | Import the Markdown instructions and map available tools | Follow the capability negotiation rules in the Skill. |
+
+This is an intended compatibility matrix, not a claim that every client has been tested or supports a universal native Skill installer. Client-specific packaging and tests will be added and marked separately.
+
+## DSH plugin
+
+The DSH plugin is a separate adapter planned to call the same MediaForge core API. It is not the Skill itself and is not required by users of other AI assistants.
+
+## Website integration
+
+A website module will be built only after the standalone API and product are stable.
