@@ -96,7 +96,7 @@ Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, z
 
 AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PROVIDERS.md). The current adapter expects an OpenAI-compatible Chat Completions endpoint. Drafts and variants are saved locally and are never automatically published.
 
-## Local API security\n\nDefault local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are.\n\n## Request limits
+## Local API security\n\nDefault local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are. The bundled browser UI does not yet have a token-entry/session flow, so a remote browser session cannot use the API directly with this token mechanism; use an authenticated API client or keep the interactive UI on loopback until a proper browser authentication flow is implemented.\n\n## Request limits
 
 - Standard JSON API request: 64 KiB.
 - Article import request: 4 MiB; at most 20 articles and 1,000,000 total text characters.
