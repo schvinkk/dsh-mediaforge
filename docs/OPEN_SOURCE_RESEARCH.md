@@ -63,6 +63,7 @@ These are product hypotheses, not completed features. They must be validated wit
 
 Implemented in the repository today:
 - native RSS/Atom parsing and normalization;
+- first OpenAI-compatible AI writing adapter with environment-only credentials and local draft persistence;
 - SQLite source and content persistence;
 - public-feed URL validation, redirect checks, response-size and timeout limits, and per-host request spacing;
 - local creator article import and heuristic text statistics;
@@ -74,7 +75,7 @@ Not yet implemented:
 - broad social-platform trend APIs;
 - cross-source semantic clustering and corroboration;
 - semantic creator profile modeling;
-- AI provider adapters and research briefs;
+- provider-specific adapters for non-OpenAI-compatible APIs and AI-assisted research briefs;
 - multi-platform renderers and publishing integrations.
 
 No third-party project code has been copied into these implemented components.
