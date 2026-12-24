@@ -27,6 +27,7 @@ DB_PATH = os.environ.get("MEDIAFORGE_DB", str(DATA_DIR / "mediaforge.sqlite3"))
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
+MAX_OPML_REQUEST_BYTES = 600 * 1024
 
 
 class MediaForgeHTTPServer(ThreadingHTTPServer):
@@ -79,6 +80,9 @@ class Handler(BaseHTTPRequestHandler):
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
+        if path == "/api/sources/export-opml":
+            xml = render_opml(self.server.service.db.list_sources()).encode("utf-8")
+            return self._send(200, xml, "text/x-opml; charset=utf-8")
         if path == "/api/profile":
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
@@ -243,6 +247,21 @@ class Handler(BaseHTTPRequestHandler):
                 title = first_line.lstrip("# ").strip()[:300]
                 draft = self.server.service.db.save_draft(topic_id, title, draft_text, client.config.model)
                 return self._json(201, {"draft": draft, "notice": "AI 草稿必须逐条核实来源和事实；尚未发布。"})
+            if path == "/api/sources/import-opml":
+                body = self._read_json(MAX_OPML_REQUEST_BYTES)
+                entries = parse_opml(str(body.get("opml", "")))
+                added, skipped, errors = 0, 0, []
+                for entry in entries:
+                    try:
+                        self.server.service.add_source(entry["name"], entry["url"])
+                        added += 1
+                    except ValueError as exc:
+                        if "already exists" in str(exc):
+                            skipped += 1
+                        else:
+                            errors.append(str(exc)[:200])
+                return self._json(201, {"discovered": len(entries), "added": added,
+                                        "duplicates": skipped, "errors": errors[:20]})
             if path == "/api/sources":
                 body = self._read_json()
                 source = self.server.service.add_source(
