@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import hmac
+import ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -29,6 +31,22 @@ MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
 MAX_OPML_REQUEST_BYTES = 600 * 1024
+AUTH_TOKEN = os.environ.get("MEDIAFORGE_AUTH_TOKEN", "")
+
+
+def ensure_safe_bind(host: str, auth_token: str) -> None:
+    """Refuse network-wide binding unless an API bearer token is configured."""
+    if host == "localhost":
+        return
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = False
+    if not loopback and not auth_token.strip():
+        raise RuntimeError(
+            "Refusing non-loopback bind without MEDIAFORGE_AUTH_TOKEN. "
+            "Keep MEDIAFORGE_HOST on 127.0.0.1/::1 or configure a strong token."
+        )
 
 
 class MediaForgeHTTPServer(ThreadingHTTPServer):
@@ -36,6 +54,7 @@ class MediaForgeHTTPServer(ThreadingHTTPServer):
     def __init__(self, address, handler, service=None):
         super().__init__(address, handler)
         self.service = service or IngestionService(Database(DB_PATH))
+        self.auth_token = AUTH_TOKEN
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,6 +72,52 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, status: int, payload: dict | list) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")
+
+    def _guard_api_request(self) -> bool:
+        """Block DNS-rebinding Host headers and enforce bearer auth on API routes."""
+        if not urlparse(self.path).path.startswith("/api/"):
+            return True
+
+        expected_token = getattr(self.server, "auth_token", "")
+        if expected_token:
+            supplied = self.headers.get("Authorization", "")
+            expected = "Bearer " + expected_token
+            if not hmac.compare_digest(supplied, expected):
+                self._json(401, {"error": "A valid bearer token is required"})
+                return False
+
+        bound_host = str(self.server.server_address[0])
+        try:
+            bound_loopback = ipaddress.ip_address(bound_host).is_loopback
+        except ValueError:
+            bound_loopback = bound_host == "localhost"
+
+        if bound_loopback:
+            parsed_host = urlparse("//" + self.headers.get("Host", ""))
+            host_name = (parsed_host.hostname or "").lower()
+            try:
+                port = parsed_host.port
+            except ValueError:
+                port = None
+            if (host_name not in {"localhost", "127.0.0.1", "::1"}
+                    or port != self.server.server_address[1]):
+                self._json(403, {"error": "Invalid local Host header"})
+                return False
+
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed_origin = urlparse(origin)
+                origin_host = (parsed_origin.hostname or "").lower()
+                try:
+                    origin_port = parsed_origin.port
+                except ValueError:
+                    origin_port = None
+                if (parsed_origin.scheme != "http"
+                        or origin_host != host_name
+                        or origin_port != self.server.server_address[1]):
+                    self._json(403, {"error": "Cross-origin API requests are blocked"})
+                    return False
+        return True
 
     def _read_json(self, max_bytes: int = MAX_REQUEST_BYTES) -> dict:
         try:
@@ -73,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        if not self._guard_api_request():
+            return
         if path == "/api/health":
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
@@ -218,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:
         path = urlparse(self.path).path
+        if not self._guard_api_request():
+            return
         try:
             if path == "/api/profile":
                 body = self._read_json()
@@ -256,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if not self._guard_api_request():
+            return
         try:
             if path == "/api/profile/analyze":
                 client = OpenAICompatibleClient(AIConfig.from_env())
@@ -340,6 +411,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    ensure_safe_bind(HOST, AUTH_TOKEN)
     service = IngestionService(Database(DB_PATH))
     server = MediaForgeHTTPServer((HOST, PORT), Handler, service)
     print(f"DSH MediaForge MVP: http://{HOST}:{PORT}")
