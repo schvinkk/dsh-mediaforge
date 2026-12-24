@@ -3,7 +3,7 @@ from unittest.mock import patch, Mock
 
 from mediaforge.feeds import canonicalize_url, parse_feed
 from mediaforge.ingestion import IngestionService
-from mediaforge.sources import validate_public_url, _PinnedHTTPConnection, SafeRedirectHandler
+from mediaforge.sources import validate_public_url, _PinnedHTTPConnection, _PinnedHTTPSConnection, SafeRedirectHandler, _PinnedHTTPConnection, SafeRedirectHandler
 from mediaforge.storage import Database
 
 
@@ -101,6 +101,63 @@ class SSRFGuardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_public_url("https://private.example/feed")
 
+
+    def test_scheme_port_mismatch_and_malformed_port_are_blocked(self):
+        for url in ("http://example.org:443/feed", "https://example.org:80/feed",
+                    "https://example.org:99999/feed"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                validate_public_url(url)
+
+    @patch("mediaforge.sources.socket.getaddrinfo")
+    def test_mixed_public_and_private_dns_answers_are_blocked(self, resolver):
+        resolver.return_value = [
+            (None, None, None, None, ("93.184.216.34", 0)),
+            (None, None, None, None, ("192.168.1.10", 0)),
+        ]
+        with self.assertRaises(ValueError):
+            validate_public_url("https://mixed.example/feed")
+
+    @patch("mediaforge.sources.socket.create_connection")
+    def test_http_connection_uses_validated_numeric_address(self, create_connection):
+        connection = _PinnedHTTPConnection(
+            "feed.example", ["93.184.216.34"], timeout=2
+        )
+        fake_socket = Mock()
+        create_connection.return_value = fake_socket
+        connection.connect()
+        create_connection.assert_called_once_with(
+            ("93.184.216.34", 80), 2, None
+        )
+        connection.close()
+
+    @patch("mediaforge.sources.socket.create_connection")
+    def test_https_connection_pins_ip_and_keeps_hostname_for_tls(self, create_connection):
+        raw_socket = Mock()
+        wrapped_socket = Mock()
+        create_connection.return_value = raw_socket
+        context = Mock()
+        context.check_hostname = True
+        context.wrap_socket.return_value = wrapped_socket
+        connection = _PinnedHTTPSConnection(
+            "feed.example", ["93.184.216.34"], timeout=4,
+            context=context, check_hostname=True
+        )
+        connection.connect()
+        create_connection.assert_called_once_with(
+            ("93.184.216.34", 443), 4, None
+        )
+        context.wrap_socket.assert_called_once_with(
+            raw_socket, server_hostname="feed.example"
+        )
+        connection.close()
+
+    def test_redirect_to_localhost_is_blocked(self):
+        handler = SafeRedirectHandler()
+        request = Mock(full_url="https://public.example/feed")
+        with self.assertRaises(ValueError):
+            handler.redirect_request(
+                request, None, 302, "Found", {}, "http://127.0.0.1/admin"
+            )
 
 if __name__ == "__main__":
     unittest.main()
