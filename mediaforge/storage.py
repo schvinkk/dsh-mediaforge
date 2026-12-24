@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS topic_candidates (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_topics_score ON topic_candidates(score DESC, created_at DESC);
+CREATE TABLE IF NOT EXISTS creator_articles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    source_url TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    content_text TEXT NOT NULL,
+    content_hash TEXT NOT NULL UNIQUE,
+    character_count INTEGER NOT NULL,
+    imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_creator_articles_imported ON creator_articles(imported_at DESC);
 """
 
 
@@ -219,3 +230,38 @@ class Database:
                 item["score_breakdown"] = json.loads(item.pop("score_breakdown_json"))
                 result.append(item)
             return result
+
+    def save_creator_articles(self, articles: list[dict]) -> int:
+        inserted = 0
+        with self.connection() as conn:
+            for article in articles:
+                cur = conn.execute(
+                    """INSERT OR IGNORE INTO creator_articles
+                       (title,source_url,platform,content_text,content_hash,character_count)
+                       VALUES(?,?,?,?,?,?)""",
+                    (article["title"], article.get("source_url", ""),
+                     article.get("platform", ""), article["content_text"],
+                     article["content_hash"], article["character_count"]),
+                )
+                inserted += cur.rowcount
+        return inserted
+
+    def list_creator_articles(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 500))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,title,source_url,platform,character_count,imported_at
+                   FROM creator_articles ORDER BY imported_at DESC,id DESC LIMIT ?""",
+                (limit,),
+            )
+            return [dict(row) for row in rows]
+
+    def get_creator_article_texts(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 500))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT title,content_text,character_count
+                   FROM creator_articles ORDER BY imported_at DESC,id DESC LIMIT ?""",
+                (limit,),
+            )
+            return [dict(row) for row in rows]
