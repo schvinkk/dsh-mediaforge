@@ -47,7 +47,52 @@ async function loadItems() {
     row.append(title, summary, meta); return row;
   }));
 }
-async function refresh() { await Promise.all([loadSources(), loadItems()]); }
+async function loadProfile() {
+  const data = await api("/api/profile"); const p = data.profile;
+  $("#profile-niche").value = p.niche || "";
+  $("#profile-audience").value = p.audience || "";
+  $("#profile-tone").value = p.tone || "";
+  $("#profile-keywords").value = (p.keywords || []).join(", ");
+  $("#profile-excluded").value = (p.excluded_keywords || []).join(", ");
+}
+async function loadTopics() {
+  const data = await api("/api/topics"); const list = $("#topic-list");
+  if (!data.topics.length) { list.innerHTML = '<span class="muted">暂无选题。先采集内容并保存账号画像。</span>'; return; }
+  list.replaceChildren(...data.topics.map(topic => {
+    const row = document.createElement("article"); row.className = "topic-row";
+    const heading = document.createElement("div");
+    const title = document.createElement("b"); title.textContent = safeText(topic.title);
+    const score = document.createElement("span"); score.className = "topic-score"; score.textContent = `规则分 ${topic.score}/100`;
+    heading.append(title, score);
+    const angle = document.createElement("p"); angle.textContent = safeText(topic.suggested_angle);
+    const why = document.createElement("small"); why.textContent = safeText(topic.rationale);
+    const source = document.createElement("a"); source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源";
+    row.append(heading, angle, why, source); return row;
+  }));
+}
+async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics()]); }
+$("#profile-form")?.addEventListener("submit", async event => {
+  event.preventDefault(); const button = event.submitter; button.disabled = true;
+  const split = value => value.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean);
+  try {
+    await api("/api/profile", { method: "PUT", body: JSON.stringify({
+      niche: $("#profile-niche").value, audience: $("#profile-audience").value,
+      tone: $("#profile-tone").value, keywords: split($("#profile-keywords").value),
+      excluded_keywords: split($("#profile-excluded").value)
+    }) });
+    $("#profile-message").textContent = "账号画像已保存。"; await loadTopics();
+  } catch (error) { $("#profile-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#generate-topics")?.addEventListener("click", async event => {
+  const button = event.currentTarget; button.disabled = true;
+  try {
+    const result = await api("/api/topics/generate", { method: "POST", body: JSON.stringify({ limit: 100 }) });
+    $("#topic-message").textContent = `分析 ${result.generated} 条内容，新增 ${result.inserted} 个候选；排除 ${result.skipped_excluded} 条。分数仅为规则排序，不代表流量预测。`;
+    await loadTopics();
+  } catch (error) { $("#topic-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("#source-form")?.addEventListener("submit", async event => {
   event.preventDefault();
   const button = event.submitter; button.disabled = true;
