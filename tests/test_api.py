@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -91,6 +93,29 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(len(articles["articles"]), 1)
         _, analysis = self.request_json("/api/profile/analysis")
         self.assertEqual(analysis["analysis"]["sample_count"], 1)
+
+    def test_ai_status_does_not_require_or_expose_credentials(self):
+        with patch.dict(os.environ, {
+            "MEDIAFORGE_AI_BASE_URL": "",
+            "MEDIAFORGE_AI_MODEL": "",
+            "MEDIAFORGE_AI_API_KEY": "do-not-return-this",
+        }):
+            _, result = self.request_json("/api/ai/status")
+        self.assertFalse(result["configured"])
+        self.assertNotIn("do-not-return-this", json.dumps(result))
+
+    def test_draft_generation_requires_provider_configuration(self):
+        with patch.dict(os.environ, {
+            "MEDIAFORGE_AI_BASE_URL": "",
+            "MEDIAFORGE_AI_MODEL": "",
+            "MEDIAFORGE_AI_API_KEY": "",
+        }):
+            req = Request(self.base + "/api/drafts/generate",
+                          data=json.dumps({"topic_id": 1}).encode(),
+                          headers={"Content-Type": "application/json"})
+            with self.assertRaises(HTTPError) as ctx:
+                urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 404)
 
 
 if __name__ == "__main__":
