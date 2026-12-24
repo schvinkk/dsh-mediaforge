@@ -451,3 +451,12 @@ class Database:
             row = conn.execute("SELECT * FROM topic_candidates WHERE id=?",
                                (topic_id,)).fetchone()
             return dict(row)
+
+    def set_source_enabled(self, source_id: int, enabled: bool) -> dict | None:
+        with self.connection() as conn:
+            cur = conn.execute("UPDATE sources SET enabled=? WHERE id=?",
+                               (1 if enabled else 0, source_id))
+            if cur.rowcount == 0:
+                return None
+            row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+            return dict(row)
