@@ -1,0 +1,73 @@
+"""Orchestrate feed synchronization and persistence."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+from .feeds import parse_feed
+from .sources import fetch_feed
+from .storage import Database
+
+
+def validate_feed_address(url: str) -> str:
+    parts = urlsplit(url.strip())
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
+        raise ValueError("Source URL must be an absolute HTTP(S) URL")
+    if parts.username or parts.password:
+        raise ValueError("Source URL must not contain credentials")
+    return url.strip()
+
+
+class IngestionService:
+    def __init__(self, database: Database, fetcher=fetch_feed):
+        self.db = database
+        self.fetcher = fetcher
+
+    def add_source(self, name: str, url: str) -> dict:
+        if not name or not name.strip():
+            raise ValueError("Source name is required")
+        return self.db.add_source(name.strip()[:160], validate_feed_address(url))
+
+    def sync_source(self, source_id: int) -> dict:
+        source = self.db.get_source(source_id)
+        if source is None:
+            raise KeyError(f"Source {source_id} does not exist")
+        if not source["enabled"]:
+            raise ValueError("Source is disabled")
+        fetched = self.fetcher(source["url"], etag=source.get("etag"),
+                               last_modified=source.get("last_modified"))
+        fetched_at = fetched["fetched_at"]
+        if fetched["status"] == 304:
+            self.db.update_source_fetch(
+                source_id, etag=fetched.get("etag"),
+                last_modified=fetched.get("last_modified"),
+                fetched_at=fetched_at, error=None,
+            )
+            return {"source_id": source_id, "status": "not_modified", "inserted": 0}
+        items = parse_feed(fetched["body"], source["url"], fetched_at)
+        inserted = self.db.save_items(source_id, items)
+        self.db.update_source_fetch(
+            source_id, etag=fetched.get("etag"),
+            last_modified=fetched.get("last_modified"),
+            fetched_at=fetched_at, error=None,
+        )
+        return {"source_id": source_id, "status": "ok",
+                "discovered": len(items), "inserted": inserted}
+
+    def sync_all(self) -> list[dict]:
+        results = []
+        for source in self.db.list_sources():
+            if not source["enabled"]:
+                continue
+            try:
+                results.append(self.sync_source(source["id"]))
+            except Exception as exc:
+                timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+                self.db.update_source_fetch(
+                    source["id"], etag=source.get("etag"),
+                    last_modified=source.get("last_modified"),
+                    fetched_at=timestamp, error=str(exc)[:500],
+                )
+                results.append({"source_id": source["id"], "status": "error",
+                                "error": str(exc)[:500]})
+        return results
