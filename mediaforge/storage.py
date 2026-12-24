@@ -77,6 +77,16 @@ CREATE TABLE IF NOT EXISTS creator_articles (
     imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_creator_articles_imported ON creator_articles(imported_at DESC);
+CREATE TABLE IF NOT EXISTS drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id INTEGER NOT NULL REFERENCES topic_candidates(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body_markdown TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    status TEXT NOT NULL DEFAULT 'draft'
+);
+CREATE INDEX IF NOT EXISTS idx_drafts_created ON drafts(created_at DESC);
 """
 
 
@@ -324,3 +334,27 @@ class Database:
             ).fetchall()
             topic["evidence"] = [dict(item) for item in evidence]
             return topic
+
+    def save_draft(self, topic_id: int, title: str, body_markdown: str, model: str) -> dict:
+        with self.connection() as conn:
+            cur = conn.execute(
+                """INSERT INTO drafts(topic_id,title,body_markdown,model)
+                   VALUES(?,?,?,?)""",
+                (topic_id, title[:300], body_markdown, model[:160]),
+            )
+            row = conn.execute("SELECT * FROM drafts WHERE id=?", (cur.lastrowid,)).fetchone()
+            return dict(row)
+
+    def list_drafts(self, limit: int = 50) -> list[dict]:
+        limit = max(1, min(int(limit), 200))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,topic_id,title,model,created_at,status
+                   FROM drafts ORDER BY created_at DESC,id DESC LIMIT ?""", (limit,)
+            )
+            return [dict(row) for row in rows]
+
+    def get_draft(self, draft_id: int) -> dict | None:
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM drafts WHERE id=?", (draft_id,)).fetchone()
+            return dict(row) if row else None
