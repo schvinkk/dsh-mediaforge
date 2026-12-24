@@ -96,6 +96,14 @@ CREATE TABLE IF NOT EXISTS draft_variants (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_variants_draft ON draft_variants(draft_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS draft_revisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body_markdown TEXT NOT NULL,
+    saved_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_revisions_draft ON draft_revisions(draft_id, saved_at DESC);
 """
 
 
@@ -384,5 +392,36 @@ class Database:
             rows = conn.execute(
                 """SELECT * FROM draft_variants WHERE draft_id=?
                    ORDER BY created_at DESC,id DESC""", (draft_id,)
+            )
+            return [dict(row) for row in rows]
+
+    def update_draft(self, draft_id: int, title: str, body_markdown: str) -> dict | None:
+        title = title.strip()[:300]
+        if not title:
+            raise ValueError("Draft title is required")
+        if not isinstance(body_markdown, str) or not body_markdown.strip():
+            raise ValueError("Draft body is required")
+        if len(body_markdown) > 500_000:
+            raise ValueError("Draft body exceeds the 500,000 character limit")
+        with self.connection() as conn:
+            current = conn.execute("SELECT * FROM drafts WHERE id=?", (draft_id,)).fetchone()
+            if not current:
+                return None
+            conn.execute(
+                "INSERT INTO draft_revisions(draft_id,title,body_markdown) VALUES(?,?,?)",
+                (draft_id, current["title"], current["body_markdown"]),
+            )
+            conn.execute(
+                "UPDATE drafts SET title=?, body_markdown=? WHERE id=?",
+                (title, body_markdown, draft_id),
+            )
+            row = conn.execute("SELECT * FROM drafts WHERE id=?", (draft_id,)).fetchone()
+            return dict(row)
+
+    def list_draft_revisions(self, draft_id: int) -> list[dict]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,draft_id,title,saved_at FROM draft_revisions
+                   WHERE draft_id=? ORDER BY saved_at DESC,id DESC""", (draft_id,)
             )
             return [dict(row) for row in rows]
