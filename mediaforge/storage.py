@@ -212,6 +212,29 @@ class Database:
                 )
             return [dict(r) for r in rows]
 
+
+    def dashboard_summary(self) -> dict:
+        with self.connection() as conn:
+            sources = conn.execute(
+                "SELECT COUNT(*) AS total, SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END) AS enabled FROM sources"
+            ).fetchone()
+            items = conn.execute("SELECT COUNT(*) AS total, MAX(fetched_at) AS latest FROM content_items").fetchone()
+            articles = conn.execute("SELECT COUNT(*) AS total FROM creator_articles").fetchone()
+            drafts = conn.execute("SELECT COUNT(*) AS total FROM drafts").fetchone()
+            topic_rows = conn.execute(
+                "SELECT status, COUNT(*) AS count FROM topic_candidates GROUP BY status"
+            ).fetchall()
+            topic_counts = {row["status"]: row["count"] for row in topic_rows}
+            return {
+                "sources_total": sources["total"] or 0,
+                "sources_enabled": sources["enabled"] or 0,
+                "items_total": items["total"] or 0,
+                "latest_item_fetched_at": items["latest"],
+                "articles_imported": articles["total"] or 0,
+                "drafts_saved": drafts["total"] or 0,
+                "topics_by_status": topic_counts,
+            }
+
     def get_profile(self) -> dict:
         with self.connection() as conn:
             row = conn.execute("SELECT * FROM creator_profile WHERE id=1").fetchone()
