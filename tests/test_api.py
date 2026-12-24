@@ -314,6 +314,7 @@ class APIServerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ensure_safe_bind("0.0.0.0", "")
         ensure_safe_bind("0.0.0.0", "configured-secret")
+        ensure_safe_bind("0.0.0.0", "", allow_local_container_bind=True)
         ensure_safe_bind("127.0.0.1", "")
 
 if __name__ == "__main__":
