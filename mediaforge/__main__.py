@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from .ingestion import IngestionService
 from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
+from .config import get_database_path
 from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
@@ -23,8 +24,7 @@ if not (WEB / "index.html").is_file():
     WEB = Path(__file__).resolve().parent / "web"
 HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
-DATA_DIR = Path(os.environ.get("MEDIAFORGE_DATA_DIR", str(Path.home() / ".dsh-mediaforge")))
-DB_PATH = os.environ.get("MEDIAFORGE_DB", str(DATA_DIR / "mediaforge.sqlite3"))
+DB_PATH = get_database_path()
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
