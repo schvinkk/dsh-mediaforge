@@ -5,7 +5,7 @@ from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from mediaforge.ai import (
-    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft,
+    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft, generate_platform_variant,
 )
 
 
@@ -91,6 +91,19 @@ class AIClientTests(unittest.TestCase):
         self.assertIn("AI update", result)
         self.assertIn("https://example.org/source", chat.call_args.args[1])
         self.assertIn("[待核实]", chat.call_args.args[0])
+
+    def test_platform_variant_prompt_includes_target_contract(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        draft = {"body_markdown": "Original source-backed draft"}
+        brief = {"sources": [{"url": "https://example.org/source"}]}
+        profile = {"id": "xiaohongshu", "structure": "封面标题和图卡脚本"}
+        with patch.object(client, "chat", return_value="图文版本") as chat:
+            result = generate_platform_variant(client, draft, brief, profile)
+        self.assertEqual(result, "图文版本")
+        self.assertIn("xiaohongshu", chat.call_args.args[1])
+        self.assertIn("Original source-backed draft", chat.call_args.args[1])
 
 
 if __name__ == "__main__":
