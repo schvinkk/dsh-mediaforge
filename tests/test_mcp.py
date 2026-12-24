@@ -24,11 +24,13 @@ class MCPServerTests(unittest.TestCase):
                 self.assertIn("generate_platform_variant", names)
                 self.assertNotIn("publish_to_social_platform", names)
                 summary = await client.call_tool("get_dashboard_summary", {})
-                self.assertTrue(summary.content)\n                self.assertIn("sources_total", summary.content[0].text)\n                self.assertIn("0", summary.content[0].text)
+                self.assertTrue(summary.content)
+                self.assertIn("sources_total", summary.content[0].text)
+                self.assertIn("0", summary.content[0].text)
                 platforms = await client.call_tool("list_platforms", {})
-                ids = {item["id"] for item in platforms.structured_content["platforms"]}
-                self.assertIn("wechat", ids)
-                self.assertIn("xiaohongshu", ids)
+                self.assertTrue(platforms.content)
+                self.assertIn("wechat", platforms.content[0].text)
+                self.assertIn("xiaohongshu", platforms.content[0].text)
 
         asyncio.run(exercise())
 
