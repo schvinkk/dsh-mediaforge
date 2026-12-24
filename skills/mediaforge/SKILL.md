@@ -122,6 +122,24 @@ Only submit or publish if the active environment has a documented, authorized pl
 
 Use creator-provided or authorized analytics. Separate impressions, views, reads, completion, saves, comments, shares and follows; do not treat them as interchangeable. Compare like with like across platforms and time windows. Suggest experiments, not certainty.
 
+## Optional MediaForge application integration
+
+The standalone MediaForge app is one optional execution surface for this Skill. It is not a prerequisite and must not be assumed reachable from a cloud AI client.
+
+When an explicitly connected tool or local integration exposes the MediaForge API:
+- Start with GET /api/health and inspect the capability list.
+- Use the source registry and feed-item endpoints only when the integration actually provides access to that running app.
+- Import creator-owned article archives only with the creator's explicit request and consent.
+- Use the editable Creator Profile as user-controlled context; never silently overwrite it with heuristic suggestions.
+- Generate topic candidates and inspect their evidence associations. A title-similarity cluster is not proof of independent factual corroboration.
+- Read the research brief before drafting. Keep original source URLs and the verification checklist.
+- Generate or update drafts only after the creator asks. Drafts and platform variants are not publication actions.
+- Use the platform registry to select the requested output contract. Export Markdown or supported HTML only when the API reports that capability.
+- Never attempt to reach 127.0.0.1 or a private local address from a remote AI runtime unless a trusted connector explicitly provides that bridge.
+- Do not assume AI credentials are available because the app is installed. The local operator must configure a supported provider; the status endpoint never returns the key.
+
+If the API is unavailable, continue in instruction-only mode with user-provided sources and files. Do not claim that the app stored, synchronized, generated or published anything.
+
 ## Output format
 
 For a topic recommendation, use:
