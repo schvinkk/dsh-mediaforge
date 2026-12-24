@@ -87,6 +87,15 @@ CREATE TABLE IF NOT EXISTS drafts (
     status TEXT NOT NULL DEFAULT 'draft'
 );
 CREATE INDEX IF NOT EXISTS idx_drafts_created ON drafts(created_at DESC);
+CREATE TABLE IF NOT EXISTS draft_variants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL,
+    body_markdown TEXT NOT NULL,
+    model TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_variants_draft ON draft_variants(draft_id, created_at DESC);
 """
 
 
@@ -358,3 +367,22 @@ class Database:
         with self.connection() as conn:
             row = conn.execute("SELECT * FROM drafts WHERE id=?", (draft_id,)).fetchone()
             return dict(row) if row else None
+
+    def save_draft_variant(self, draft_id: int, platform: str,
+                           body_markdown: str, model: str) -> dict:
+        with self.connection() as conn:
+            cur = conn.execute(
+                """INSERT INTO draft_variants(draft_id,platform,body_markdown,model)
+                   VALUES(?,?,?,?)""",
+                (draft_id, platform[:50], body_markdown, model[:160]),
+            )
+            row = conn.execute("SELECT * FROM draft_variants WHERE id=?", (cur.lastrowid,)).fetchone()
+            return dict(row)
+
+    def list_draft_variants(self, draft_id: int) -> list[dict]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT * FROM draft_variants WHERE draft_id=?
+                   ORDER BY created_at DESC,id DESC""", (draft_id,)
+            )
+            return [dict(row) for row in rows]
