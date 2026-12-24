@@ -425,3 +425,10 @@ class Database:
                    WHERE draft_id=? ORDER BY saved_at DESC,id DESC""", (draft_id,)
             )
             return [dict(row) for row in rows]
+
+    def get_draft_variant(self, variant_id: int) -> dict | None:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM draft_variants WHERE id=?", (variant_id,)
+            ).fetchone()
+            return dict(row) if row else None
