@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS topic_candidates (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_topics_score ON topic_candidates(score DESC, created_at DESC);
+CREATE TABLE IF NOT EXISTS topic_evidence (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_candidate_id INTEGER NOT NULL REFERENCES topic_candidates(id) ON DELETE CASCADE,
+    content_item_id INTEGER NOT NULL REFERENCES content_items(id) ON DELETE CASCADE,
+    UNIQUE(topic_candidate_id, content_item_id)
+);
 CREATE TABLE IF NOT EXISTS creator_articles (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -214,6 +220,19 @@ class Database:
                      item["rationale"]),
                 )
                 inserted += cur.rowcount
+                row = conn.execute(
+                    "SELECT id FROM topic_candidates WHERE content_item_id=?",
+                    (item["content_item_id"],),
+                ).fetchone()
+                if row:
+                    evidence_ids = set(item.get("evidence_item_ids", []))
+                    evidence_ids.add(item["content_item_id"])
+                    for content_item_id in evidence_ids:
+                        conn.execute(
+                            """INSERT OR IGNORE INTO topic_evidence
+                               (topic_candidate_id,content_item_id) VALUES(?,?)""",
+                            (row["id"], content_item_id),
+                        )
         return inserted
 
     def list_topics(self, limit: int = 50) -> list[dict]:
@@ -221,7 +240,17 @@ class Database:
         with self.connection() as conn:
             rows = conn.execute(
                 """SELECT t.*, i.url AS source_url, i.published_at,
-                          s.name AS source_name
+                          s.name AS source_name,
+                          (SELECT COUNT(*) FROM topic_evidence e
+                           WHERE e.topic_candidate_id=t.id) AS evidence_count,
+                          (SELECT COUNT(DISTINCT ei.source_id)
+                           FROM topic_evidence e JOIN content_items ei ON ei.id=e.content_item_id
+                           WHERE e.topic_candidate_id=t.id) AS evidence_source_count,
+                          (SELECT group_concat(DISTINCT es.name)
+                           FROM topic_evidence e
+                           JOIN content_items ei ON ei.id=e.content_item_id
+                           JOIN sources es ON es.id=ei.source_id
+                           WHERE e.topic_candidate_id=t.id) AS evidence_sources
                    FROM topic_candidates t
                    JOIN content_items i ON i.id=t.content_item_id
                    JOIN sources s ON s.id=i.source_id
