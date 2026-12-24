@@ -82,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/profile":
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
-            return self._json(200, {"topics": self.server.service.db.list_topics()})
+            return self._json(200, {"topics": self.server.service.db.list_topics(status=parse_qs(parsed.query).get("status", [None])[0])})
         if path.startswith("/api/topics/") and path.endswith("/brief"):
             try:
                 topic_id = int(path[len("/api/topics/"):-len("/brief")])
@@ -188,6 +188,13 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json()
                 profile = self.server.service.db.update_profile(body)
                 return self._json(200, {"profile": profile})
+            if path.startswith("/api/topics/"):
+                topic_id = int(path[len("/api/topics/"):])
+                body = self._read_json()
+                topic = self.server.service.db.update_topic_status(topic_id, str(body.get("status", "")))
+                if topic is None:
+                    return self._json(404, {"error": "Topic not found"})
+                return self._json(200, {"topic": topic})
             if path.startswith("/api/drafts/"):
                 draft_id = int(path[len("/api/drafts/"):])
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
