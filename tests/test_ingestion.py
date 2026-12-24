@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from mediaforge.feeds import canonicalize_url, parse_feed
 from mediaforge.ingestion import IngestionService
@@ -85,6 +86,12 @@ class SSRFGuardTests(unittest.TestCase):
                     "https://user:pass@example.org/feed"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 validate_public_url(url)
+
+    @patch("mediaforge.sources.socket.getaddrinfo")
+    def test_hostname_resolving_to_private_ip_is_blocked(self, resolver):
+        resolver.return_value = [(None, None, None, None, ("10.0.0.8", 0))]
+        with self.assertRaises(ValueError):
+            validate_public_url("https://private.example/feed")
 
 
 if __name__ == "__main__":
