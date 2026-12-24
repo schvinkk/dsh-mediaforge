@@ -17,7 +17,7 @@ MediaForge currently defines editorial output structures for seven channels. The
 - Each variant is generated from a saved source-grounded draft plus its research brief.
 - The platform profile is supplied as a structured contract to the AI provider.
 - Variants are stored separately from the canonical draft; the original draft is not overwritten.
-- The UI previews and downloads each variant as Markdown. It does not yet produce final WeChat HTML themes, image assets, Xiaohongshu card files or platform upload packages.
+- The UI previews and downloads each variant as Markdown. A conservative inline-styled HTML export is available for WeChat drafts/variants; theme selection and validation inside the official WeChat editor remain pending. Image assets, Xiaohongshu card files and platform upload packages are not yet produced.
 - No platform is automatically published to. The user remains responsible for review and manual publishing.
 
 ## Validation required before claiming native formatting
