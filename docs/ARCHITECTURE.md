@@ -26,7 +26,7 @@ One reusable core, multiple optional surfaces. The web app, Universal Skill, DSH
 ## Core domains
 
 - **Source**: canonical URL, source type, publisher, license/terms note, fetch time, publication time, trust metadata.
-- **ContentItem**: normalized title, excerpt, URL, language, entities, timestamps, source reference and deduplication fingerprint.
+- **ContentItem**: canonical story identity and deduplication fingerprint. A separate many-to-many source-observation relation preserves each feed's title, URL, excerpt, author, publication time and fetch time, even when several feeds point to the same canonical URL.
 - **CreatorProfile**: niche, audience, tone, topic preferences and excluded topics. User-editable; imported archive analysis is advisory and never silently overwrites it.
 - **CreatorArticle**: locally imported author-owned article text, source URL, platform, content hash and character count. Used for creator-controlled analysis; not automatically sent to model providers.
 - **TopicCandidate**: linked content items, lifecycle, transparent relevance/recency/evidence explanation and editorial opportunity notes. Current v1 is deterministic rule scoring, not semantic AI.
@@ -55,7 +55,7 @@ Source Registry
   -> Fetch (per-source policy and rate limit)
   -> Normalize
   -> Canonicalize URL + deduplicate
-  -> Persist raw metadata and permitted excerpts
+  -> Persist canonical content identity + per-source observations and permitted excerpts
   -> Cluster related stories
   -> Score freshness / cross-source coverage / profile relevance
   -> Human topic selection
