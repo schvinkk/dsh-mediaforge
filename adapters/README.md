@@ -34,3 +34,8 @@ The DSH plugin is a separate adapter planned to call the same MediaForge core AP
 ## Website integration
 
 A website module will be built only after the standalone API and product are stable.
+
+
+## MCP adapter
+
+An optional stdio MCP server is provided by the official MCP Python SDK adapter in mediaforge/mcp_server.py. Install with the mcp extra (Python 3.11+) and run mediaforge-mcp. This exposes MediaForge tools to compatible local AI hosts without binding the core to DSH or a single model provider. See docs/MCP_INTEGRATION.md for host configuration and limitations.
