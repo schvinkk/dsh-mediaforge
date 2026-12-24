@@ -20,6 +20,12 @@ jobs:
         run: |
           python -m pip install --upgrade build
           python -m build
+      - name: Package portable Universal Skill
+        run: |
+          mkdir -p dist/dsh-mediaforge-skill
+          cp skills/mediaforge/SKILL.md adapters/README.md CREDITS.md LICENSE dist/dsh-mediaforge-skill/
+          cd dist
+          zip -r dsh-mediaforge-skill.zip dsh-mediaforge-skill
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
