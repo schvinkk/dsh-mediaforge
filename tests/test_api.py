@@ -55,6 +55,23 @@ class APIServerTests(unittest.TestCase):
         _, result = self.request_json("/api/items?limit=10")
         self.assertEqual(result["items"], [])
 
+    def test_profile_read_and_update(self):
+        _, initial = self.request_json("/api/profile")
+        self.assertEqual(initial["profile"]["niche"], "")
+        req = Request(self.base + "/api/profile",
+                      data=json.dumps({"niche": "AI", "keywords": ["Agent"]}).encode(),
+                      headers={"Content-Type": "application/json"}, method="PUT")
+        with urlopen(req, timeout=3) as response:
+            updated = json.loads(response.read().decode())
+        self.assertEqual(updated["profile"]["niche"], "AI")
+        self.assertEqual(updated["profile"]["keywords"], ["Agent"])
+
+    def test_topic_generation_endpoint(self):
+        _, result = self.request_json("/api/topics/generate", {"limit": 20})
+        self.assertEqual(result["generated"], 0)
+        _, listed = self.request_json("/api/topics")
+        self.assertEqual(listed["topics"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
