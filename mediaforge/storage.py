@@ -297,3 +297,30 @@ class Database:
                 (limit,),
             )
             return [dict(row) for row in rows]
+
+    def get_topic_detail(self, topic_id: int) -> dict | None:
+        with self.connection() as conn:
+            row = conn.execute(
+                """SELECT t.*, i.url AS source_url, i.published_at,
+                          s.name AS source_name
+                   FROM topic_candidates t
+                   JOIN content_items i ON i.id=t.content_item_id
+                   JOIN sources s ON s.id=i.source_id
+                   WHERE t.id=?""", (topic_id,)
+            ).fetchone()
+            if not row:
+                return None
+            topic = dict(row)
+            topic["score_breakdown"] = json.loads(topic.pop("score_breakdown_json"))
+            evidence = conn.execute(
+                """SELECT i.id, i.title, i.url, i.summary, i.author,
+                          i.published_at, i.fetched_at, s.name AS source_name
+                   FROM topic_evidence e
+                   JOIN content_items i ON i.id=e.content_item_id
+                   JOIN sources s ON s.id=i.source_id
+                   WHERE e.topic_candidate_id=?
+                   ORDER BY COALESCE(i.published_at, i.fetched_at) DESC""",
+                (topic_id,),
+            ).fetchall()
+            topic["evidence"] = [dict(item) for item in evidence]
+            return topic
