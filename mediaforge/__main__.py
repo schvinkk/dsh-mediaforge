@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from .ingestion import IngestionService
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
+from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft
 from .storage import Database
 from .topics import TopicEngine
 
@@ -93,6 +94,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": str(exc)})
         if path == "/api/articles":
             return self._json(200, {"articles": self.server.service.db.list_creator_articles()})
+        if path == "/api/ai/status":
+            config = AIConfig.from_env()
+            if not config.configured:
+                return self._json(200, {"configured": False, "credential_present": bool(config.api_key)})
+            try:
+                return self._json(200, OpenAICompatibleClient(config).status())
+            except AIProviderError as exc:
+                return self._json(200, {"configured": False, "error": str(exc)})
+        if path == "/api/drafts":
+            return self._json(200, {"drafts": self.server.service.db.list_drafts()})
+        if path.startswith("/api/drafts/"):
+            try:
+                draft_id = int(path[len("/api/drafts/"):])
+                draft = self.server.service.db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                return self._json(200, {"draft": draft})
+            except ValueError:
+                return self._json(400, {"error": "Draft id must be an integer"})
         if path == "/api/profile/analysis":
             return self._json(200, {"analysis": ArticleLibrary(self.server.service.db).analyze()})
         if path == "/api/items":
@@ -137,6 +157,16 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
                 result = ArticleLibrary(self.server.service.db).import_articles(body.get("articles"))
                 return self._json(201, result)
+            if path == "/api/drafts/generate":
+                body = self._read_json()
+                topic_id = int(body.get("topic_id", 0))
+                brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
+                client = OpenAICompatibleClient(AIConfig.from_env())
+                draft_text = generate_article_draft(client, brief, str(body.get("instruction", "")))
+                first_line = next((line.strip() for line in draft_text.splitlines() if line.strip()), "未命名草稿")
+                title = first_line.lstrip("# ").strip()[:300]
+                draft = self.server.service.db.save_draft(topic_id, title, draft_text, client.config.model)
+                return self._json(201, {"draft": draft, "notice": "AI 草稿必须逐条核实来源和事实；尚未发布。"})
             if path == "/api/sources":
                 body = self._read_json()
                 source = self.server.service.add_source(
@@ -153,6 +183,9 @@ class Handler(BaseHTTPRequestHandler):
                 source_id = int(path[len(prefix):-len(suffix)])
                 return self._json(200, self.server.service.sync_source(source_id))
             return self._json(404, {"error": "API endpoint not found"})
+        except AIProviderError as exc:
+            status = 503 if "not configured" in str(exc).lower() else 502
+            return self._json(status, {"error": str(exc)})
         except ValueError as exc:
             return self._json(400, {"error": str(exc)})
         except KeyError as exc:
