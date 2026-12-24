@@ -25,6 +25,7 @@ Do not include API keys, session tokens, private article archives or personal in
 
 - Docker Compose’s local-container exception assumes the host port mapping remains bound to `127.0.0.1`; changing it to a public interface requires removing the exception and configuring `MEDIAFORGE_AUTH_TOKEN`.
 - Loopback API requests validate Host and Origin headers to mitigate browser-based DNS rebinding. Non-loopback binds require `MEDIAFORGE_AUTH_TOKEN`; all API routes then require a Bearer token. Docker Compose has an explicit local-container exception because its published host port is pinned to `127.0.0.1`.
+- The bundled browser UI does not yet provide a token-entry/session flow. Remote bearer-token access is currently intended for API clients, not a finished remote interactive web experience.
 - AI provider endpoints are configured by the local operator; generated text can still contain unsupported claims.
 - No social-platform publishing automation is enabled.
 
