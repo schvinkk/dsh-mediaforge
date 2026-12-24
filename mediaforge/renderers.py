@@ -47,6 +47,13 @@ def _inline(value: str) -> str:
 def render_wechat_html(markdown: str, title: str = "") -> str:
     """Render a safe, inline-styled HTML article; unsupported Markdown stays readable."""
     lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if title:
+        for index, line in enumerate(lines):
+            candidate = line.strip()
+            if candidate:
+                if candidate.startswith("#") and candidate.lstrip("#").strip() == title.strip():
+                    lines = lines[:index] + lines[index + 1:]
+                break
     output: list[str] = []
     paragraph: list[str] = []
     list_open = False
