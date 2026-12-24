@@ -190,16 +190,26 @@ class Database:
                 inserted += cur.rowcount
         return inserted
 
-    def list_items(self, limit: int = 50, offset: int = 0) -> list[dict]:
+    def list_items(self, limit: int = 50, offset: int = 0,
+                   query: str | None = None) -> list[dict]:
         limit = max(1, min(int(limit), 200))
         offset = max(0, int(offset))
         with self.connection() as conn:
-            rows = conn.execute(
-                """SELECT i.*, s.name AS source_name FROM content_items i
-                   JOIN sources s ON s.id=i.source_id
-                   ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
-                   LIMIT ? OFFSET ?""", (limit, offset),
-            )
+            base = """SELECT i.*, s.name AS source_name FROM content_items i
+                      JOIN sources s ON s.id=i.source_id"""
+            if query:
+                needle = "%" + query.strip()[:100] + "%"
+                rows = conn.execute(
+                    base + """ WHERE i.title LIKE ? OR i.summary LIKE ?
+                               ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
+                               LIMIT ? OFFSET ?""",
+                    (needle, needle, limit, offset),
+                )
+            else:
+                rows = conn.execute(
+                    base + """ ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
+                               LIMIT ? OFFSET ?""", (limit, offset),
+                )
             return [dict(r) for r in rows]
 
     def get_profile(self) -> dict:
