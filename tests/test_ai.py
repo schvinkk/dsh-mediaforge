@@ -1,10 +1,11 @@
 import json
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from mediaforge.ai import (
-    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url,
+    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft,
 )
 
 
@@ -79,6 +80,17 @@ class AIClientTests(unittest.TestCase):
     def test_remote_http_is_rejected_even_when_local_http_is_enabled(self):
         with self.assertRaises(ValueError):
             validate_ai_base_url("http://example.com/v1", allow_local_http=True)
+
+    def test_draft_prompt_includes_source_evidence(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        brief = {"title": "AI update", "sources": [{"url": "https://example.org/source"}]}
+        with patch.object(client, "chat", return_value="# AI update\\nDraft") as chat:
+            result = generate_article_draft(client, brief, "Write clearly")
+        self.assertIn("AI update", result)
+        self.assertIn("https://example.org/source", chat.call_args.args[1])
+        self.assertIn("[待核实]", chat.call_args.args[0])
 
 
 if __name__ == "__main__":
