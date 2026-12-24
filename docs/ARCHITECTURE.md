@@ -1,0 +1,76 @@
+# Architecture
+
+## Design principle
+
+One reusable core, multiple optional surfaces. The web app, Universal Skill, DSH plugin and future website module must not fork business logic.
+
+```
+                 ┌────────────────────────────────────┐
+                 │       MediaForge Core API          │
+                 │ profile · sources · topics · drafts│
+                 └──────────────────┬─────────────────┘
+                                    │
+       ┌────────────────┬───────────┼───────────────┬────────────────┐
+       ▼                ▼           ▼               ▼
+    Web App       Universal Skill  DSH Adapter   Future Site Module
+                    (portable)    (optional)      (after stable API)
+       │                │           │               │
+       └────────────────┴───────────┴───────────────┘
+                                    │
+                 ┌──────────────────┴─────────────────┐
+                 ▼                  ▼                 ▼
+            Source adapters     Model adapters   Platform adapters
+            RSS / public web    provider-neutral  official APIs only
+```
+
+## Core domains
+
+- **Source**: canonical URL, source type, publisher, license/terms note, fetch time, publication time, trust metadata.
+- **ContentItem**: normalized title, excerpt, URL, language, entities, timestamps, source reference and deduplication fingerprint.
+- **CreatorProfile**: niche, audience, tone, topic preferences, excluded topics and imported examples. User-editable; AI suggestions never silently overwrite it.
+- **TopicCandidate**: linked content items, lifecycle, relevance explanation, freshness, evidence quality and editorial opportunity notes.
+- **ResearchBrief**: claims, supporting sources, counter-evidence, unknowns and fact-check status.
+- **Draft**: canonical draft, revision history, source references and human approval state.
+- **PlatformVariant**: platform-specific copy, layout constraints, assets and export status.
+- **PublicationRecord**: only verified submission/publication outcomes and user-provided analytics.
+
+## Universal Skill is not a DSH plugin
+
+The Skill is a portable workflow specification. It contains role, process, output contracts, safety rules, source-attribution rules, templates and examples. It must not assume that a specific tool, API, browser, MCP server or local executable exists.
+
+At runtime it should:
+1. Inspect the active AI client's available tools/capabilities.
+2. Use connected search/browser/repository tools only when actually available and authorized.
+3. Otherwise request source links or supplied material and operate in instruction-only mode.
+4. Clearly separate what it researched, what it inferred and what it could not verify.
+5. Never claim to publish, fetch private account analytics or create images unless the active environment exposes the required capability.
+
+The DSH adapter is a thin optional wrapper around the same core workflows and API.
+
+## Source pipeline
+
+```
+Source Registry
+  -> Fetch (per-source policy and rate limit)
+  -> Normalize
+  -> Canonicalize URL + deduplicate
+  -> Persist raw metadata and permitted excerpts
+  -> Cluster related stories
+  -> Score freshness / cross-source coverage / profile relevance
+  -> Human topic selection
+  -> Research brief with evidence
+```
+
+A rank on one platform is not a universal measure of demand. Scores must expose their components and missing data. Do not synthesize unavailable engagement numbers.
+
+## Model abstraction
+
+Model providers are adapters behind a common interface. Provider credentials are user-supplied, stored outside source control, redacted from logs, and never returned in API responses. Prompts and output schemas remain provider-neutral.
+
+## Publishing boundary
+
+Each platform adapter declares supported capabilities and authorization requirements. Prefer official documented APIs. When no permitted publishing API is available, generate export files and a manual publishing checklist instead of automating browser interactions or bypassing platform protections.
+
+## Deployment
+
+The initial local MVP uses Python standard library and static assets. Persistence, background jobs and external connectors will be added only with tests and documented configuration. Website multi-tenancy is a later phase.
