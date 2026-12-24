@@ -155,6 +155,16 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("Draft body", result["draft"]["body_markdown"])
         _, drafts = self.request_json("/api/drafts")
         self.assertGreaterEqual(len(drafts["drafts"]), 1)
+        with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
+             patch("mediaforge.__main__.generate_platform_variant", return_value="Xiaohongshu card copy"):
+            variant_status, variant_result = self.request_json(
+                f"/api/drafts/{result['draft']['id']}/variants",
+                {"platform": "xiaohongshu"},
+            )
+        self.assertEqual(variant_status, 201)
+        self.assertEqual(variant_result["variant"]["platform"], "xiaohongshu")
+        _, variants = self.request_json(f"/api/drafts/{result['draft']['id']}/variants")
+        self.assertEqual(len(variants["variants"]), 1)
 
 
 if __name__ == "__main__":
