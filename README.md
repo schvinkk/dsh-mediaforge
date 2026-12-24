@@ -3,7 +3,7 @@
 > **AI-powered multi-platform creator intelligence, research, writing and publishing workspace.**  
 > **AI 全平台自媒体情报、选题、创作与排版工作台。**
 
-[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md)
+[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md)
 
 **Status: early development / RSS ingestion MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
