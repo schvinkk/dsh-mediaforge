@@ -120,3 +120,46 @@ def parse_feed(payload: bytes, feed_url: str, fetched_at: str | None = None) -> 
             "content_hash": digest,
         })
     return results
+
+
+def parse_opml(payload: str | bytes) -> list[dict]:
+    """Read standard OPML outline entries with xmlUrl attributes."""
+    raw = payload.encode("utf-8") if isinstance(payload, str) else payload
+    if len(raw) > 512 * 1024:
+        raise ValueError("OPML file exceeds the 512 KiB limit")
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        raise ValueError(f"Invalid OPML XML: {exc}") from exc
+    results = []
+    seen = set()
+    for node in root.iter():
+        if _local_name(node.tag) != "outline":
+            continue
+        url = (node.attrib.get("xmlUrl") or node.attrib.get("xmlurl") or "").strip()
+        if not url:
+            continue
+        try:
+            canonical = canonicalize_url(url)
+        except ValueError:
+            continue
+        if canonical in seen:
+            continue
+        seen.add(canonical)
+        name = (node.attrib.get("title") or node.attrib.get("text") or canonical).strip()
+        results.append({"name": name[:160], "url": url})
+    return results
+
+
+def render_opml(sources: list[dict]) -> str:
+    root = ET.Element("opml", {"version": "2.0"})
+    head = ET.SubElement(root, "head")
+    ET.SubElement(head, "title").text = "DSH MediaForge Sources"
+    body = ET.SubElement(root, "body")
+    for source in sources:
+        ET.SubElement(body, "outline", {
+            "type": "rss", "text": str(source.get("name", source["url"])),
+            "title": str(source.get("name", source["url"])),
+            "xmlUrl": str(source["url"]),
+        })
+    return '<?xml version="1.0" encoding="UTF-8"?>\\n' + ET.tostring(root, encoding="unicode")
