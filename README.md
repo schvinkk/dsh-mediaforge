@@ -71,7 +71,7 @@ python -m pip install .
 mediaforge
 ```
 
-当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；GitHub Release 工作流已配置 wheel 和源码包构建，尚未发布版本标签或 PyPI 包。
+当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；GitHub Release 工作流已配置 Python wheel、源码包和通用 Skill 压缩包构建；尚未发布版本标签或 PyPI 包。
 
 默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
 
