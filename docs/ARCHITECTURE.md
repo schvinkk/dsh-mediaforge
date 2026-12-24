@@ -27,8 +27,9 @@ One reusable core, multiple optional surfaces. The web app, Universal Skill, DSH
 
 - **Source**: canonical URL, source type, publisher, license/terms note, fetch time, publication time, trust metadata.
 - **ContentItem**: normalized title, excerpt, URL, language, entities, timestamps, source reference and deduplication fingerprint.
-- **CreatorProfile**: niche, audience, tone, topic preferences, excluded topics and imported examples. User-editable; AI suggestions never silently overwrite it.
-- **TopicCandidate**: linked content items, lifecycle, relevance explanation, freshness, evidence quality and editorial opportunity notes.
+- **CreatorProfile**: niche, audience, tone, topic preferences and excluded topics. User-editable; imported archive analysis is advisory and never silently overwrites it.
+- **CreatorArticle**: locally imported author-owned article text, source URL, platform, content hash and character count. Used for creator-controlled analysis; not automatically sent to model providers.
+- **TopicCandidate**: linked content items, lifecycle, transparent relevance/recency/evidence explanation and editorial opportunity notes. Current v1 is deterministic rule scoring, not semantic AI.
 - **ResearchBrief**: claims, supporting sources, counter-evidence, unknowns and fact-check status.
 - **Draft**: canonical draft, revision history, source references and human approval state.
 - **PlatformVariant**: platform-specific copy, layout constraints, assets and export status.
@@ -73,4 +74,4 @@ Each platform adapter declares supported capabilities and authorization requirem
 
 ## Deployment
 
-The initial local MVP uses Python standard library and static assets. Persistence, background jobs and external connectors will be added only with tests and documented configuration. Website multi-tenancy is a later phase.
+The initial local MVP uses Python standard library and static assets. SQLite persists sources, feed items, creator profiles, imported creator articles and topic candidates. A Python wheel bundles the Web assets; Docker/Compose deployment is provided for local use. Background jobs and external connectors will be added only with tests and documented configuration. Website multi-tenancy is a later phase.
