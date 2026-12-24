@@ -159,11 +159,11 @@ Do not claim that content has been published or that any platform algorithm will
 def generate_platform_variant(client: OpenAICompatibleClient, draft: dict,
                               brief: dict, platform_profile: dict) -> str:
     user_prompt = (
-        "Platform output contract:\\n"
+        "Platform output contract:\n"
         + json.dumps(platform_profile, ensure_ascii=False, indent=2)
-        + "\\n\\nSource-grounded research brief:\\n"
+        + "\n\nSource-grounded research brief:\n"
         + json.dumps(brief, ensure_ascii=False, indent=2)
-        + "\\n\\nOriginal draft (preserve facts and source links):\\n"
+        + "\n\nOriginal draft (preserve facts and source links):\n"
         + draft["body_markdown"]
     )
     return client.chat(PLATFORM_VARIANT_PROMPT, user_prompt,
@@ -194,14 +194,14 @@ def analyze_creator_profile(client: OpenAICompatibleClient, articles: list[dict]
         samples.append({"title": str(article.get("title", ""))[:200], "text_excerpt": text})
     if not samples:
         raise AIProviderError("No imported creator articles are available for analysis")
-    prompt = "Analyze these creator-owned article excerpts:\\n" + json.dumps(
+    prompt = "Analyze these creator-owned article excerpts:\n" + json.dumps(
         samples, ensure_ascii=False, indent=2
     )
     raw = client.chat(PROFILE_ANALYSIS_PROMPT, prompt, temperature=0.15, max_tokens=2200)
     cleaned = raw.strip()
     fence = chr(96) * 3
     if cleaned.startswith(fence):
-        cleaned = cleaned.split("\\n", 1)[-1]
+        cleaned = cleaned.split("\n", 1)[-1]
         if cleaned.endswith(fence):
             cleaned = cleaned[:-3].strip()
     try:
