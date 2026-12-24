@@ -1,6 +1,6 @@
 # HTTP API reference
 
-The API is served by the local MediaForge process, defaulting to http://127.0.0.1:8765. It has no authentication in this MVP and must not be exposed as an unauthenticated public service.
+The API is served by the local MediaForge process, defaulting to http://127.0.0.1:8765. Loopback mode validates Host and Origin headers to mitigate browser-based DNS rebinding. Binding to a non-loopback address is refused unless `MEDIAFORGE_AUTH_TOKEN` is configured; when configured, every `/api/` request must include `Authorization: Bearer <token>`. The token is compared in constant time and is never returned by the API. This is a single-user local-first service, not a multi-tenant deployment.
 
 Unless noted, request and response bodies use UTF-8 JSON. The API is local-first; it does not publish to social platforms.
 
@@ -96,7 +96,7 @@ Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, z
 
 AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PROVIDERS.md). The current adapter expects an OpenAI-compatible Chat Completions endpoint. Drafts and variants are saved locally and are never automatically published.
 
-## Request limits
+## Local API security\n\nDefault local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are.\n\n## Request limits
 
 - Standard JSON API request: 64 KiB.
 - Article import request: 4 MiB; at most 20 articles and 1,000,000 total text characters.
