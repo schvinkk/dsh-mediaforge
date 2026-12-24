@@ -1,0 +1,32 @@
+# Platform output contracts
+
+MediaForge currently defines editorial output structures for seven channels. These profiles describe the shape of a draft, not verified current character limits, image dimensions, algorithmic preferences or official API capabilities.
+
+| Platform | Current output contract | Current status |
+|---|---|---|
+| WeChat Official Accounts | Title options, summary, lead, sectioned long-form article, conclusion and source list | AI Markdown variant |
+| Xiaohongshu | Cover-title options, hook, short paragraphs, 5–8 card/page script, interaction prompt and tags | AI Markdown variant |
+| Douyin | Opening hook, storyboard/card sequence, visual directions, captions/voiceover, post copy and tags | AI Markdown variant |
+| Weibo | Main short copy, supporting information, optional topic tags and source links | AI Markdown variant |
+| Baijiahao | Headline options, lead, structured article, context and source list | AI Markdown variant |
+| Zhihu | Question-led introduction, concise answer, layered reasoning, examples/evidence, limitations and references | AI Markdown variant |
+| Toutiao | Headline options, lead, structured article, context and source notes | AI Markdown variant |
+
+## Generation behavior
+
+- Each variant is generated from a saved source-grounded draft plus its research brief.
+- The platform profile is supplied as a structured contract to the AI provider.
+- Variants are stored separately from the canonical draft; the original draft is not overwritten.
+- The UI currently previews Markdown. It does not yet produce final WeChat HTML themes, image assets, Xiaohongshu card files or platform upload packages.
+- No platform is automatically published to. The user remains responsible for review and manual publishing.
+
+## Validation required before claiming native formatting
+
+Before a platform renderer is marked production-ready, add:
+1. Current official documentation and exact format constraints, with checked date and source URL.
+2. Golden test fixtures for titles, headings, links, images, lists, hashtags and long text.
+3. Preview snapshots or browser-level tests.
+4. Export artifact tests and a manual review on the target platform.
+5. A documented API/authorization decision if direct publishing is ever added.
+
+Platform rules change. Do not hard-code a character limit or image dimension based only on an old blog post or another creator's template.
