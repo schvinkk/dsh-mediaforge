@@ -147,3 +147,24 @@ def generate_article_draft(client: OpenAICompatibleClient, brief: dict,
         + (instruction.strip()[:4000] or "Write a concise, informative first draft.")
     )
     return client.chat(SYSTEM_WRITING_PROMPT, user_prompt, temperature=0.35, max_tokens=4500)
+
+PLATFORM_VARIANT_PROMPT = """You are a platform-specific editorial adapter.
+Transform the supplied approved draft into the requested platform format.
+Preserve factual meaning and source links. Do not invent personal experience, quotes, dates, prices, metrics or platform rules.
+Do not remove important caveats. If the source brief marks a fact uncertain, keep the [待核实] marker.
+Follow the supplied platform structure and style contract. Return copy-ready Markdown with clear section labels.
+Do not claim that content has been published or that any platform algorithm will promote it."""
+
+
+def generate_platform_variant(client: OpenAICompatibleClient, draft: dict,
+                              brief: dict, platform_profile: dict) -> str:
+    user_prompt = (
+        "Platform output contract:\\n"
+        + json.dumps(platform_profile, ensure_ascii=False, indent=2)
+        + "\\n\\nSource-grounded research brief:\\n"
+        + json.dumps(brief, ensure_ascii=False, indent=2)
+        + "\\n\\nOriginal draft (preserve facts and source links):\\n"
+        + draft["body_markdown"]
+    )
+    return client.chat(PLATFORM_VARIANT_PROMPT, user_prompt,
+                       temperature=0.35, max_tokens=4500)
