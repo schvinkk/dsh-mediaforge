@@ -66,5 +66,30 @@ class ResearchBriefTests(unittest.TestCase):
         )
         self.assertIn("2 个来源", brief["evidence_status"])
 
+    def test_brief_counts_distinct_sources_even_when_names_match(self):
+        db = Database(":memory:")
+        first = db.add_source("Syndication", "https://one.example/feed.xml")
+        second = db.add_source("Syndication", "https://two.example/feed.xml")
+        db.update_profile({"niche": "AI", "keywords": ["GPT"]})
+        shared = {
+            "title": "GPT update",
+            "url": "https://example.org/gpt",
+            "canonical_url": "https://example.org/gpt",
+            "summary": "Feed excerpt",
+            "author": "Editor",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:00:00Z",
+            "content_hash": "same-url-a",
+        }
+        db.save_items(first["id"], [shared])
+        db.save_items(second["id"], [{**shared, "content_hash": "same-url-b"}])
+        TopicEngine(db).generate()
+        topic = db.list_topics()[0]
+        brief = ResearchBriefBuilder(db).build(topic["id"])
+        self.assertEqual(brief["source_count"], 2)
+        self.assertEqual(len(brief["sources"]), 2)
+        self.assertEqual({s["source_name"] for s in brief["sources"]}, {"Syndication"})
+        self.assertIn("2 个来源", brief["evidence_status"])
+
 if __name__ == "__main__":
     unittest.main()
