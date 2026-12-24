@@ -33,7 +33,7 @@ OPML import accepts a JSON object containing the OPML XML text. Duplicate URLs a
 | PUT | /api/profile | Update niche, audience, tone, keywords and excluded_keywords |
 | POST | /api/articles/import | Import local article text |
 | GET | /api/articles | List imported article metadata |\n| GET | /api/articles/export?format=json or markdown | Export creator archive content |
-| GET | /api/profile/analysis | Return heuristic archive statistics |
+| GET | /api/profile/analysis | Return heuristic archive statistics |\n| POST | /api/profile/analyze | Opt-in AI profile suggestions; does not overwrite profile |
 
 Article import body:
 
