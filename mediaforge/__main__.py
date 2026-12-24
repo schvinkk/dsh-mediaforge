@@ -25,6 +25,7 @@ DATA_DIR = Path(os.environ.get("MEDIAFORGE_DATA_DIR", str(Path.home() / ".dsh-me
 DB_PATH = os.environ.get("MEDIAFORGE_DB", str(DATA_DIR / "mediaforge.sqlite3"))
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
+MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
 
 
 class MediaForgeHTTPServer(ThreadingHTTPServer):
@@ -108,6 +109,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/api/drafts":
             return self._json(200, {"drafts": self.server.service.db.list_drafts()})
+        if path.startswith("/api/drafts/") and path.endswith("/export"):
+            try:
+                draft_id = int(path[len("/api/drafts/"):-len("/export")])
+                draft = self.server.service.db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                return self._send(200, draft["body_markdown"].encode("utf-8"), "text/markdown; charset=utf-8")
+            except ValueError:
+                return self._json(400, {"error": "Draft id must be an integer"})
+        if path.startswith("/api/drafts/") and path.endswith("/revisions"):
+            try:
+                draft_id = int(path[len("/api/drafts/"):-len("/revisions")])
+                return self._json(200, {"revisions": self.server.service.db.list_draft_revisions(draft_id)})
+            except ValueError:
+                return self._json(400, {"error": "Draft id must be an integer"})
         if path.startswith("/api/drafts/") and path.endswith("/variants"):
             try:
                 draft_id = int(path[len("/api/drafts/"):-len("/variants")])
@@ -154,6 +170,14 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json()
                 profile = self.server.service.db.update_profile(body)
                 return self._json(200, {"profile": profile})
+            if path.startswith("/api/drafts/"):
+                draft_id = int(path[len("/api/drafts/"):])
+                body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
+                draft = self.server.service.db.update_draft(
+                    draft_id, str(body.get("title", "")), str(body.get("body_markdown", "")))
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                return self._json(200, {"draft": draft, "notice": "旧版本已保存在修订历史中。"})
             return self._json(404, {"error": "API endpoint not found"})
         except ValueError as exc:
             return self._json(400, {"error": str(exc)})
