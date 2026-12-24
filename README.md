@@ -45,7 +45,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - URL canonicalization：移除常见追踪参数并按规范 URL 去重。
 - SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
 - HTTP API：来源管理（启用/停用、OPML 导入导出）、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
-- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计并导出 JSON/Markdown 备份、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
+- Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计并导出 JSON/Markdown 备份、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；支持手动编辑、保存、修订历史和 Markdown 下载；密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
@@ -77,7 +77,7 @@ mediaforge
 
 添加公开 RSS/Atom 地址后，可在工作台点击「同步」或「同步全部来源」。也可调用：
 
-- `GET /api/health`
+- `GET /api/health` / `GET /api/dashboard/summary`
 - `GET /api/sources` / `POST /api/sources/import-opml` / `GET /api/sources/export-opml`
 - `POST /api/sources`，JSON: `{"name":"Example","url":"https://example.org/feed.xml"}`
 - `POST /api/sources/{id}/sync`
