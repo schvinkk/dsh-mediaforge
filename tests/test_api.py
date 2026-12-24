@@ -1,5 +1,6 @@
 import json
 import os
+import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 from unittest.mock import patch
 import threading
@@ -124,6 +125,17 @@ class APIServerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as ctx:
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 400)
+
+    def test_opml_import_and_export_endpoints(self):
+        opml = '<opml version="2.0"><body><outline text="One" xmlUrl="https://one.example/feed"/><outline text="Two" xmlUrl="https://two.example/feed"/></body></opml>'
+        status, imported = self.request_json("/api/sources/import-opml", {"opml": opml})
+        self.assertEqual(status, 201)
+        self.assertEqual(imported["added"], 2)
+        _, duplicate = self.request_json("/api/sources/import-opml", {"opml": opml})
+        self.assertEqual(duplicate["duplicates"], 2)
+        with urlopen(self.base + "/api/sources/export-opml", timeout=3) as response:
+            root = ET.fromstring(response.read())
+        self.assertEqual(len(root.findall(".//outline")), 2)
 
     def test_platform_registry_endpoint(self):
         _, result = self.request_json("/api/platforms")
