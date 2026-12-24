@@ -92,7 +92,12 @@ class TopicEngine:
                 age_hours = max(0.0, (datetime.now(timezone.utc) - latest).total_seconds() / 3600)
                 freshness = 30 if age_hours <= 24 else 20 if age_hours <= 168 else 5
 
-            source_count = len({item["source_id"] for item in cluster})
+            source_ids = {
+                source_id
+                for item in cluster
+                for source_id in item.get("source_ids", [item["source_id"]])
+            }
+            source_count = len(source_ids)
             evidence = min(20, 10 + (source_count - 1) * 5)
             completeness = 10 if any(item.get("summary") for item in cluster) else 4
             score = round(relevance * 0.45 + freshness * 0.25 + evidence * 0.20 + completeness * 0.10)
