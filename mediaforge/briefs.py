@@ -19,11 +19,13 @@ class ResearchBriefBuilder:
         if topic is None:
             raise KeyError(f"Topic {topic_id} does not exist")
         evidence = topic["evidence"]
+        source_ids = {item["source_id"] for item in evidence}
         source_names = sorted({item["source_name"] for item in evidence})
-        if len(source_names) <= 1:
+        source_count = len(source_ids)
+        if source_count <= 1:
             evidence_status = "单一来源：不能视为交叉验证"
         else:
-            evidence_status = f"{len(source_names)} 个来源出现相似内容：仍需逐条核对原文"
+            evidence_status = f"{source_count} 个来源出现相似内容：仍需逐条核对原文"
         return {
             "topic_id": topic["id"],
             "title": topic["title"],
@@ -31,7 +33,7 @@ class ResearchBriefBuilder:
             "rule_score": topic["score"],
             "score_breakdown": topic["score_breakdown"],
             "evidence_status": evidence_status,
-            "source_count": len(source_names),
+            "source_count": source_count,
             "evidence_count": topic["evidence_count"],
             "sources": evidence,
             "verification_checklist": [
