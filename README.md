@@ -5,7 +5,7 @@
 
 [简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md)
 
-**Status: early development / RSS ingestion MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
+**Status: early development / creator workflow MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
 ## 中文
 
@@ -49,7 +49,6 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；支持手动编辑、保存、修订历史和 Markdown 下载；密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
-- AI 写作适配器：首个 OpenAI-compatible Chat Completions 适配器，API Key 仅从环境变量读取；需用户自行配置模型服务。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
@@ -87,7 +86,11 @@ mediaforge
 - `GET /api/profile` / `PUT /api/profile`
 - `POST /api/articles/import` / `GET /api/articles`
 - `GET /api/profile/analysis`
-- `POST /api/topics/generate` / `GET /api/topics`
+- `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
+- `GET /api/platforms`
+- `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
+- `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
+- `GET /api/drafts/{id}/export` / `GET /api/draft-variants/{id}/export?format=html`
 - `GET /api/topics/{id}/brief?format=markdown`
 
 Docker Compose 本地部署：
