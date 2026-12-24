@@ -47,6 +47,13 @@ async function loadItems() {
     row.append(title, summary, meta); return row;
   }));
 }
+async function loadAIStatus() {
+  const data = await api("/api/ai/status"); const el = $("#ai-status");
+  if (!el) return;
+  if (data.configured) el.textContent = "已配置 · " + safeText(data.model);
+  else el.textContent = "未配置模型";
+  if (data.error) el.title = data.error;
+}
 async function loadProfile() {
   const data = await api("/api/profile"); const p = data.profile;
   $("#profile-niche").value = p.niche || "";
@@ -68,7 +75,21 @@ async function loadTopics() {
     const why = document.createElement("small"); why.textContent = safeText(topic.rationale);
     const source = document.createElement("a"); source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源";
     const brief = document.createElement("a"); brief.href = `/api/topics/${topic.id}/brief?format=markdown`; brief.download = `mediaforge-topic-${topic.id}-brief.md`; brief.textContent = "导出研究简报";
-    row.append(heading, angle, why, source, brief); return row;
+    const draftButton = document.createElement("button"); draftButton.type = "button"; draftButton.textContent = "生成 AI 草稿";
+    draftButton.addEventListener("click", async () => {
+      draftButton.disabled = true;
+      try {
+        const result = await api("/api/drafts/generate", { method: "POST", body: JSON.stringify({ topic_id: topic.id }) });
+        const viewer = $("#draft-output"); viewer.replaceChildren();
+        const heading = document.createElement("b"); heading.textContent = result.draft.title;
+        const body = document.createElement("pre"); body.textContent = result.draft.body_markdown;
+        const note = document.createElement("small"); note.textContent = result.notice;
+        viewer.append(heading, body, note);
+        $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) { message(error.message, true); }
+      finally { draftButton.disabled = false; }
+    });
+    row.append(heading, angle, why, source, brief, draftButton); return row;
   }));
 }
 async function loadArticleAnalysis() {
@@ -78,7 +99,7 @@ async function loadArticleAnalysis() {
   const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
   el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
 }
-async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis()]); }
+async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus()]); }
 $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
