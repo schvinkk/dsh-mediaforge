@@ -460,3 +460,14 @@ class Database:
                 return None
             row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
             return dict(row)
+
+    def export_creator_articles(self, limit: int = 500) -> list[dict]:
+        limit = max(1, min(int(limit), 500))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,title,source_url,platform,content_text,content_hash,
+                          character_count,imported_at
+                   FROM creator_articles ORDER BY imported_at DESC,id DESC LIMIT ?""",
+                (limit,),
+            )
+            return [dict(row) for row in rows]
