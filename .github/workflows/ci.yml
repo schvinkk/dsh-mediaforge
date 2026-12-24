@@ -53,3 +53,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build container image
         run: docker build --pull -t dsh-mediaforge:ci .
+
+  mcp-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional MCP adapter
+        run: python -m pip install -e ".[mcp]"
+      - name: Test MCP tools through official in-memory client
+        run: python -m unittest tests.test_mcp -v
