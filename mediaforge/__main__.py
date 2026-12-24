@@ -107,6 +107,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": str(exc)})
         if path == "/api/articles":
             return self._json(200, {"articles": self.server.service.db.list_creator_articles()})
+        if path == "/api/articles/export":
+            try:
+                limit = int(parse_qs(parsed.query).get("limit", ["100"])[0])
+                articles = self.server.service.db.export_creator_articles(limit)
+                export_format = parse_qs(parsed.query).get("format", ["json"])[0]
+                if export_format == "json":
+                    body = json.dumps({"articles": articles}, ensure_ascii=False).encode("utf-8")
+                    content_type = "application/json; charset=utf-8"
+                elif export_format in {"md", "markdown"}:
+                    sections = []
+                    for article in articles:
+                        sections.append(f"# {article['title']}\\n\\n{article['content_text']}\\n")
+                        if article.get("source_url"):
+                            sections.append(f"Source: {article['source_url']}\\n")
+                    body = ("\\n---\\n\\n".join(sections)).encode("utf-8")
+                    content_type = "text/markdown; charset=utf-8"
+                else:
+                    return self._json(400, {"error": "format must be json or markdown"})
+                if len(body) > 10 * 1024 * 1024:
+                    return self._json(413, {"error": "Article export exceeds the 10 MiB response limit"})
+                return self._send(200, body, content_type)
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path == "/api/ai/status":
             config = AIConfig.from_env()
             if not config.configured:
