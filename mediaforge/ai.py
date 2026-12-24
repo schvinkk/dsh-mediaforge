@@ -219,9 +219,21 @@ def analyze_creator_profile(client: OpenAICompatibleClient, articles: list[dict]
         if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
             raise AIProviderError("AI profile response contains invalid " + field)
         result[field] = list(dict.fromkeys(v.strip()[:80] for v in values if v.strip()))[:20]
-    if not isinstance(result.get("evidence", []), list):
-        result["evidence"] = []
-    result["evidence"] = result.get("evidence", [])[:10]
+    raw_evidence = result.get("evidence", [])
+    if not isinstance(raw_evidence, list):
+        raw_evidence = []
+    evidence = []
+    for item in raw_evidence[:10]:
+        if not isinstance(item, dict) or not isinstance(item.get("observation"), str):
+            continue
+        examples = item.get("examples", [])
+        if not isinstance(examples, list):
+            examples = []
+        evidence.append({
+            "observation": item["observation"][:500],
+            "examples": [str(value)[:200] for value in examples[:5]],
+        })
+    result["evidence"] = evidence
     if result.get("confidence") not in {"low", "medium", "high"}:
         result["confidence"] = "low"
     if not isinstance(result.get("caveats", []), list):
