@@ -14,14 +14,16 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 - [x] Basic source registry, provenance timestamps, request limits and fetch error status (enable/disable UI still pending).
 - [x] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
-- [ ] Import/export articles (Markdown, HTML, TXT, JSON).
+- [x] Import local articles (Markdown, HTML, TXT) with deduplication and local text statistics.
+- [ ] Export articles and support JSON import/export.
 - [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; article import pending).
 - [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
 - [ ] Topic inbox with filters, lifecycle management and multi-source evidence.
+- [ ] Automatic semantic account profile and writing-style analysis.
 - [ ] Search, tagging and content calendar.
 - [ ] End-to-end tests using fixtures; no dependency on live platform scraping.
 
-**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article import, topic save/status/filter, and research brief export.
+**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article export/JSON interchange, semantic profile analysis, topic save/status/filter, and research brief export.
 
 ## Phase 2 — Research and AI writing
 
