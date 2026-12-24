@@ -103,7 +103,10 @@ class Handler(BaseHTTPRequestHandler):
                 port = parsed_host.port
             except ValueError:
                 port = None
-            if (host_name not in {"localhost", "127.0.0.1", "::1", bound_host.lower()}
+            allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+            if bound_loopback:
+                allowed_hosts.add(bound_host.lower())
+            if (host_name not in allowed_hosts
                     or port != self.server.server_address[1]):
                 self._json(403, {"error": "Invalid local Host header"})
                 return False
