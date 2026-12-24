@@ -47,6 +47,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - HTTP API：来源管理、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
 - Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
+- AI 写作适配器：首个 OpenAI-compatible Chat Completions 适配器，API Key 仅从环境变量读取；需用户自行配置模型服务。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
@@ -71,7 +72,7 @@ mediaforge
 
 当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；GitHub Release 工作流已配置 wheel 和源码包构建，尚未发布版本标签或 PyPI 包。
 
-默认访问 `http://127.0.0.1:8765`。数据保存在项目目录 `data/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DB` 指定其他路径。
+默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
 
 添加公开 RSS/Atom 地址后，可在工作台点击「同步」或「同步全部来源」。也可调用：
 
@@ -93,9 +94,9 @@ Docker Compose 本地部署：
 docker compose up --build
 ```
 
-默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。若要远程访问，应先配置 HTTPS、身份认证和网络访问控制；当前版本不是多租户公网服务。
+默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。若要远程访问，应先配置 HTTPS、身份认证和网络访问控制；当前版本不是多租户公网服务。
 
-详见 [docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
+详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
 
 ### 目录结构
 
