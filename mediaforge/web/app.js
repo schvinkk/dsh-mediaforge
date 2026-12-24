@@ -179,6 +179,30 @@ async function loadArticleAnalysis() {
   el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
 }
 async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms()]); }
+$("#analyze-profile")?.addEventListener("click", async event => {
+  const button = event.currentTarget; const panel = $("#profile-suggestions");
+  button.disabled = true; panel.textContent = "正在分析已导入文章样本…";
+  try {
+    const result = await api("/api/profile/analyze", { method: "POST", body: "{}" });
+    const s = result.suggestion; panel.replaceChildren();
+    const summary = document.createElement("p");
+    summary.textContent = `赛道建议：${s.niche}；读者需求：${s.audience}；表达风格：${s.tone}；置信度：${s.confidence}`;
+    const keywords = document.createElement("p"); keywords.textContent = "关键词建议：" + (s.keywords || []).join("、");
+    const caveats = document.createElement("p"); caveats.textContent = "注意事项：" + (s.caveats || []).join("；");
+    const apply = document.createElement("button"); apply.type = "button"; apply.textContent = "应用到画像表单（不自动保存）";
+    apply.addEventListener("click", () => {
+      $("#profile-niche").value = s.niche;
+      $("#profile-audience").value = s.audience;
+      $("#profile-tone").value = s.tone;
+      $("#profile-keywords").value = (s.keywords || []).join("，");
+      $("#profile-excluded").value = (s.excluded_keywords || []).join("，");
+      $("#profile-message").textContent = "建议已填入表单；请检查后手动点击保存账号画像。";
+    });
+    panel.append(summary, keywords, caveats, apply);
+    const notice = document.createElement("small"); notice.textContent = result.notice; panel.append(notice);
+  } catch (error) { panel.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
