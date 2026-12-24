@@ -100,6 +100,31 @@ class APIServerTests(unittest.TestCase):
         _, analysis = self.request_json("/api/profile/analysis")
         self.assertEqual(analysis["analysis"]["sample_count"], 1)
 
+    def test_topic_status_update_and_filter_endpoints(self):
+        db = self.server.service.db
+        source = db.add_source("Topic API", "https://topic-api.example/feed.xml")
+        db.save_items(source["id"], [{
+            "title": "AI platform news", "url": "https://topic-api.example/story",
+            "canonical_url": "https://topic-api.example/story", "summary": "AI update",
+            "author": "", "published_at": None, "fetched_at": "2026-12-25T00:00:00Z",
+            "content_hash": "topic-api-test",
+        }])
+        from mediaforge.topics import TopicEngine
+        TopicEngine(db).generate()
+        topic_id = db.list_topics()[0]["id"]
+        req = Request(self.base + f"/api/topics/{topic_id}",
+                      data=json.dumps({"status": "saved"}).encode(),
+                      headers={"Content-Type": "application/json"}, method="PUT")
+        with urlopen(req, timeout=3) as response:
+            updated = json.loads(response.read().decode())
+        self.assertEqual(updated["topic"]["status"], "saved")
+        _, filtered = self.request_json("/api/topics?status=saved")
+        self.assertEqual(len(filtered["topics"]), 1)
+        req = Request(self.base + "/api/topics?status=invalid")
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 400)
+
     def test_platform_registry_endpoint(self):
         _, result = self.request_json("/api/platforms")
         ids = {item["id"] for item in result["platforms"]}
