@@ -47,20 +47,33 @@ class TopicEngineTests(unittest.TestCase):
         self.assertEqual(engine.generate()["inserted"], 0)
 
     def test_similar_stories_cluster_and_retain_multiple_sources(self):
-        source = self.db.add_source("Second AI News", "https://another.example/feed.xml")
-        self.db.save_items(source["id"], [{
-            "title": "OpenAI 新一代 GPT 模型正式发布",
-            "url": "https://another.example/story",
-            "canonical_url": "https://another.example/story",
-            "summary": "大模型和 Agent 能力更新",
+        db = Database(":memory:")
+        first = db.add_source("First AI News", "https://first.example/feed.xml")
+        second = db.add_source("Second AI News", "https://second.example/feed.xml")
+        db.update_profile({"niche": "AI", "keywords": ["GPT", "模型"]})
+        db.save_items(first["id"], [{
+            "title": "OpenAI 发布新一代 GPT 模型",
+            "url": "https://first.example/story",
+            "canonical_url": "https://first.example/story",
+            "summary": "新模型介绍",
             "author": "Reporter",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:00:00Z",
+            "content_hash": "a",
+        }])
+        db.save_items(second["id"], [{
+            "title": "OpenAI 新一代 GPT 模型正式发布",
+            "url": "https://second.example/story",
+            "canonical_url": "https://second.example/story",
+            "summary": "GPT 模型发布说明",
+            "author": "Editor",
             "published_at": "2026-12-25T11:00:00Z",
             "fetched_at": "2026-12-25T11:00:00Z",
-            "content_hash": "c",
+            "content_hash": "b",
         }])
-        result = TopicEngine(self.db).generate()
+        result = TopicEngine(db).generate()
         self.assertEqual(result["generated"], 1)
-        topic = self.db.list_topics()[0]
+        topic = db.list_topics()[0]
         self.assertEqual(topic["evidence_count"], 2)
         self.assertEqual(topic["evidence_source_count"], 2)
         self.assertIn("2 个来源", topic["rationale"])
