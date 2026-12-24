@@ -100,7 +100,7 @@ Docker Compose 本地部署：
 docker compose up --build
 ```
 
-默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。默认只绑定本机。若确需绑定非 loopback 地址，必须设置强随机 `MEDIAFORGE_AUTH_TOKEN`，API 请求携带 `Authorization: Bearer <token>`；例如先设置 `MEDIAFORGE_HOST=0.0.0.0` 与 `MEDIAFORGE_AUTH_TOKEN`。这只增加 API bearer 校验，不代表具备多租户能力；远程部署仍必须使用 HTTPS、反向代理访问控制和网络隔离。
+默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。默认只绑定本机。若确需绑定非 loopback 地址，必须设置强随机 `MEDIAFORGE_AUTH_TOKEN`，API 请求携带 `Authorization: Bearer <token>`；例如先设置 `MEDIAFORGE_HOST=0.0.0.0` 与 `MEDIAFORGE_AUTH_TOKEN`。这只增加 API bearer 校验，不代表具备多租户能力；当前 Web 工作台还没有令牌输入/会话管理界面，因此远程模式目前适合由带 Bearer Token 的 API 客户端调用，不应把它当作已完成远程登录的交互式 Web App。远程部署仍必须使用 HTTPS、反向代理访问控制和网络隔离。
 
 MCP 安装见 [MCP 集成文档](docs/MCP_INTEGRATION.md)。详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
 
