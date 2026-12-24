@@ -24,7 +24,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: node --check web/app.js
       - name: Build wheel
-        run: python -m pip wheel . --no-deps --no-build-isolation -w dist
+        run: python -m pip wheel . --no-deps -w dist
       - name: Verify wheel contents and installed assets
         run: |
           python - <<'PY'
