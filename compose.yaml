@@ -1,0 +1,19 @@
+services:
+  mediaforge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dsh-mediaforge:local
+    container_name: dsh-mediaforge
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    environment:
+      MEDIAFORGE_HOST: 0.0.0.0
+      MEDIAFORGE_PORT: 8765
+      MEDIAFORGE_DB: /data/mediaforge.sqlite3
+    volumes:
+      - mediaforge_data:/data
+
+volumes:
+  mediaforge_data:
