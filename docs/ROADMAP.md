@@ -19,12 +19,12 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; article import pending).
 - [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
 - [x] Source-grounded Markdown research brief export with evidence links and verification checklist.
-- [ ] Topic inbox with filters and lifecycle management (basic multi-source evidence association is implemented).
+- [x] Topic inbox with status filters and lifecycle actions (save, in progress, done, dismiss).
 - [ ] Automatic semantic account profile and writing-style analysis.
 - [ ] Search, tagging and content calendar.
 - [ ] End-to-end tests using fixtures; no dependency on live platform scraping.
 
-**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article export/JSON interchange, semantic profile analysis, and topic save/status/filter.
+**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article export/JSON interchange and semantic profile analysis.
 
 ## Phase 2 — Research and AI writing
 
@@ -33,7 +33,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [ ] Additional provider-specific adapters for non-compatible APIs.
 - [x] Rule-generated research briefs with source links, evidence status and verification checklist.
 - [ ] AI-assisted research briefs with claim/evidence separation and counter-evidence.
-- [ ] Outline, title variants, article draft, summary and platform-specific rewrites.
+- [x] First AI-generated article draft and platform-specific Markdown variants.
+- [ ] Structured outlines, title alternatives, summaries and editorial template library.
 - [ ] Fact-check checklist, uncertainty labels and human approval checkpoints.
 - [ ] Prompt templates and reusable editorial workflows.
 
@@ -42,7 +43,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 ## Phase 3 — Multi-platform formatting
 
 - [x] Initial platform capability/output-contract registry for seven target platforms (exact platform limits and native markup remain to be verified).
-- [ ] WeChat article HTML themes and preview/export.
+- [x] Basic safe WeChat HTML export for drafts/variants.
+- [ ] WeChat article themes, visual preview and official-editor validation.
 - [ ] Xiaohongshu carousel copy and image-card planning.
 - [ ] Douyin image-text copy and cover text.
 - [ ] Weibo, Baijiahao, Zhihu and Toutiao format profiles.
