@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .ingestion import IngestionService
 from .articles import ArticleLibrary
+from .briefs import ResearchBriefBuilder
 from .storage import Database
 from .topics import TopicEngine
 
@@ -77,6 +78,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
             return self._json(200, {"topics": self.server.service.db.list_topics()})
+        if path.startswith("/api/topics/") and path.endswith("/brief"):
+            try:
+                topic_id = int(path[len("/api/topics/"):-len("/brief")])
+                builder = ResearchBriefBuilder(self.server.service.db)
+                brief = builder.build(topic_id)
+                if parse_qs(parsed.query).get("format", ["json"])[0] in {"md", "markdown"}:
+                    body = builder.to_markdown(brief).encode("utf-8")
+                    return self._send(200, body, "text/markdown; charset=utf-8")
+                return self._json(200, brief)
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
+            except KeyError as exc:
+                return self._json(404, {"error": str(exc)})
         if path == "/api/articles":
             return self._json(200, {"articles": self.server.service.db.list_creator_articles()})
         if path == "/api/profile/analysis":
