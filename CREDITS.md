@@ -16,7 +16,7 @@ DSH MediaForge is an independent project. We respect open-source maintainers and
 
 ## Runtime dependencies
 
-No third-party runtime dependency is intentionally bundled in the initial standard-library MVP. As dependencies are added, this table will record package, version range, license, purpose, and upstream URL.
+The base application remains standard-library-only. The optional MCP extra depends on the official Model Context Protocol Python SDK (mcp >=2.4.1,<3; Python 3.11+), maintained by the Model Context Protocol project, under MIT License. It is used as an external runtime dependency for the stdio MCP adapter; no SDK code is copied into this repository. Upstream: https://github.com/modelcontextprotocol/python-sdk.
 
 ## Data sources
 
