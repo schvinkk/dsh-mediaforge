@@ -125,7 +125,6 @@ class ArticleLibrary:
                     terms[term] += 1
         english = re.findall(r"\b[a-zA-Z][a-zA-Z0-9_-]{2,}\b", combined.casefold())
         terms.update(word for word in english if word not in {"the", "and", "for", "with", "that", "this", "are", "you"})
-        headings = sum(len(re.findall(r"(?m)^\s{0,3}#{1,6}\s+", row["content_text"])) for row in articles)
         total_chars = sum(row["character_count"] for row in articles)
         return {
             "sample_count": len(articles),
@@ -133,7 +132,7 @@ class ArticleLibrary:
             "average_article_characters": round(total_chars / len(articles)),
             "average_paragraph_characters": round(sum(map(len, paragraphs)) / max(1, len(paragraphs))),
             "average_sentence_characters": round(sum(map(len, sentences)) / max(1, len(sentences))),
-            "heading_count": headings,
+            "paragraph_count": len(paragraphs),
             "punctuation": {
                 "question_marks": combined.count("?") + combined.count("？"),
                 "exclamation_marks": combined.count("!") + combined.count("！"),
