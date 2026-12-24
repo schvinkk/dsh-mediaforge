@@ -1,0 +1,107 @@
+# HTTP API reference
+
+The API is served by the local MediaForge process, defaulting to http://127.0.0.1:8765. It has no authentication in this MVP and must not be exposed as an unauthenticated public service.
+
+Unless noted, request and response bodies use UTF-8 JSON. The API is local-first; it does not publish to social platforms.
+
+## Health and source registry
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/health | Version and implemented capability list |
+| GET | /api/sources | List configured sources |
+| POST | /api/sources | Add one source: name and url |
+| PUT | /api/sources/{id} | Enable/disable a source with enabled boolean |
+| POST | /api/sources/{id}/sync | Sync one enabled source |
+| POST | /api/sources/sync | Sync all enabled sources |
+| POST | /api/sources/import-opml | Import OPML from JSON field opml |
+| GET | /api/sources/export-opml | Export current source list as OPML |
+| GET | /api/items?limit=50&offset=0 | Read normalized feed items |
+
+Example add source:
+
+    POST /api/sources
+    {"name":"Example","url":"https://example.org/feed.xml"}
+
+OPML import accepts a JSON object containing the OPML XML text. Duplicate URLs are skipped. Invalid or unsupported feed URLs are not added.
+
+## Creator archive and profile
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/profile | Read editable creator profile |
+| PUT | /api/profile | Update niche, audience, tone, keywords and excluded_keywords |
+| POST | /api/articles/import | Import local article text |
+| GET | /api/articles | List imported article metadata |
+| GET | /api/profile/analysis | Return heuristic archive statistics |
+
+Article import body:
+
+    {
+      "articles": [
+        {
+          "title": "My article",
+          "content": "# Heading\nArticle text...",
+          "source_url": "https://example.org/article",
+          "platform": "wechat"
+        }
+      ]
+    }
+
+Supported input content: plain text, Markdown and HTML. Import is local; the full article body is not included in the article-list response. The current analysis returns text length and term-frequency signals, not semantic account understanding.
+
+## Topics and research briefs
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /api/topics/generate | Generate candidates from recent collected items |
+| GET | /api/topics | List candidates; optional status filter |
+| PUT | /api/topics/{id} | Set status |
+| GET | /api/topics/{id}/brief | Get source-grounded brief as JSON |
+| GET | /api/topics/{id}/brief?format=markdown | Downloadable Markdown brief |
+
+Allowed topic statuses: suggested, saved, in_progress, done, dismissed.
+
+Generation body:
+
+    {"limit": 100}
+
+The topic score is deterministic rule ranking based on keyword relevance, recency, evidence count and excerpt completeness. Similar headlines are clustered heuristically. Neither the score nor the cluster proves independent factual corroboration or predicts traffic.
+
+## AI writing and platform variants
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/ai/status | Check whether a provider is configured; never returns the API key |
+| GET | /api/platforms | List platform output contracts |
+| POST | /api/drafts/generate | Generate a draft from a topic research brief |
+| GET | /api/drafts | List draft metadata |
+| GET | /api/drafts/{id} | Read a saved draft |
+| PUT | /api/drafts/{id} | Save edits; previous body is retained in revision history |
+| GET | /api/drafts/{id}/revisions | List saved revisions |
+| GET | /api/drafts/{id}/export | Export Markdown; format=html gives basic WeChat HTML |
+| POST | /api/drafts/{id}/variants | Generate a platform-specific Markdown variant |
+| GET | /api/drafts/{id}/variants | List variants |
+| GET | /api/draft-variants/{id}/export | Export a variant as Markdown; format=html is available for WeChat variants |
+
+Draft generation body:
+
+    {"topic_id": 12, "instruction": "Use a practical, concise tone."}
+
+Variant generation body:
+
+    {"platform": "xiaohongshu"}
+
+Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, zhihu, toutiao.
+
+AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PROVIDERS.md). The current adapter expects an OpenAI-compatible Chat Completions endpoint. Drafts and variants are saved locally and are never automatically published.
+
+## Request limits
+
+- Standard JSON API request: 64 KiB.
+- Article import request: 4 MiB; at most 20 articles and 1,000,000 total text characters.
+- OPML import request: 600 KiB; OPML document maximum 512 KiB.
+- Draft update request: 1 MiB; draft body maximum 500,000 characters.
+- Remote feed response: 2 MiB; request timeout 8 seconds; per-host spacing is applied.
+
+Limits may change as the API evolves. Clients should handle 4xx validation errors, 404 missing resources, 502 upstream failures and 503 missing AI configuration.
