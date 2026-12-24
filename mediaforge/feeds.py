@@ -162,4 +162,4 @@ def render_opml(sources: list[dict]) -> str:
             "title": str(source.get("name", source["url"])),
             "xmlUrl": str(source["url"]),
         })
-    return '<?xml version="1.0" encoding="UTF-8"?>\\n' + ET.tostring(root, encoding="unicode")
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")
