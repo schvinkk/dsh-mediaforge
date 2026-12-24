@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -13,6 +15,23 @@ from .feeds import MAX_FEED_BYTES
 
 class FeedFetchError(RuntimeError):
     pass
+
+
+_RATE_LOCK = threading.Lock()
+_HOST_LOCKS: dict[str, threading.Lock] = {}
+_LAST_REQUEST: dict[str, float] = {}
+
+
+def _respect_host_rate_limit(host: str, minimum_interval: float = 10.0) -> None:
+    """Allow at most six requests/minute per host across this process."""
+    with _RATE_LOCK:
+        host_lock = _HOST_LOCKS.setdefault(host, threading.Lock())
+    with host_lock:
+        now = time.monotonic()
+        wait = minimum_interval - (now - _LAST_REQUEST.get(host, 0.0))
+        if wait > 0:
+            time.sleep(wait)
+        _LAST_REQUEST[host] = time.monotonic()
 
 
 def validate_public_url(url: str) -> str:
@@ -53,6 +72,7 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
 def fetch_feed(url: str, *, etag: str | None = None,
                last_modified: str | None = None, timeout: float = 8.0) -> dict:
     validate_public_url(url)
+    _respect_host_rate_limit(urlsplit(url).hostname or "")
     headers = {"User-Agent": "DSH-MediaForge/0.2 (+https://github.com/schvinkk/dsh-mediaforge)",
                "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"}
     if etag:
