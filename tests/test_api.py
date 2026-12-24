@@ -132,6 +132,21 @@ class APIServerTests(unittest.TestCase):
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 400)
 
+    def test_dashboard_summary_and_item_search(self):
+        db = self.server.service.db
+        source = db.add_source("Search feed", "https://search.example/feed")
+        db.save_items(source["id"], [{
+            "title": "Agent productivity update", "url": "https://search.example/story",
+            "canonical_url": "https://search.example/story", "summary": "New AI workflow",
+            "author": "", "published_at": None, "fetched_at": "2026-12-25T10:00:00Z",
+            "content_hash": "search-api-test",
+        }])
+        _, summary = self.request_json("/api/dashboard/summary")
+        self.assertEqual(summary["items_total"], 1)
+        _, results = self.request_json("/api/items?q=productivity")
+        self.assertEqual(len(results["items"]), 1)
+        self.assertEqual(results["items"][0]["title"], "Agent productivity update")
+
     def test_source_enable_disable_endpoint(self):
         _, added = self.request_json("/api/sources", {
             "name": "Toggle feed", "url": "https://toggle.example/feed.xml"
