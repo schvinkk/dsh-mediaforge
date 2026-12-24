@@ -46,3 +46,10 @@ jobs:
           python -m pip install --no-deps --target .test-install dist/*.whl
           cd /tmp
           PYTHONPATH="$GITHUB_WORKSPACE/.test-install" python -c "from mediaforge.__main__ import WEB; assert WEB.is_dir() and (WEB / 'index.html').is_file()"
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container image
+        run: docker build --pull -t dsh-mediaforge:ci .
