@@ -1,63 +1,134 @@
-"""Run the MediaForge local MVP with: python -m mediaforge"""
+"""Run the MediaForge local-first MVP with: python -m mediaforge."""
 from __future__ import annotations
 
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
+
+from .ingestion import IngestionService
+from .storage import Database
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
+DB_PATH = os.environ.get("MEDIAFORGE_DB", str(ROOT / "data" / "mediaforge.sqlite3"))
+MAX_REQUEST_BYTES = 64 * 1024
+
+
+class MediaForgeHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    def __init__(self, address, handler, service=None):
+        super().__init__(address, handler)
+        self.service = service or IngestionService(Database(DB_PATH))
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MediaForge/0.1"
+    server_version = "MediaForge/0.2"
 
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "no-cache")
         self.end_headers()
         self.wfile.write(body)
 
+    def _json(self, status: int, payload: dict | list) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send(status, body, "application/json; charset=utf-8")
+
+    def _read_json(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length") from exc
+        if length <= 0 or length > MAX_REQUEST_BYTES:
+            raise ValueError("Request body must be between 1 byte and 64 KiB")
+        raw = self.rfile.read(length)
+        try:
+            value = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Request body must be valid UTF-8 JSON") from exc
+        if not isinstance(value, dict):
+            raise ValueError("JSON request body must be an object")
+        return value
+
     def do_GET(self) -> None:
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/api/health":
-            payload = json.dumps({
-                "ok": True,
-                "name": "DSH MediaForge",
-                "version": "0.1.0",
-                "stage": "mvp-foundation",
-                "connectors": {"trends": 0, "ai": 0, "publishing": 0},
-            }, ensure_ascii=False).encode()
-            return self._send(200, payload, "application/json; charset=utf-8")
+            return self._json(200, {
+                "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
+                "stage": "rss-ingestion-mvp",
+                "capabilities": ["rss_atom_ingestion", "sqlite_persistence"],
+            })
+        if path == "/api/sources":
+            return self._json(200, {"sources": self.server.service.db.list_sources()})
+        if path == "/api/items":
+            params = parse_qs(parsed.query)
+            try:
+                limit = int(params.get("limit", ["50"])[0])
+                offset = int(params.get("offset", ["0"])[0])
+            except ValueError:
+                return self._json(400, {"error": "limit and offset must be integers"})
+            return self._json(200, {"items": self.server.service.db.list_items(limit, offset)})
 
         if path in ("/", "/index.html"):
             target = WEB / "index.html"
-        elif path.startswith("/"):
+        else:
             target = (WEB / path.lstrip("/")).resolve()
             if WEB.resolve() not in target.parents:
                 return self._send(403, b"Forbidden", "text/plain; charset=utf-8")
-        else:
-            return self._send(404, b"Not found", "text/plain; charset=utf-8")
-
         if not target.is_file():
             return self._send(404, b"Not found", "text/plain; charset=utf-8")
-        content_type = "text/css; charset=utf-8" if target.suffix == ".css" else "application/javascript; charset=utf-8" if target.suffix == ".js" else "text/html; charset=utf-8"
+        content_type = ("text/css; charset=utf-8" if target.suffix == ".css"
+                        else "application/javascript; charset=utf-8" if target.suffix == ".js"
+                        else "text/html; charset=utf-8")
         return self._send(200, target.read_bytes(), content_type)
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/sources":
+                body = self._read_json()
+                source = self.server.service.add_source(
+                    str(body.get("name", "")), str(body.get("url", "")))
+                return self._json(201, {"source": source})
+            if path == "/api/sources/sync":
+                return self._json(200, {"results": self.server.service.sync_all()})
+            prefix, suffix = "/api/sources/", "/sync"
+            if path.startswith(prefix) and path.endswith(suffix):
+                source_id = int(path[len(prefix):-len(suffix)])
+                return self._json(200, self.server.service.sync_source(source_id))
+            return self._json(404, {"error": "API endpoint not found"})
+        except ValueError as exc:
+            return self._json(400, {"error": str(exc)})
+        except KeyError as exc:
+            return self._json(404, {"error": str(exc)})
+        except Exception as exc:
+            return self._json(502, {"error": str(exc)[:500]})
 
     def log_message(self, fmt: str, *args: object) -> None:
         print("[mediaforge] " + fmt % args)
 
 
 def main() -> None:
+    service = IngestionService(Database(DB_PATH))
+    server = MediaForgeHTTPServer((HOST, PORT), Handler, service)
     print(f"DSH MediaForge MVP: http://{HOST}:{PORT}")
-    print("This is the foundation build; live source and publishing connectors are not enabled yet.")
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    print(f"SQLite database: {DB_PATH}")
+    print("Implemented: RSS/Atom ingestion, canonical URL deduplication and SQLite storage.")
+    print("Not yet implemented: AI writing, platform publishing and live trend ranking.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\\nShutting down MediaForge...")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":
