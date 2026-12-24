@@ -70,8 +70,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
-                "stage": "rss-ingestion-mvp",
-                "capabilities": ["rss_atom_ingestion", "sqlite_persistence", "creator_profile", "rule_based_topics", "creator_article_import"],
+                "stage": "creator-workflow-mvp",
+                "capabilities": ["rss_atom_ingestion", "sqlite_persistence", "creator_profile", "rule_based_topics", "creator_article_import", "research_briefs", "openai_compatible_ai"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
