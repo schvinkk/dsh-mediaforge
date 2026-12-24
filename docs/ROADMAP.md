@@ -12,7 +12,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 1 — Useful local MVP
 
-- [x] Basic source registry, provenance timestamps, request limits and fetch error status (enable/disable UI still pending).
+- [x] Basic source registry, provenance timestamps, request limits, fetch error status and OPML import/export (enable/disable UI still pending).
 - [x] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
 - [x] Import local articles (Markdown, HTML, TXT) with deduplication and local text statistics.
 - [ ] Export articles and support JSON import/export.
