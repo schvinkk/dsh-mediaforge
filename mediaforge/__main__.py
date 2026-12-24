@@ -118,10 +118,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif export_format in {"md", "markdown"}:
                     sections = []
                     for article in articles:
-                        sections.append(f"# {article['title']}\\n\\n{article['content_text']}\\n")
+                        sections.append(f"# {article['title']}\n\n{article['content_text']}\n")
                         if article.get("source_url"):
-                            sections.append(f"Source: {article['source_url']}\\n")
-                    body = ("\\n---\\n\\n".join(sections)).encode("utf-8")
+                            sections.append(f"Source: {article['source_url']}\n")
+                    body = ("\n---\n\n".join(sections)).encode("utf-8")
                     content_type = "text/markdown; charset=utf-8"
                 else:
                     return self._json(400, {"error": "format must be json or markdown"})
