@@ -74,6 +74,10 @@ jobs:
           done
           python -c "import json; d=json.load(open('/tmp/mediaforge-health.json')); assert d['ok'] and d['name']=='DSH MediaForge'"
           curl -fsS http://127.0.0.1:8765/ | grep -q "DSH MediaForge"
+          host_status=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: attacker.example:8765" http://127.0.0.1:8765/api/health)
+          test "$host_status" = "403"
+          origin_status=$(curl -s -o /dev/null -w "%{http_code}" -H "Origin: https://attacker.example" http://127.0.0.1:8765/api/health)
+          test "$origin_status" = "403"
 
   mcp-integration:
     runs-on: ubuntu-latest
