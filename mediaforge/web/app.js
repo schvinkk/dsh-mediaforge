@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 let platformProfiles = [];
+let itemQuery = "";
 const message = (text, isError = false) => {
   const el = $("#source-message");
   if (el) { el.textContent = text; el.className = isError ? "message error" : "message"; }
@@ -11,6 +12,13 @@ async function api(path, options = {}) {
   return data;
 }
 function safeText(value) { return String(value ?? ""); }
+async function loadDashboard() {
+  const data = await api("/api/dashboard/summary");
+  $("#source-count").textContent = data.sources_enabled;
+  $("#item-total").textContent = data.items_total;
+  $("#article-total").textContent = data.articles_imported;
+  $("#draft-total").textContent = data.drafts_saved;
+}
 async function loadSources() {
   const data = await api("/api/sources");
   const list = $("#source-list");
@@ -170,7 +178,7 @@ async function loadArticleAnalysis() {
   const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
   el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
 }
-async function refresh() { await Promise.all([loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms()]); }
+async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms()]); }
 $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
@@ -202,6 +210,14 @@ $("#profile-form")?.addEventListener("submit", async event => {
   finally { button.disabled = false; }
 });
 $("#topic-filter")?.addEventListener("change", () => loadTopics().catch(error => { $("#topic-message").textContent = error.message; }));
+$("#item-search-form")?.addEventListener("submit", async event => {
+  event.preventDefault(); itemQuery = $("#item-query").value.trim();
+  try { await loadItems(); } catch (error) { message(error.message, true); }
+});
+$("#clear-item-search")?.addEventListener("click", async () => {
+  itemQuery = ""; $("#item-query").value = "";
+  try { await loadItems(); } catch (error) { message(error.message, true); }
+});
 $("#generate-topics")?.addEventListener("click", async event => {
   const button = event.currentTarget; button.disabled = true;
   try {
