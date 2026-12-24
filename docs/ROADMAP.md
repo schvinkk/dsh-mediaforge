@@ -28,9 +28,11 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 2 — Research and AI writing
 
-- [ ] Provider-neutral model interface (OpenAI-compatible endpoint plus adapters where required).
-- [ ] User-supplied API keys stored locally and never returned by APIs or logs.
-- [ ] Research briefs with source links and claim/evidence separation.
+- [x] Initial OpenAI-compatible model interface with environment-only credentials and secret-safe status/errors.
+- [x] Topic-based AI draft generation from source-grounded research briefs.
+- [ ] Additional provider-specific adapters for non-compatible APIs.
+- [x] Rule-generated research briefs with source links, evidence status and verification checklist.
+- [ ] AI-assisted research briefs with claim/evidence separation and counter-evidence.
 - [ ] Outline, title variants, article draft, summary and platform-specific rewrites.
 - [ ] Fact-check checklist, uncertainty labels and human approval checkpoints.
 - [ ] Prompt templates and reusable editorial workflows.
