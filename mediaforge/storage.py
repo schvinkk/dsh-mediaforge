@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -46,7 +47,8 @@ class Database:
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
-        self._memory_connection = sqlite3.connect(":memory:") if self.path == ":memory:" else None
+        self._memory_lock = threading.RLock()
+        self._memory_connection = sqlite3.connect(":memory:", check_same_thread=False) if self.path == ":memory:" else None
         if self._memory_connection is not None:
             self._memory_connection.row_factory = sqlite3.Row
             self._memory_connection.executescript(SCHEMA)
@@ -56,19 +58,23 @@ class Database:
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
-        conn = self._memory_connection or sqlite3.connect(self.path, timeout=10)
+        is_memory = self._memory_connection is not None
+        if is_memory:
+            self._memory_lock.acquire()
+        conn = self._memory_connection if is_memory else sqlite3.connect(self.path, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         try:
             yield conn
             conn.commit()
         except Exception:
-            if conn is not self._memory_connection:
-                conn.rollback()
+            conn.rollback()
             raise
         finally:
-            if conn is not self._memory_connection:
+            if not is_memory:
                 conn.close()
+            else:
+                self._memory_lock.release()
 
     def add_source(self, name: str, url: str, kind: str = "rss") -> dict:
         with self.connection() as conn:
