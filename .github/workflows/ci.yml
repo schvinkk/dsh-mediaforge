@@ -53,6 +53,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build container image
         run: docker build --pull -t dsh-mediaforge:ci .
+      - name: Verify network bind safety
+        run: |
+          if docker run --rm --entrypoint python dsh-mediaforge:ci -c "from mediaforge.__main__ import ensure_safe_bind; ensure_safe_bind('0.0.0.0', '')"; then
+            echo "Expected non-loopback bind without a token to fail"
+            exit 1
+          fi
+      - name: Run container and smoke-test local API
+        run: |
+          docker run -d --name dsh-mediaforge-ci \
+            -p 127.0.0.1:18765:8765 \
+            -e MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND=true \
+            dsh-mediaforge:ci
+          trap 'docker logs dsh-mediaforge-ci || true; docker rm -f dsh-mediaforge-ci || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18765/api/health >/tmp/mediaforge-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          python -c "import json; d=json.load(open('/tmp/mediaforge-health.json')); assert d['ok'] and d['name']=='DSH MediaForge'"
+          curl -fsS http://127.0.0.1:18765/ | grep -q "DSH MediaForge"
 
   mcp-integration:
     runs-on: ubuntu-latest
