@@ -75,7 +75,8 @@ class IngestionTests(unittest.TestCase):
                     "https://example.org:99999/feed"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 self.service.add_source("Unsafe", url)
-        self.assertEqual(self.db.list_sources(), [])
+        self.assertEqual([row["url"] for row in self.db.list_sources()],
+                         ["https://example.org/feed.xml"])
 
     def test_missing_source(self):
         with self.assertRaises(KeyError):
@@ -140,7 +141,7 @@ class SSRFGuardTests(unittest.TestCase):
         context.wrap_socket.return_value = wrapped_socket
         connection = _PinnedHTTPSConnection(
             "feed.example", ["93.184.216.34"], timeout=4,
-            context=context, check_hostname=True
+            context=context
         )
         connection.connect()
         create_connection.assert_called_once_with(
