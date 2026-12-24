@@ -47,6 +47,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - HTTP API：来源管理（启用/停用、OPML 导入导出）、单源/批量同步、内容搜索、账号画像、文章导入/导出、选题生命周期、研究简报、AI 草稿和平台版本。
 - Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计、调用 AI 生成画像建议（需人工应用）并导出 JSON/Markdown 备份、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
+- 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；支持手动编辑、保存、修订历史和 Markdown 下载；密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
@@ -101,7 +102,7 @@ docker compose up --build
 
 默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。若要远程访问，应先配置 HTTPS、身份认证和网络访问控制；当前版本不是多租户公网服务。
 
-详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
+MCP 安装见 [MCP 集成文档](docs/MCP_INTEGRATION.md)。详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
 
 ### 目录结构
 
