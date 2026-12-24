@@ -197,6 +197,16 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json()
                 profile = self.server.service.db.update_profile(body)
                 return self._json(200, {"profile": profile})
+            if path.startswith("/api/sources/"):
+                source_id = int(path[len("/api/sources/"):])
+                body = self._read_json()
+                enabled = body.get("enabled")
+                if not isinstance(enabled, bool):
+                    raise ValueError("enabled must be a boolean")
+                source = self.server.service.db.set_source_enabled(source_id, enabled)
+                if source is None:
+                    return self._json(404, {"error": "Source not found"})
+                return self._json(200, {"source": source})
             if path.startswith("/api/topics/"):
                 topic_id = int(path[len("/api/topics/"):])
                 body = self._read_json()
