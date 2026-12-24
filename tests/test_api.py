@@ -126,6 +126,20 @@ class APIServerTests(unittest.TestCase):
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 400)
 
+    def test_source_enable_disable_endpoint(self):
+        _, added = self.request_json("/api/sources", {
+            "name": "Toggle feed", "url": "https://toggle.example/feed.xml"
+        })
+        source_id = added["source"]["id"]
+        req = Request(self.base + f"/api/sources/{source_id}",
+                      data=json.dumps({"enabled": False}).encode(),
+                      headers={"Content-Type": "application/json"}, method="PUT")
+        with urlopen(req, timeout=3) as response:
+            updated = json.loads(response.read().decode())
+        self.assertEqual(updated["source"]["enabled"], 0)
+        _, sources = self.request_json("/api/sources")
+        self.assertEqual(sources["sources"][0]["enabled"], 0)
+
     def test_opml_import_and_export_endpoints(self):
         opml = '<opml version="2.0"><body><outline text="One" xmlUrl="https://one.example/feed"/><outline text="Two" xmlUrl="https://two.example/feed"/></body></opml>'
         status, imported = self.request_json("/api/sources/import-opml", {"opml": opml})
