@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import ipaddress
 from urllib.parse import urlsplit
 
 from .feeds import parse_feed
@@ -10,11 +11,29 @@ from .storage import Database
 
 
 def validate_feed_address(url: str) -> str:
+    """Validate source URL syntax before saving; DNS/IP checks run again at fetch time."""
     parts = urlsplit(url.strip())
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
+    scheme = parts.scheme.lower()
+    if scheme not in {"http", "https"} or not parts.hostname:
         raise ValueError("Source URL must be an absolute HTTP(S) URL")
     if parts.username or parts.password:
         raise ValueError("Source URL must not contain credentials")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("Source URL contains an invalid port") from exc
+    expected_port = 443 if scheme == "https" else 80
+    if port is not None and port != expected_port:
+        raise ValueError("Only the default HTTP or HTTPS port is allowed")
+    host = parts.hostname.rstrip(".").lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
+        raise ValueError("Localhost feed URLs are blocked")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise ValueError("Private, loopback, link-local and reserved IPs are blocked")
     return url.strip()
 
 
