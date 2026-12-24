@@ -100,6 +100,13 @@ class APIServerTests(unittest.TestCase):
         _, analysis = self.request_json("/api/profile/analysis")
         self.assertEqual(analysis["analysis"]["sample_count"], 1)
 
+    def test_platform_registry_endpoint(self):
+        _, result = self.request_json("/api/platforms")
+        ids = {item["id"] for item in result["platforms"]}
+        self.assertIn("wechat", ids)
+        self.assertIn("xiaohongshu", ids)
+        self.assertIn("zhihu", ids)
+
     def test_ai_status_does_not_require_or_expose_credentials(self):
         with patch.dict(os.environ, {
             "MEDIAFORGE_AI_BASE_URL": "",
