@@ -61,8 +61,7 @@ class Database:
         conn.execute("PRAGMA foreign_keys = ON")
         try:
             yield conn
-            if conn is not self._memory_connection:
-                conn.commit()
+            conn.commit()
         except Exception:
             if conn is not self._memory_connection:
                 conn.rollback()
