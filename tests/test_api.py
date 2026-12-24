@@ -72,6 +72,17 @@ class APIServerTests(unittest.TestCase):
         _, listed = self.request_json("/api/topics")
         self.assertEqual(listed["topics"], [])
 
+    def test_article_import_and_analysis_endpoints(self):
+        status, result = self.request_json("/api/articles/import", {"articles": [
+            {"title": "Test article", "content": "<p>AI tools are useful.</p>"}
+        ]})
+        self.assertEqual(status, 201)
+        self.assertEqual(result["inserted"], 1)
+        _, articles = self.request_json("/api/articles")
+        self.assertEqual(len(articles["articles"]), 1)
+        _, analysis = self.request_json("/api/profile/analysis")
+        self.assertEqual(analysis["analysis"]["sample_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
