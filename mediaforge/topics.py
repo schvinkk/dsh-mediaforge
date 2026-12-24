@@ -104,10 +104,15 @@ class TopicEngine:
             angle = f"面向{audience}，从{niche}视角解读：{representative['title']}"
             if profile["tone"]:
                 angle += f"；表达风格：{profile['tone']}"
+            evidence_note = (
+                "单一来源，尚未交叉验证"
+                if source_count == 1
+                else f"相似内容来自 {source_count} 个来源；仍需逐条核对，不能视为事实已交叉验证"
+            )
             reasons = [
                 f"账号关键词匹配：{', '.join(matched) if matched else '未命中已设置关键词'}",
                 f"时效分：{freshness}/30（依据簇内最新来源发布时间）",
-                f"来源证据：{len(cluster)} 条相似内容，来自 {source_count} 个来源；相似不等于事实已交叉验证",
+                f"来源证据：{len(cluster)} 条相似内容，{evidence_note}",
                 f"摘要完整度分：{completeness}/10",
             ]
             candidates.append({
