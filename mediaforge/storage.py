@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,6 +38,28 @@ CREATE TABLE IF NOT EXISTS content_items (
 );
 CREATE INDEX IF NOT EXISTS idx_items_published ON content_items(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_items_source ON content_items(source_id);
+CREATE TABLE IF NOT EXISTS creator_profile (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    niche TEXT NOT NULL DEFAULT '',
+    audience TEXT NOT NULL DEFAULT '',
+    tone TEXT NOT NULL DEFAULT '',
+    keywords_json TEXT NOT NULL DEFAULT '[]',
+    excluded_keywords_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+INSERT OR IGNORE INTO creator_profile(id) VALUES(1);
+CREATE TABLE IF NOT EXISTS topic_candidates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    content_item_id INTEGER NOT NULL UNIQUE REFERENCES content_items(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    suggested_angle TEXT NOT NULL,
+    score INTEGER NOT NULL CHECK (score >= 0 AND score <= 100),
+    score_breakdown_json TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'suggested',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_topics_score ON topic_candidates(score DESC, created_at DESC);
 """
 
 
@@ -131,3 +154,68 @@ class Database:
                    LIMIT ? OFFSET ?""", (limit, offset),
             )
             return [dict(r) for r in rows]
+
+    def get_profile(self) -> dict:
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM creator_profile WHERE id=1").fetchone()
+            result = dict(row)
+            result["keywords"] = json.loads(result.pop("keywords_json"))
+            result["excluded_keywords"] = json.loads(result.pop("excluded_keywords_json"))
+            return result
+
+    def update_profile(self, profile: dict) -> dict:
+        current = self.get_profile()
+        merged = {**current, **profile}
+        for field in ("niche", "audience", "tone"):
+            if not isinstance(merged.get(field), str):
+                raise ValueError(f"{field} must be a string")
+            merged[field] = merged[field].strip()[:500]
+        for field in ("keywords", "excluded_keywords"):
+            values = merged.get(field, [])
+            if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+                raise ValueError(f"{field} must be a list of strings")
+            merged[field] = list(dict.fromkeys(v.strip()[:80] for v in values if v.strip()))[:50]
+        with self.connection() as conn:
+            conn.execute(
+                """UPDATE creator_profile SET niche=?, audience=?, tone=?,
+                   keywords_json=?, excluded_keywords_json=?,
+                   updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1""",
+                (merged["niche"], merged["audience"], merged["tone"],
+                 json.dumps(merged["keywords"], ensure_ascii=False),
+                 json.dumps(merged["excluded_keywords"], ensure_ascii=False)),
+            )
+        return self.get_profile()
+
+    def save_topic_candidates(self, candidates: list[dict]) -> int:
+        inserted = 0
+        with self.connection() as conn:
+            for item in candidates:
+                cur = conn.execute(
+                    """INSERT OR IGNORE INTO topic_candidates
+                       (content_item_id,title,suggested_angle,score,
+                        score_breakdown_json,rationale)
+                       VALUES(?,?,?,?,?,?)""",
+                    (item["content_item_id"], item["title"], item["suggested_angle"],
+                     item["score"], json.dumps(item["score_breakdown"], ensure_ascii=False),
+                     item["rationale"]),
+                )
+                inserted += cur.rowcount
+        return inserted
+
+    def list_topics(self, limit: int = 50) -> list[dict]:
+        limit = max(1, min(int(limit), 200))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT t.*, i.url AS source_url, i.published_at,
+                          s.name AS source_name
+                   FROM topic_candidates t
+                   JOIN content_items i ON i.id=t.content_item_id
+                   JOIN sources s ON s.id=i.source_id
+                   ORDER BY t.score DESC, t.created_at DESC LIMIT ?""", (limit,)
+            )
+            result = []
+            for row in rows:
+                item = dict(row)
+                item["score_breakdown"] = json.loads(item.pop("score_breakdown_json"))
+                result.append(item)
+            return result
