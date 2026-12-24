@@ -100,6 +100,11 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(len(articles["articles"]), 1)
         _, analysis = self.request_json("/api/profile/analysis")
         self.assertEqual(analysis["analysis"]["sample_count"], 1)
+        _, exported = self.request_json("/api/articles/export?format=json")
+        self.assertEqual(exported["articles"][0]["title"], "Test article")
+        with urlopen(self.base + "/api/articles/export?format=markdown", timeout=3) as response:
+            self.assertIn("Test article", response.read().decode())
+            self.assertIn("AI tools are useful", response.read().decode())
 
     def test_topic_status_update_and_filter_endpoints(self):
         db = self.server.service.db
