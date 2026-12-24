@@ -109,6 +109,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/api/drafts":
             return self._json(200, {"drafts": self.server.service.db.list_drafts()})
+        if path.startswith("/api/draft-variants/") and path.endswith("/export"):
+            try:
+                variant_id = int(path[len("/api/draft-variants/"):-len("/export")])
+                variant = self.server.service.db.get_draft_variant(variant_id)
+                if variant is None:
+                    return self._json(404, {"error": "Variant not found"})
+                return self._send(200, variant["body_markdown"].encode("utf-8"), "text/markdown; charset=utf-8")
+            except ValueError:
+                return self._json(400, {"error": "Variant id must be an integer"})
         if path.startswith("/api/drafts/") and path.endswith("/export"):
             try:
                 draft_id = int(path[len("/api/drafts/"):-len("/export")])
