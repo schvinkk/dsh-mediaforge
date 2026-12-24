@@ -10,6 +10,8 @@ services:
       - "127.0.0.1:8765:8765"
     environment:
       MEDIAFORGE_HOST: 0.0.0.0
+      # The host-side port below is explicitly loopback-only.
+      MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND: "true"
       MEDIAFORGE_PORT: 8765
       MEDIAFORGE_DB: /data/mediaforge.sqlite3
       MEDIAFORGE_AI_BASE_URL: ${MEDIAFORGE_AI_BASE_URL:-}
