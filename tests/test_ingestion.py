@@ -1,9 +1,9 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from mediaforge.feeds import canonicalize_url, parse_feed
 from mediaforge.ingestion import IngestionService
-from mediaforge.sources import validate_public_url
+from mediaforge.sources import validate_public_url, _PinnedHTTPConnection, SafeRedirectHandler
 from mediaforge.storage import Database
 
 
