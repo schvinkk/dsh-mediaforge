@@ -50,10 +50,10 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；支持手动编辑、保存、修订历史和 Markdown 下载；密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
-- 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
+- 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、WeChat HTML 主题和图卡/图片文件导出、发布接口、Skill 与 Web App 的双向工具调用、PyPI 发布和预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
+**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、WeChat HTML 主题和图卡/图片文件导出、发布接口、Skill 与 Web App 的双向工具调用、PyPI 发布和预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。当前仍是单用户本地优先服务，不提供多租户隔离、账号体系或完整公网部署防护；即使配置 Bearer Token，也应在反向代理层启用 HTTPS、访问控制和速率限制。
 
 ### 快速开始
 
@@ -100,7 +100,7 @@ Docker Compose 本地部署：
 docker compose up --build
 ```
 
-默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。若要远程访问，应先配置 HTTPS、身份认证和网络访问控制；当前版本不是多租户公网服务。
+默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。默认只绑定本机。若确需绑定非 loopback 地址，必须设置强随机 `MEDIAFORGE_AUTH_TOKEN`，API 请求携带 `Authorization: Bearer <token>`；例如先设置 `MEDIAFORGE_HOST=0.0.0.0` 与 `MEDIAFORGE_AUTH_TOKEN`。这只增加 API bearer 校验，不代表具备多租户能力；远程部署仍必须使用 HTTPS、反向代理访问控制和网络隔离。
 
 MCP 安装见 [MCP 集成文档](docs/MCP_INTEGRATION.md)。详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
 
