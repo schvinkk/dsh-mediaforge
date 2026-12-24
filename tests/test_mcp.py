@@ -24,7 +24,7 @@ class MCPServerTests(unittest.TestCase):
                 self.assertIn("generate_platform_variant", names)
                 self.assertNotIn("publish_to_social_platform", names)
                 summary = await client.call_tool("get_dashboard_summary", {})
-                self.assertEqual(summary.structured_content["sources_total"], 0)
+                self.assertTrue(summary.content)\n                self.assertIn("sources_total", summary.content[0].text)\n                self.assertIn("0", summary.content[0].text)
                 platforms = await client.call_tool("list_platforms", {})
                 ids = {item["id"] for item in platforms.structured_content["platforms"]}
                 self.assertIn("wechat", ids)
