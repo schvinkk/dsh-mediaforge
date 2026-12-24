@@ -29,5 +29,5 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: |\n            dist/*.whl\n            dist/*.tar.gz\n            dist/*.zip
           generate_release_notes: true
