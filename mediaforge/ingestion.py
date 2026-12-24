@@ -34,8 +34,17 @@ class IngestionService:
             raise KeyError(f"Source {source_id} does not exist")
         if not source["enabled"]:
             raise ValueError("Source is disabled")
-        fetched = self.fetcher(source["url"], etag=source.get("etag"),
-                               last_modified=source.get("last_modified"))
+        try:
+            fetched = self.fetcher(source["url"], etag=source.get("etag"),
+                                   last_modified=source.get("last_modified"))
+        except Exception as exc:
+            failed_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            self.db.update_source_fetch(
+                source_id, etag=source.get("etag"),
+                last_modified=source.get("last_modified"),
+                fetched_at=failed_at, error=str(exc)[:500],
+            )
+            raise
         fetched_at = fetched["fetched_at"]
         if fetched["status"] == 304:
             self.db.update_source_fetch(
