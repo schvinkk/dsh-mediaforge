@@ -112,10 +112,13 @@ class Database:
 
     def add_source(self, name: str, url: str, kind: str = "rss") -> dict:
         with self.connection() as conn:
-            cur = conn.execute(
-                "INSERT INTO sources(name,url,kind) VALUES(?,?,?)",
-                (name.strip(), url.strip(), kind),
-            )
+            try:
+                cur = conn.execute(
+                    "INSERT INTO sources(name,url,kind) VALUES(?,?,?)",
+                    (name.strip(), url.strip(), kind),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("A source with this URL already exists") from exc
             row = conn.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
             return dict(row)
 
