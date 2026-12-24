@@ -9,7 +9,7 @@ from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-from mediaforge.__main__ import Handler
+from mediaforge.__main__ import Handler, ensure_safe_bind
 from mediaforge.ingestion import IngestionService
 from mediaforge.storage import Database
 from mediaforge.ingestion import IngestionService
