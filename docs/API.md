@@ -8,7 +8,7 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /api/health | Version and implemented capability list |
+| GET | /api/health | Version and implemented capability list |\n| GET | /api/dashboard/summary | Local counts for sources, items, imported articles, topics and drafts |
 | GET | /api/sources | List configured sources |
 | POST | /api/sources | Add one source: name and url |
 | PUT | /api/sources/{id} | Enable/disable a source with enabled boolean |
@@ -16,7 +16,7 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 | POST | /api/sources/sync | Sync all enabled sources |
 | POST | /api/sources/import-opml | Import OPML from JSON field opml |
 | GET | /api/sources/export-opml | Export current source list as OPML |
-| GET | /api/items?limit=50&offset=0 | Read normalized feed items |
+| GET | /api/items?limit=50&offset=0&q=keyword | Read or search normalized feed items |
 
 Example add source:
 
