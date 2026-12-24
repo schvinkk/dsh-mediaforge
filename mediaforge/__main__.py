@@ -191,14 +191,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "Draft id must be an integer"})
         if path == "/api/profile/analysis":
             return self._json(200, {"analysis": ArticleLibrary(self.server.service.db).analyze()})
+        if path == "/api/dashboard/summary":
+            return self._json(200, self.server.service.db.dashboard_summary())
         if path == "/api/items":
             params = parse_qs(parsed.query)
             try:
                 limit = int(params.get("limit", ["50"])[0])
                 offset = int(params.get("offset", ["0"])[0])
+                search = params.get("q", [""])[0].strip()[:100]
             except ValueError:
                 return self._json(400, {"error": "limit and offset must be integers"})
-            return self._json(200, {"items": self.server.service.db.list_items(limit, offset)})
+            return self._json(200, {"items": self.server.service.db.list_items(limit, offset, search or None)})
 
         if path in ("/", "/index.html"):
             target = WEB / "index.html"
