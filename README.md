@@ -46,10 +46,11 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - SQLite 本地持久化：来源元数据、内容摘要、作者和时间戳。
 - HTTP API：来源管理、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
 - Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、生成规则选题。
+- Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现**：历史文章导入与自动画像、跨来源主题聚类/交叉验证、AI 模型适配、研究简报、多平台排版导出、发布接口、Skill 与 Web App 的双向工具调用。当前选题引擎仅为透明规则排序，不是 AI 语义分析，也不代表流量预测。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
+**尚未实现**：历史文章导入与自动画像、跨来源主题聚类/交叉验证、AI 模型适配、研究简报、多平台排版导出、发布接口、Skill 与 Web App 的双向工具调用、PyPI 发布和 Docker 镜像。当前选题引擎仅为透明规则排序，不是 AI 语义分析，也不代表流量预测。公开 URL 的 DNS 解析与连接之间仍存在 DNS rebinding 等生产级网络风险；当前抓取器不应直接暴露给不可信的多租户公网服务。
 
 ### 快速开始
 
@@ -60,6 +61,15 @@ git clone https://github.com/schvinkk/dsh-mediaforge.git
 cd dsh-mediaforge
 python -m mediaforge
 ```
+
+也可以在仓库目录中安装本地 Python 包：
+
+```bash
+python -m pip install .
+mediaforge
+```
+
+当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；PyPI 发布和 Docker 镜像尚未发布。
 
 默认访问 `http://127.0.0.1:8765`。数据保存在项目目录 `data/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DB` 指定其他路径。
 
