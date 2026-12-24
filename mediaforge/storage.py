@@ -262,11 +262,10 @@ class Database:
                         )
         return inserted
 
-    def list_topics(self, limit: int = 50) -> list[dict]:
+    def list_topics(self, limit: int = 50, status: str | None = None) -> list[dict]:
         limit = max(1, min(int(limit), 200))
         with self.connection() as conn:
-            rows = conn.execute(
-                """SELECT t.*, i.url AS source_url, i.published_at,
+            query = """SELECT t.*, i.url AS source_url, i.published_at,
                           s.name AS source_name,
                           (SELECT COUNT(*) FROM topic_evidence e
                            WHERE e.topic_candidate_id=t.id) AS evidence_count,
@@ -280,9 +279,14 @@ class Database:
                            WHERE e.topic_candidate_id=t.id) AS evidence_sources
                    FROM topic_candidates t
                    JOIN content_items i ON i.id=t.content_item_id
-                   JOIN sources s ON s.id=i.source_id
-                   ORDER BY t.score DESC, t.created_at DESC LIMIT ?""", (limit,)
-            )
+                   JOIN sources s ON s.id=i.source_id"""
+            if status:
+                query += " WHERE t.status=?"
+                rows = conn.execute(query + " ORDER BY t.score DESC, t.created_at DESC LIMIT ?",
+                                    (status, limit))
+            else:
+                rows = conn.execute(query + " ORDER BY t.score DESC, t.created_at DESC LIMIT ?",
+                                    (limit,))
             result = []
             for row in rows:
                 item = dict(row)
@@ -432,3 +436,16 @@ class Database:
                 "SELECT * FROM draft_variants WHERE id=?", (variant_id,)
             ).fetchone()
             return dict(row) if row else None
+
+    def update_topic_status(self, topic_id: int, status: str) -> dict | None:
+        allowed = {"suggested", "saved", "in_progress", "done", "dismissed"}
+        if status not in allowed:
+            raise ValueError("Unsupported topic status")
+        with self.connection() as conn:
+            cur = conn.execute("UPDATE topic_candidates SET status=? WHERE id=?",
+                               (status, topic_id))
+            if cur.rowcount == 0:
+                return None
+            row = conn.execute("SELECT * FROM topic_candidates WHERE id=?",
+                               (topic_id,)).fetchone()
+            return dict(row)
