@@ -82,7 +82,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/profile":
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
-            return self._json(200, {"topics": self.server.service.db.list_topics(status=parse_qs(parsed.query).get("status", [None])[0])})
+            try:
+                status = parse_qs(parsed.query).get("status", [None])[0]
+                return self._json(200, {"topics": self.server.service.db.list_topics(status=status)})
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path.startswith("/api/topics/") and path.endswith("/brief"):
             try:
                 topic_id = int(path[len("/api/topics/"):-len("/brief")])
