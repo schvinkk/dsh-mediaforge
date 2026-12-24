@@ -5,7 +5,7 @@ from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from mediaforge.ai import (
-    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft, generate_platform_variant,
+    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft, generate_platform_variant, analyze_creator_profile,
 )
 
 
@@ -91,6 +91,32 @@ class AIClientTests(unittest.TestCase):
         self.assertIn("AI update", result)
         self.assertIn("https://example.org/source", chat.call_args.args[1])
         self.assertIn("[待核实]", chat.call_args.args[0])
+
+    def test_profile_analysis_parses_suggestions_without_saving_them(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        articles = [{"title": "AI tools", "content_text": "I write about AI tools and workflow."}]
+        response = {
+            "niche": "AI productivity", "audience": "Readers seeking practical tools",
+            "tone": "Direct and practical", "keywords": ["AI", "workflow"],
+            "excluded_keywords": [], "evidence": [{"observation": "Repeated tool tutorials", "examples": ["AI tools"]}],
+            "confidence": "medium", "caveats": ["Small sample"],
+        }
+        with patch.object(client, "chat", return_value=json.dumps(response)) as chat:
+            suggestion = analyze_creator_profile(client, articles)
+        self.assertEqual(suggestion["niche"], "AI productivity")
+        self.assertEqual(suggestion["keywords"], ["AI", "workflow"])
+        self.assertIn("AI tools", chat.call_args.args[1])
+        self.assertIn("sensitive personal attributes", chat.call_args.args[0])
+
+    def test_profile_analysis_rejects_invalid_json(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        with patch.object(client, "chat", return_value="not json"):
+            with self.assertRaises(AIProviderError):
+                analyze_creator_profile(client, [{"title": "A", "content_text": "Text"}])
 
     def test_platform_variant_prompt_includes_target_contract(self):
         client = OpenAICompatibleClient(AIConfig(
