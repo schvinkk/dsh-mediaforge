@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dsh-mediaforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-source creator intelligence, research, writing and multi-platform publishing workspace"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,4 +16,8 @@ dependencies = []
 mediaforge = "mediaforge.__main__:main"
 
 [tool.setuptools]
-packages = ["mediaforge"]
+packages = ["mediaforge", "mediaforge.web"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+"mediaforge" = ["web/*.html", "web/*.js", "web/*.css"]
