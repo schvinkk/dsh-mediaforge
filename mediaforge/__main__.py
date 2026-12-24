@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .ingestion import IngestionService
 from .storage import Database
+from .topics import TopicEngine
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -64,10 +65,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
                 "stage": "rss-ingestion-mvp",
-                "capabilities": ["rss_atom_ingestion", "sqlite_persistence"],
+                "capabilities": ["rss_atom_ingestion", "sqlite_persistence", "creator_profile", "rule_based_topics"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
+        if path == "/api/profile":
+            return self._json(200, {"profile": self.server.service.db.get_profile()})
+        if path == "/api/topics":
+            return self._json(200, {"topics": self.server.service.db.list_topics()})
         if path == "/api/items":
             params = parse_qs(parsed.query)
             try:
@@ -90,6 +95,19 @@ class Handler(BaseHTTPRequestHandler):
                         else "text/html; charset=utf-8")
         return self._send(200, target.read_bytes(), content_type)
 
+    def do_PUT(self) -> None:
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/profile":
+                body = self._read_json()
+                profile = self.server.service.db.update_profile(body)
+                return self._json(200, {"profile": profile})
+            return self._json(404, {"error": "API endpoint not found"})
+        except ValueError as exc:
+            return self._json(400, {"error": str(exc)})
+        except Exception as exc:
+            return self._json(500, {"error": str(exc)[:500]})
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
@@ -100,6 +118,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(201, {"source": source})
             if path == "/api/sources/sync":
                 return self._json(200, {"results": self.server.service.sync_all()})
+            if path == "/api/topics/generate":
+                body = self._read_json() if int(self.headers.get("Content-Length", "0") or "0") else {}
+                return self._json(200, TopicEngine(self.server.service.db).generate(
+                    int(body.get("limit", 50))))
             prefix, suffix = "/api/sources/", "/sync"
             if path.startswith(prefix) and path.endswith(suffix):
                 source_id = int(path[len(prefix):-len(suffix)])
