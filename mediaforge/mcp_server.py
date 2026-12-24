@@ -11,8 +11,8 @@ from typing import Any
 
 from . import __version__
 from .ai import (
-    AIConfig, OpenAICompatibleClient, analyze_creator_profile,
-    generate_article_draft, generate_platform_variant,
+    AIConfig, OpenAICompatibleClient, analyze_creator_profile as analyze_creator_profile_with_ai,
+    generate_article_draft, generate_platform_variant as generate_platform_variant_with_ai,
 )
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
@@ -126,7 +126,7 @@ def create_mcp_server(database: Database | None = None):
         if not articles:
             raise ValueError("Import creator-owned articles before profile analysis")
         return {
-            "suggestion": analyze_creator_profile(client, articles),
+            "suggestion": analyze_creator_profile_with_ai(client, articles),
             "notice": "Suggestions are not saved automatically. Review and approve before updating the profile.",
         }
 
@@ -208,7 +208,7 @@ def create_mcp_server(database: Database | None = None):
         profile = get_platform_profile(platform)
         client = OpenAICompatibleClient(AIConfig.from_env())
         brief = ResearchBriefBuilder(db).build(draft["topic_id"])
-        body = generate_platform_variant(client, draft, brief, profile)
+        body = generate_platform_variant_with_ai(client, draft, brief, profile)
         variant = db.save_draft_variant(draft_id, profile["id"], body, client.config.model)
         return {"variant": variant, "notice": "Markdown variant only; not published."}
 
