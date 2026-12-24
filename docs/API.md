@@ -32,7 +32,7 @@ OPML import accepts a JSON object containing the OPML XML text. Duplicate URLs a
 | GET | /api/profile | Read editable creator profile |
 | PUT | /api/profile | Update niche, audience, tone, keywords and excluded_keywords |
 | POST | /api/articles/import | Import local article text |
-| GET | /api/articles | List imported article metadata |
+| GET | /api/articles | List imported article metadata |\n| GET | /api/articles/export?format=json or markdown | Export creator archive content |
 | GET | /api/profile/analysis | Return heuristic archive statistics |
 
 Article import body:
@@ -101,7 +101,7 @@ AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PR
 - Standard JSON API request: 64 KiB.
 - Article import request: 4 MiB; at most 20 articles and 1,000,000 total text characters.
 - OPML import request: 600 KiB; OPML document maximum 512 KiB.
-- Draft update request: 1 MiB; draft body maximum 500,000 characters.
+- Draft update request: 1 MiB; draft body maximum 500,000 characters.\n- Creator archive export: 100 articles maximum and 10 MiB response limit.
 - Remote feed response: 2 MiB; request timeout 8 seconds; per-host spacing is applied.
 
 Limits may change as the API evolves. Clients should handle 4xx validation errors, 404 missing resources, 502 upstream failures and 503 missing AI configuration.
