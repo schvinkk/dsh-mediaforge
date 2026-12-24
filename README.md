@@ -44,7 +44,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - RSS 2.0 / Atom feed 解析与标准化；支持 OPML 来源批量导入/导出，便于与阅读器和其他聚合工具交换订阅源。
 - URL canonicalization：移除常见追踪参数并按规范 URL 去重。
 - SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
-- HTTP API：来源管理（启用/停用、OPML 导入导出）、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
+- HTTP API：来源管理（启用/停用、OPML 导入导出）、单源/批量同步、内容搜索、账号画像、文章导入/导出、选题生命周期、研究简报、AI 草稿和平台版本。
 - Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计并导出 JSON/Markdown 备份、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；支持手动编辑、保存、修订历史和 Markdown 下载；密钥只从环境变量读取，草稿不会自动发布。
@@ -56,7 +56,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 
 ### 快速开始
 
-当前仓库包含可运行的 RSS 采集 MVP。运行本地服务：
+当前仓库包含可运行的创作者工作流 MVP。运行本地服务：
 
 ```bash
 git clone https://github.com/schvinkk/dsh-mediaforge.git
@@ -82,14 +82,14 @@ mediaforge
 - `POST /api/sources`，JSON: `{"name":"Example","url":"https://example.org/feed.xml"}`
 - `POST /api/sources/{id}/sync`
 - `POST /api/sources/sync`
-- `GET /api/items?limit=50&offset=0`
+- `GET /api/items?limit=50&offset=0&q=keyword`
 - `GET /api/profile` / `PUT /api/profile`
 - `POST /api/articles/import` / `GET /api/articles` / `GET /api/articles/export?format=json|markdown`
 - `GET /api/profile/analysis`
 - `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
-- `GET /api/platforms`
+- `GET /api/platforms` / `GET /api/ai/status`
 - `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
-- `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
+- `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
 - `GET /api/drafts/{id}/export` / `GET /api/draft-variants/{id}/export?format=html`
 - `GET /api/topics/{id}/brief?format=markdown`
 
