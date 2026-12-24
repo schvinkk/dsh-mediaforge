@@ -41,7 +41,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 
 ### 当前已实现（以代码和测试为准）
 
-- RSS 2.0 / Atom feed 解析与标准化。
+- RSS 2.0 / Atom feed 解析与标准化；支持 OPML 来源批量导入/导出，便于与阅读器和其他聚合工具交换订阅源。
 - URL canonicalization：移除常见追踪参数并按规范 URL 去重。
 - SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
 - HTTP API：来源管理、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
@@ -78,7 +78,7 @@ mediaforge
 添加公开 RSS/Atom 地址后，可在工作台点击「同步」或「同步全部来源」。也可调用：
 
 - `GET /api/health`
-- `GET /api/sources`
+- `GET /api/sources` / `POST /api/sources/import-opml` / `GET /api/sources/export-opml`
 - `POST /api/sources`，JSON: `{"name":"Example","url":"https://example.org/feed.xml"}`
 - `POST /api/sources/{id}/sync`
 - `POST /api/sources/sync`
