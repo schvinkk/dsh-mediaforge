@@ -12,6 +12,7 @@ from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant
 from .platforms import get_platform_profile, list_platform_profiles
+from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
 
@@ -115,6 +116,11 @@ class Handler(BaseHTTPRequestHandler):
                 variant = self.server.service.db.get_draft_variant(variant_id)
                 if variant is None:
                     return self._json(404, {"error": "Variant not found"})
+                if parse_qs(parsed.query).get("format", ["markdown"])[0] == "html":
+                    if variant["platform"] != "wechat":
+                        return self._json(400, {"error": "HTML export is currently available for WeChat variants only"})
+                    body = render_wechat_html(variant["body_markdown"]).encode("utf-8")
+                    return self._send(200, body, "text/html; charset=utf-8")
                 return self._send(200, variant["body_markdown"].encode("utf-8"), "text/markdown; charset=utf-8")
             except ValueError:
                 return self._json(400, {"error": "Variant id must be an integer"})
@@ -124,6 +130,9 @@ class Handler(BaseHTTPRequestHandler):
                 draft = self.server.service.db.get_draft(draft_id)
                 if draft is None:
                     return self._json(404, {"error": "Draft not found"})
+                if parse_qs(parsed.query).get("format", ["markdown"])[0] == "html":
+                    body = render_wechat_html(draft["body_markdown"], draft["title"]).encode("utf-8")
+                    return self._send(200, body, "text/html; charset=utf-8")
                 return self._send(200, draft["body_markdown"].encode("utf-8"), "text/markdown; charset=utf-8")
             except ValueError:
                 return self._json(400, {"error": "Draft id must be an integer"})
