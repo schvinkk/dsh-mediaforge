@@ -168,6 +168,14 @@ class APIServerTests(unittest.TestCase):
         variant_id = variant_result["variant"]["id"]
         with urlopen(self.base + f"/api/draft-variants/{variant_id}/export", timeout=3) as response:
             self.assertIn("Xiaohongshu card copy", response.read().decode())
+        with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
+             patch("mediaforge.__main__.generate_platform_variant", return_value="## WeChat heading\\n\\nBody"):
+            _, wechat_variant = self.request_json(
+                f"/api/drafts/{result['draft']['id']}/variants", {"platform": "wechat"})
+        with urlopen(self.base + f"/api/draft-variants/{wechat_variant['variant']['id']}/export?format=html", timeout=3) as response:
+            html_export = response.read().decode()
+        self.assertIn("<html", html_export)
+        self.assertIn("<h2", html_export)
         draft_id = result["draft"]["id"]
         update_req = Request(self.base + f"/api/drafts/{draft_id}",
             data=json.dumps({"title": "Edited title", "body_markdown": "# Edited\\nUpdated body"}).encode(),
