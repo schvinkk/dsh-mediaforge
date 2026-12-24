@@ -41,6 +41,16 @@ class TopicEngineTests(unittest.TestCase):
         self.assertIn("matched_keywords", topic["score_breakdown"])
         self.assertIn("单一来源", topic["rationale"])
 
+    def test_topic_lifecycle_status_and_filter(self):
+        TopicEngine(self.db).generate()
+        topic_id = self.db.list_topics()[0]["id"]
+        updated = self.db.update_topic_status(topic_id, "saved")
+        self.assertEqual(updated["status"], "saved")
+        self.assertEqual(len(self.db.list_topics(status="saved")), 1)
+        self.assertEqual(len(self.db.list_topics(status="suggested")), 0)
+        with self.assertRaises(ValueError):
+            self.db.update_topic_status(topic_id, "unknown")
+
     def test_generation_is_idempotent(self):
         engine = TopicEngine(self.db)
         self.assertEqual(engine.generate()["inserted"], 1)
