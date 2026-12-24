@@ -89,5 +89,41 @@ class TopicEngineTests(unittest.TestCase):
         self.assertIn("2 个来源", topic["rationale"])
 
 
+    def test_same_canonical_item_retains_all_feed_sources(self):
+        db = Database(":memory:")
+        first = db.add_source("First publisher", "https://first.example/feed.xml")
+        second = db.add_source("Second publisher", "https://second.example/feed.xml")
+        db.update_profile({"niche": "AI", "keywords": ["GPT"]})
+        first_item = {
+            "title": "OpenAI GPT model announcement",
+            "url": "https://news.example/story?utm_source=first",
+            "canonical_url": "https://news.example/story",
+            "summary": "First feed excerpt",
+            "author": "Reporter A",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:05:00Z",
+            "content_hash": "same-canonical-first",
+        }
+        second_item = {
+            **first_item,
+            "title": "OpenAI announces new GPT model",
+            "url": "https://news.example/story?utm_source=second",
+            "summary": "Second feed excerpt",
+            "author": "Reporter B",
+            "fetched_at": "2026-12-25T10:06:00Z",
+            "content_hash": "same-canonical-second",
+        }
+        self.assertEqual(db.save_items(first["id"], [first_item]), 1)
+        self.assertEqual(db.save_items(second["id"], [second_item]), 0)
+        items = db.list_items()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["source_count"], 2)
+        self.assertEqual(set(items[0]["source_ids"]), {first["id"], second["id"]})
+        TopicEngine(db).generate()
+        topic = db.list_topics()[0]
+        self.assertEqual(topic["evidence_count"], 1)
+        self.assertEqual(topic["evidence_source_count"], 2)
+        self.assertEqual(topic["score_breakdown"]["source_count"], 2)
+
 if __name__ == "__main__":
     unittest.main()
