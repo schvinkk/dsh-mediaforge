@@ -86,7 +86,7 @@ async function loadTopics() {
         const note = document.createElement("small"); note.textContent = result.notice;
         viewer.append(heading, body, note);
         $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (error) { message(error.message, true); }
+      } catch (error) { $("#topic-message").textContent = error.message; }
       finally { draftButton.disabled = false; }
     });
     row.append(heading, angle, why, source, brief, draftButton); return row;
