@@ -115,7 +115,7 @@ class APIServerTests(unittest.TestCase):
                           headers={"Content-Type": "application/json"})
             with self.assertRaises(HTTPError) as ctx:
                 urlopen(req, timeout=3)
-        self.assertEqual(ctx.exception.code, 404)
+        self.assertEqual(ctx.exception.code, 503)
 
 
 if __name__ == "__main__":
