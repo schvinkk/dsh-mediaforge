@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlparse
 from .ingestion import IngestionService
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
-from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft
+from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant
+from .platforms import get_platform_profile, list_platform_profiles
 from .storage import Database
 from .topics import TopicEngine
 
@@ -103,8 +104,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, OpenAICompatibleClient(config).status())
             except AIProviderError as exc:
                 return self._json(200, {"configured": False, "error": str(exc)})
+        if path == "/api/platforms":
+            return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/api/drafts":
             return self._json(200, {"drafts": self.server.service.db.list_drafts()})
+        if path.startswith("/api/drafts/") and path.endswith("/variants"):
+            try:
+                draft_id = int(path[len("/api/drafts/"):-len("/variants")])
+                return self._json(200, {"variants": self.server.service.db.list_draft_variants(draft_id)})
+            except ValueError:
+                return self._json(400, {"error": "Draft id must be an integer"})
         if path.startswith("/api/drafts/"):
             try:
                 draft_id = int(path[len("/api/drafts/"):])
@@ -158,6 +167,19 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
                 result = ArticleLibrary(self.server.service.db).import_articles(body.get("articles"))
                 return self._json(201, result)
+            if path.startswith("/api/drafts/") and path.endswith("/variants"):
+                draft_id = int(path[len("/api/drafts/"):-len("/variants")])
+                draft = self.server.service.db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                body = self._read_json()
+                platform = get_platform_profile(str(body.get("platform", "")))
+                client = OpenAICompatibleClient(AIConfig.from_env())
+                brief = ResearchBriefBuilder(self.server.service.db).build(draft["topic_id"])
+                variant_text = generate_platform_variant(client, draft, brief, platform)
+                variant = self.server.service.db.save_draft_variant(
+                    draft_id, platform["id"], variant_text, client.config.model)
+                return self._json(201, {"variant": variant, "notice": "仅生成排版/改写版本，尚未发布。"})
             if path == "/api/drafts/generate":
                 body = self._read_json()
                 topic_id = int(body.get("topic_id", 0))
