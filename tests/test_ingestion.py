@@ -69,6 +69,14 @@ class IngestionTests(unittest.TestCase):
         self.assertEqual(len(self.db.list_items()), 1)
         self.assertEqual(self.db.get_source(self.source["id"])["etag"], '"v1"')
 
+    def test_unsafe_source_addresses_are_rejected_before_persistence(self):
+        for url in ("http://127.0.0.1/feed", "http://192.168.1.5/feed",
+                    "http://localhost/feed", "https://example.org:80/feed",
+                    "https://example.org:99999/feed"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                self.service.add_source("Unsafe", url)
+        self.assertEqual(self.db.list_sources(), [])
+
     def test_missing_source(self):
         with self.assertRaises(KeyError):
             self.service.sync_source(999)
