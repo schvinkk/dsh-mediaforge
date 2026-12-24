@@ -168,3 +168,63 @@ def generate_platform_variant(client: OpenAICompatibleClient, draft: dict,
     )
     return client.chat(PLATFORM_VARIANT_PROMPT, user_prompt,
                        temperature=0.35, max_tokens=4500)
+
+PROFILE_ANALYSIS_PROMPT = """You are an editorial strategist analyzing a creator's own article archive.
+Infer only the creator's content niche, likely reader needs, recurring themes, observable writing style and editorial boundaries from the supplied text.
+Do not infer the creator's identity or sensitive personal attributes (health, religion, ethnicity, politics, sexuality, etc.).
+Do not assume the creator's audience demographics unless the articles explicitly support them; describe audience needs rather than personal identities.
+Return only valid JSON with this schema:
+{
+  "niche": "short string",
+  "audience": "reader needs and intended audience, with uncertainty",
+  "tone": "observable writing style",
+  "keywords": ["recurring content terms"],
+  "excluded_keywords": ["topics the archive appears to avoid; leave empty if unsupported"],
+  "evidence": [{"observation": "what the text shows", "examples": ["article title"]}],
+  "confidence": "low|medium|high",
+  "caveats": ["what cannot be inferred"]
+}
+Do not invent article titles or claim statistical certainty. This is a suggestion for the creator to review, not a fact about their identity."""
+
+
+def analyze_creator_profile(client: OpenAICompatibleClient, articles: list[dict]) -> dict:
+    samples = []
+    for article in articles[:10]:
+        text = str(article.get("content_text", ""))[:5000]
+        samples.append({"title": str(article.get("title", ""))[:200], "text_excerpt": text})
+    if not samples:
+        raise AIProviderError("No imported creator articles are available for analysis")
+    prompt = "Analyze these creator-owned article excerpts:\\n" + json.dumps(
+        samples, ensure_ascii=False, indent=2
+    )
+    raw = client.chat(PROFILE_ANALYSIS_PROMPT, prompt, temperature=0.15, max_tokens=2200)
+    cleaned = raw.strip()
+    fence = chr(96) * 3
+    if cleaned.startswith(fence):
+        cleaned = cleaned.split("\\n", 1)[-1]
+        if cleaned.endswith(fence):
+            cleaned = cleaned[:-3].strip()
+    try:
+        result = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        raise AIProviderError("AI provider did not return valid profile JSON") from exc
+    if not isinstance(result, dict):
+        raise AIProviderError("AI profile response must be a JSON object")
+    for field in ("niche", "audience", "tone"):
+        if not isinstance(result.get(field), str):
+            raise AIProviderError("AI profile response is missing a valid " + field)
+        result[field] = result[field][:500]
+    for field in ("keywords", "excluded_keywords"):
+        values = result.get(field, [])
+        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+            raise AIProviderError("AI profile response contains invalid " + field)
+        result[field] = list(dict.fromkeys(v.strip()[:80] for v in values if v.strip()))[:20]
+    if not isinstance(result.get("evidence", []), list):
+        result["evidence"] = []
+    result["evidence"] = result.get("evidence", [])[:10]
+    if result.get("confidence") not in {"low", "medium", "high"}:
+        result["confidence"] = "low"
+    if not isinstance(result.get("caveats", []), list):
+        result["caveats"] = []
+    result["caveats"] = [str(v)[:300] for v in result.get("caveats", [])[:10]]
+    return result
