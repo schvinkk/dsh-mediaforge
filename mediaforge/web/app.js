@@ -67,7 +67,8 @@ async function loadTopics() {
     const angle = document.createElement("p"); angle.textContent = safeText(topic.suggested_angle);
     const why = document.createElement("small"); why.textContent = safeText(topic.rationale);
     const source = document.createElement("a"); source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源";
-    row.append(heading, angle, why, source); return row;
+    const brief = document.createElement("a"); brief.href = `/api/topics/${topic.id}/brief?format=markdown`; brief.download = `mediaforge-topic-${topic.id}-brief.md`; brief.textContent = "导出研究简报";
+    row.append(heading, angle, why, source, brief); return row;
   }));
 }
 async function loadArticleAnalysis() {
