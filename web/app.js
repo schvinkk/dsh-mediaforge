@@ -1,0 +1,1 @@
+fetch("/api/health").then(r=>r.json()).then(data=>{const el=document.querySelector("#health");if(el)el.textContent=data.ok?"● 本地服务正常 · v"+data.version:"服务异常"}).catch(()=>{const el=document.querySelector("#health");if(el)el.textContent="服务状态未知"});
