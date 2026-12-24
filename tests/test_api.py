@@ -51,6 +51,15 @@ class APIServerTests(unittest.TestCase):
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 400)
 
+    def test_duplicate_source_is_rejected_as_client_error(self):
+        payload = json.dumps({"name": "Duplicate", "url": "https://example.org/unique.xml"}).encode()
+        headers = {"Content-Type": "application/json"}
+        with urlopen(Request(self.base + "/api/sources", data=payload, headers=headers), timeout=3):
+            pass
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(Request(self.base + "/api/sources", data=payload, headers=headers), timeout=3)
+        self.assertEqual(ctx.exception.code, 400)
+
     def test_items_endpoint(self):
         _, result = self.request_json("/api/items?limit=10")
         self.assertEqual(result["items"], [])
