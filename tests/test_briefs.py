@@ -37,5 +37,34 @@ class ResearchBriefTests(unittest.TestCase):
             ResearchBriefBuilder(Database(":memory:")).build(999)
 
 
+    def test_brief_lists_each_source_for_one_canonical_item(self):
+        db = Database(":memory:")
+        first = db.add_source("Publisher One", "https://one.example/feed.xml")
+        second = db.add_source("Publisher Two", "https://two.example/feed.xml")
+        db.update_profile({"niche": "AI", "keywords": ["GPT"]})
+        shared = {
+            "title": "GPT release",
+            "url": "https://example.org/gpt",
+            "canonical_url": "https://example.org/gpt",
+            "summary": "Model release excerpt",
+            "author": "Editor",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:00:00Z",
+            "content_hash": "same-story",
+        }
+        db.save_items(first["id"], [shared])
+        db.save_items(second["id"], [{**shared, "content_hash": "same-story-second"}])
+        TopicEngine(db).generate()
+        topic = db.list_topics()[0]
+        brief = ResearchBriefBuilder(db).build(topic["id"])
+        self.assertEqual(brief["source_count"], 2)
+        self.assertEqual(brief["evidence_count"], 1)
+        self.assertEqual(len(brief["sources"]), 2)
+        self.assertEqual(
+            {source["source_name"] for source in brief["sources"]},
+            {"Publisher One", "Publisher Two"},
+        )
+        self.assertIn("2 个来源", brief["evidence_status"])
+
 if __name__ == "__main__":
     unittest.main()
