@@ -112,7 +112,8 @@ async function loadProfile() {
   $("#profile-excluded").value = (p.excluded_keywords || []).join(", ");
 }
 async function loadTopics() {
-  const data = await api("/api/topics"); const list = $("#topic-list");
+  const statusFilter = $("#topic-filter")?.value || "";
+  const data = await api("/api/topics" + (statusFilter ? "?status=" + encodeURIComponent(statusFilter) : "")); const list = $("#topic-list");
   if (!data.topics.length) { list.innerHTML = '<span class="muted">暂无选题。先采集内容并保存账号画像。</span>'; return; }
   list.replaceChildren(...data.topics.map(topic => {
     const row = document.createElement("article"); row.className = "topic-row";
@@ -135,7 +136,22 @@ async function loadTopics() {
       } catch (error) { $("#topic-message").textContent = error.message; }
       finally { draftButton.disabled = false; }
     });
-    row.append(heading, angle, why, source, brief, draftButton); return row;
+    const statusLabels = { suggested: "待处理", saved: "已收藏", in_progress: "创作中", done: "已完成", dismissed: "已忽略" };
+    const status = document.createElement("small"); status.className = "topic-status"; status.textContent = statusLabels[topic.status] || topic.status;
+    const actions = document.createElement("div"); actions.className = "topic-actions";
+    for (const [value, label] of [["saved", "收藏"], ["in_progress", "开始创作"], ["done", "完成"], ["dismissed", "忽略"]]) {
+      const action = document.createElement("button"); action.type = "button"; action.textContent = label;
+      action.addEventListener("click", async () => {
+        action.disabled = true;
+        try {
+          await api(`/api/topics/${topic.id}`, { method: "PUT", body: JSON.stringify({ status: value }) });
+          await loadTopics();
+        } catch (error) { $("#topic-message").textContent = error.message; }
+        finally { action.disabled = false; }
+      });
+      actions.append(action);
+    }
+    row.append(heading, status, angle, why, source, brief, draftButton, actions); return row;
   }));
 }
 async function loadArticleAnalysis() {
@@ -176,6 +192,7 @@ $("#profile-form")?.addEventListener("submit", async event => {
   } catch (error) { $("#profile-message").textContent = error.message; }
   finally { button.disabled = false; }
 });
+$("#topic-filter")?.addEventListener("change", () => loadTopics().catch(error => { $("#topic-message").textContent = error.message; }));
 $("#generate-topics")?.addEventListener("click", async event => {
   const button = event.currentTarget; button.disabled = true;
   try {
