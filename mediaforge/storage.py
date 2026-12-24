@@ -264,6 +264,8 @@ class Database:
 
     def list_topics(self, limit: int = 50, status: str | None = None) -> list[dict]:
         limit = max(1, min(int(limit), 200))
+        if status is not None and status not in {"suggested", "saved", "in_progress", "done", "dismissed"}:
+            raise ValueError("Unsupported topic status filter")
         with self.connection() as conn:
             query = """SELECT t.*, i.url AS source_url, i.published_at,
                           s.name AS source_name,
