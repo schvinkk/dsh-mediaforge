@@ -57,6 +57,7 @@ class MediaForgeHTTPServer(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.service = service or IngestionService(Database(DB_PATH))
         self.auth_token = AUTH_TOKEN
+        self.allow_local_container_bind = ALLOW_LOCAL_CONTAINER_BIND
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,14 +95,15 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             bound_loopback = bound_host == "localhost"
 
-        if bound_loopback:
+        local_container = getattr(self.server, "allow_local_container_bind", False)
+        if bound_loopback or local_container:
             parsed_host = urlparse("//" + self.headers.get("Host", ""))
             host_name = (parsed_host.hostname or "").lower()
             try:
                 port = parsed_host.port
             except ValueError:
                 port = None
-            if (host_name not in {"localhost", "127.0.0.1", "::1"}
+            if (host_name not in {"localhost", "127.0.0.1", "::1", bound_host.lower()}
                     or port != self.server.server_address[1]):
                 self._json(403, {"error": "Invalid local Host header"})
                 return False
