@@ -188,7 +188,12 @@ $("#analyze-profile")?.addEventListener("click", async event => {
     const summary = document.createElement("p");
     summary.textContent = `赛道建议：${s.niche}；读者需求：${s.audience}；表达风格：${s.tone}；置信度：${s.confidence}`;
     const keywords = document.createElement("p"); keywords.textContent = "关键词建议：" + (s.keywords || []).join("、");
+    const excluded = document.createElement("p"); excluded.textContent = "可能的排除主题：" + (s.excluded_keywords || []).join("、");
     const caveats = document.createElement("p"); caveats.textContent = "注意事项：" + (s.caveats || []).join("；");
+    const evidence = document.createElement("ul");
+    for (const item of (s.evidence || [])) {
+      const li = document.createElement("li"); li.textContent = item.observation + "（样例：" + (item.examples || []).join("、") + "）"; evidence.append(li);
+    }
     const apply = document.createElement("button"); apply.type = "button"; apply.textContent = "应用到画像表单（不自动保存）";
     apply.addEventListener("click", () => {
       $("#profile-niche").value = s.niche;
@@ -198,7 +203,7 @@ $("#analyze-profile")?.addEventListener("click", async event => {
       $("#profile-excluded").value = (s.excluded_keywords || []).join("，");
       $("#profile-message").textContent = "建议已填入表单；请检查后手动点击保存账号画像。";
     });
-    panel.append(summary, keywords, caveats, apply);
+    panel.append(summary, keywords, excluded, evidence, caveats, apply);
     const notice = document.createElement("small"); notice.textContent = result.notice; panel.append(notice);
   } catch (error) { panel.textContent = error.message; }
   finally { button.disabled = false; }
