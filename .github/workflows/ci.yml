@@ -21,3 +21,20 @@ jobs:
         run: python -m compileall -q mediaforge tests
       - name: Test
         run: python -m unittest discover -v
+      - name: Validate JavaScript syntax
+        run: node --check web/app.js
+      - name: Build wheel
+        run: python -m pip wheel . --no-deps --no-build-isolation -w dist
+      - name: Verify wheel contents and installed assets
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          with zipfile.ZipFile(wheel) as archive:
+              names = archive.namelist()
+              assert "mediaforge/web/index.html" in names
+              assert "mediaforge/web/app.js" in names
+              assert "mediaforge/web/style.css" in names
+          PY
+          python -m pip install --no-deps --target .test-install dist/*.whl
+          PYTHONPATH=.test-install python -c "from mediaforge.__main__ import WEB; assert WEB.is_dir() and (WEB / 'index.html').is_file()"
