@@ -24,14 +24,23 @@ async function loadSources() {
       const status = document.createElement("small"); status.className = source.last_error ? "error-text" : "muted";
       status.textContent = source.last_error ? "上次同步失败：" + source.last_error : source.last_fetched_at ? "上次同步：" + source.last_fetched_at : "尚未同步";
       info.append(name, url, status);
-      const button = document.createElement("button"); button.type = "button"; button.textContent = "同步";
+      const toggle = document.createElement("button"); toggle.type = "button"; toggle.textContent = source.enabled ? "停用" : "启用";
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          await api(`/api/sources/${source.id}`, { method: "PUT", body: JSON.stringify({ enabled: !source.enabled }) });
+          await loadSources();
+        } catch (error) { message(error.message, true); }
+        finally { toggle.disabled = false; }
+      });
+      const button = document.createElement("button"); button.type = "button"; button.textContent = "同步"; button.disabled = !source.enabled;
       button.addEventListener("click", async () => {
         button.disabled = true;
         try { const result = await api(`/api/sources/${source.id}/sync`, { method: "POST" }); message(result.status === "not_modified" ? "来源没有更新。" : `同步完成，新增 ${result.inserted} 条内容。`); await refresh(); }
         catch (error) { message(error.message, true); }
         finally { button.disabled = false; }
       });
-      row.append(info, button); return row;
+      row.append(info, toggle, button); return row;
     }));
   }
   const count = $("#source-count"); if (count) count.textContent = data.sources.length;
