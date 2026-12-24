@@ -32,17 +32,19 @@ MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
 MAX_OPML_REQUEST_BYTES = 600 * 1024
 AUTH_TOKEN = os.environ.get("MEDIAFORGE_AUTH_TOKEN", "")
+ALLOW_LOCAL_CONTAINER_BIND = os.environ.get("MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND", "").lower() == "true"
 
 
-def ensure_safe_bind(host: str, auth_token: str) -> None:
-    """Refuse network-wide binding unless an API bearer token is configured."""
+def ensure_safe_bind(host: str, auth_token: str,
+                     allow_local_container_bind: bool = False) -> None:
+    """Refuse network-wide binding unless auth or an explicit local-container opt-in exists."""
     if host == "localhost":
         return
     try:
         loopback = ipaddress.ip_address(host).is_loopback
     except ValueError:
         loopback = False
-    if not loopback and not auth_token.strip():
+    if not loopback and not auth_token.strip() and not allow_local_container_bind:
         raise RuntimeError(
             "Refusing non-loopback bind without MEDIAFORGE_AUTH_TOKEN. "
             "Keep MEDIAFORGE_HOST on 127.0.0.1/::1 or configure a strong token."
@@ -411,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ensure_safe_bind(HOST, AUTH_TOKEN)
+    ensure_safe_bind(HOST, AUTH_TOKEN, ALLOW_LOCAL_CONTAINER_BIND)
     service = IngestionService(Database(DB_PATH))
     server = MediaForgeHTTPServer((HOST, PORT), Handler, service)
     print(f"DSH MediaForge MVP: http://{HOST}:{PORT}")
