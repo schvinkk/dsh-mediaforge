@@ -20,7 +20,8 @@ if not (WEB / "index.html").is_file():
     WEB = Path(__file__).resolve().parent / "web"
 HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
-DB_PATH = os.environ.get("MEDIAFORGE_DB", str(ROOT / "data" / "mediaforge.sqlite3"))
+DATA_DIR = Path(os.environ.get("MEDIAFORGE_DATA_DIR", str(Path.home() / ".dsh-mediaforge")))
+DB_PATH = os.environ.get("MEDIAFORGE_DB", str(DATA_DIR / "mediaforge.sqlite3"))
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
 
