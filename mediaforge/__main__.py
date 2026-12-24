@@ -13,6 +13,8 @@ from .topics import TopicEngine
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
+if not WEB.is_dir():
+    WEB = Path(__file__).resolve().parent / "web"
 HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
 DB_PATH = os.environ.get("MEDIAFORGE_DB", str(ROOT / "data" / "mediaforge.sqlite3"))
