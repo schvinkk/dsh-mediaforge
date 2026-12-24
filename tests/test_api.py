@@ -165,6 +165,17 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(variant_result["variant"]["platform"], "xiaohongshu")
         _, variants = self.request_json(f"/api/drafts/{result['draft']['id']}/variants")
         self.assertEqual(len(variants["variants"]), 1)
+        draft_id = result["draft"]["id"]
+        update_req = Request(self.base + f"/api/drafts/{draft_id}",
+            data=json.dumps({"title": "Edited title", "body_markdown": "# Edited\\nUpdated body"}).encode(),
+            headers={"Content-Type": "application/json"}, method="PUT")
+        with urlopen(update_req, timeout=3) as response:
+            updated = json.loads(response.read().decode())
+        self.assertEqual(updated["draft"]["title"], "Edited title")
+        _, revisions = self.request_json(f"/api/drafts/{draft_id}/revisions")
+        self.assertEqual(len(revisions["revisions"]), 1)
+        with urlopen(self.base + f"/api/drafts/{draft_id}/export", timeout=3) as response:
+            self.assertIn("Updated body", response.read().decode())
 
 
 if __name__ == "__main__":
