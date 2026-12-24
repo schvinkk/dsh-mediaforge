@@ -7,21 +7,21 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Public repository and MIT license for original code.
 - [x] Product overview, architecture direction, attribution policy.
 - [x] Runnable standard-library local server and responsive workspace shell.
-- [ ] Automated tests and CI.
-- [ ] Persistent local database and migrations.
+- [x] Automated tests and CI (Python 3.10–3.13; keep expanding coverage).
+- [x] Persistent local SQLite database and initial schema.
 
 ## Phase 1 — Useful local MVP
 
-- [ ] Source registry with enable/disable, health status, rate limits and provenance.
-- [ ] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
+- [x] Basic source registry, provenance timestamps, request limits and fetch error status (enable/disable UI still pending).
+- [x] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
 - [ ] Import/export articles (Markdown, HTML, TXT, JSON).
-- [ ] Local creator profile with editable niche, audience, tone and topic boundaries.
-- [ ] Topic inbox with filters, saved items and source evidence.
-- [ ] Basic keyword and recency scoring with transparent explanations.
+- [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; article import pending).
+- [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
+- [ ] Topic inbox with filters, lifecycle management and multi-source evidence.
 - [ ] Search, tagging and content calendar.
 - [ ] End-to-end tests using fixtures; no dependency on live platform scraping.
 
-**Acceptance:** a user can install locally, add RSS sources, ingest and deduplicate items, create an editable profile, save a topic, and export a research brief without configuring an AI provider.
+**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, create an editable profile, and generate transparent rule-based candidate topics without configuring an AI provider. **Remaining acceptance:** article import, topic save/status/filter, and research brief export.
 
 ## Phase 2 — Research and AI writing
 
