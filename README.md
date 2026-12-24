@@ -45,7 +45,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - URL canonicalization：移除常见追踪参数并按规范 URL 去重。
 - SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
 - HTTP API：来源管理、同步单个或全部来源、分页读取内容、读取/更新账号画像、生成/读取选题。
-- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计、生成标题相似度聚类选题。
+- Web 工作台：添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入本地 TXT/Markdown/HTML 历史文章、查看文本统计、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 基础安全措施：HTTP(S) 限制、拒绝本机/私有/保留 IP、重定向重新校验、单次响应大小限制、请求超时和每主机速率限制。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
@@ -85,6 +85,7 @@ mediaforge
 - `POST /api/articles/import` / `GET /api/articles`
 - `GET /api/profile/analysis`
 - `POST /api/topics/generate` / `GET /api/topics`
+- `GET /api/topics/{id}/brief?format=markdown`
 
 Docker Compose 本地部署：
 
