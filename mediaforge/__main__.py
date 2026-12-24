@@ -160,8 +160,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/drafts/generate":
                 body = self._read_json()
                 topic_id = int(body.get("topic_id", 0))
-                brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
                 client = OpenAICompatibleClient(AIConfig.from_env())
+                brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
                 draft_text = generate_article_draft(client, brief, str(body.get("instruction", "")))
                 first_line = next((line.strip() for line in draft_text.splitlines() if line.strip()), "未命名草稿")
                 title = first_line.lstrip("# ").strip()[:300]
