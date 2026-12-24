@@ -41,12 +41,13 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 3 — Multi-platform formatting
 
-- [ ] Platform capability registry (length, title, markup, image and hashtag constraints).
+- [x] Initial platform capability/output-contract registry for seven target platforms (exact platform limits and native markup remain to be verified).
 - [ ] WeChat article HTML themes and preview/export.
 - [ ] Xiaohongshu carousel copy and image-card planning.
 - [ ] Douyin image-text copy and cover text.
 - [ ] Weibo, Baijiahao, Zhihu and Toutiao format profiles.
-- [ ] Cross-platform version comparison and reusable templates.
+- [x] AI-assisted platform-specific Markdown variants stored against source drafts.
+- [ ] Cross-platform version comparison, reusable templates and final HTML/card export packages.
 
 **Acceptance:** one approved source draft can produce independently editable platform variants and export packages.
 
