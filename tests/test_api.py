@@ -179,6 +179,26 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("xiaohongshu", ids)
         self.assertIn("zhihu", ids)
 
+    def test_ai_profile_analysis_is_opt_in_and_does_not_overwrite_profile(self):
+        db = self.server.service.db
+        db.save_creator_articles([{
+            "title": "AI writing", "source_url": "", "platform": "wechat",
+            "content_text": "AI tools can improve writing workflows.",
+            "content_hash": "profile-analysis-test", "character_count": 42,
+        }])
+        fake_client = SimpleNamespace(config=SimpleNamespace(model="mock-model"))
+        suggestion = {"niche": "AI tools", "audience": "Practical learners",
+                       "tone": "Direct", "keywords": ["AI"], "excluded_keywords": [],
+                       "evidence": [], "confidence": "medium", "caveats": []}
+        with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
+             patch("mediaforge.__main__.analyze_creator_profile", return_value=suggestion):
+            status, result = self.request_json("/api/profile/analyze", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["suggestion"]["niche"], "AI tools")
+        self.assertIn("不会自动覆盖", result["notice"])
+        _, profile = self.request_json("/api/profile")
+        self.assertEqual(profile["profile"]["niche"], "")
+
     def test_ai_status_does_not_require_or_expose_credentials(self):
         with patch.dict(os.environ, {
             "MEDIAFORGE_AI_BASE_URL": "",
