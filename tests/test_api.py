@@ -281,5 +281,40 @@ class APIServerTests(unittest.TestCase):
             self.assertIn("Updated body", response.read().decode())
 
 
+    def test_api_rejects_dns_rebinding_host_header(self):
+        req = Request(self.base + "/api/health", headers={"Host": "attacker.example"})
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 403)
+
+    def test_api_rejects_cross_origin_browser_requests(self):
+        req = Request(self.base + "/api/health", headers={
+            "Origin": "https://attacker.example"
+        })
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 403)
+
+    def test_api_requires_bearer_token_when_configured(self):
+        self.server.auth_token = "test-secret-token"
+        try:
+            req = Request(self.base + "/api/health")
+            with self.assertRaises(HTTPError) as ctx:
+                urlopen(req, timeout=3)
+            self.assertEqual(ctx.exception.code, 401)
+            req = Request(self.base + "/api/health", headers={
+                "Authorization": "Bearer test-secret-token"
+            })
+            with urlopen(req, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+        finally:
+            self.server.auth_token = ""
+
+    def test_non_loopback_bind_requires_auth_token(self):
+        with self.assertRaises(RuntimeError):
+            ensure_safe_bind("0.0.0.0", "")
+        ensure_safe_bind("0.0.0.0", "configured-secret")
+        ensure_safe_bind("127.0.0.1", "")
+
 if __name__ == "__main__":
     unittest.main()
