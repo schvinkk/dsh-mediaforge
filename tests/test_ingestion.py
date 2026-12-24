@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, Mock
 
 from mediaforge.feeds import canonicalize_url, parse_feed
 from mediaforge.ingestion import IngestionService
