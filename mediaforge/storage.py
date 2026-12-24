@@ -38,6 +38,23 @@ CREATE TABLE IF NOT EXISTS content_items (
 );
 CREATE INDEX IF NOT EXISTS idx_items_published ON content_items(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_items_source ON content_items(source_id);
+CREATE TABLE IF NOT EXISTS content_item_sources (
+    content_item_id INTEGER NOT NULL REFERENCES content_items(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    published_at TEXT,
+    fetched_at TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    PRIMARY KEY(content_item_id, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_content_item_sources_source ON content_item_sources(source_id);
+INSERT OR IGNORE INTO content_item_sources
+    (content_item_id,source_id,title,url,summary,author,published_at,fetched_at,content_hash)
+SELECT id,source_id,title,url,summary,author,published_at,fetched_at,content_hash
+FROM content_items;
 CREATE TABLE IF NOT EXISTS creator_profile (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     niche TEXT NOT NULL DEFAULT '',
@@ -175,19 +192,51 @@ class Database:
             )
 
     def save_items(self, source_id: int, items: list[dict]) -> int:
+        """Persist canonical content once while retaining each feed's provenance."""
         inserted = 0
         with self.connection() as conn:
             for item in items:
+                values = (
+                    item["title"], item["url"], item["canonical_url"],
+                    item.get("summary", ""), item.get("author", ""),
+                    item.get("published_at"), item["fetched_at"], item["content_hash"],
+                )
                 cur = conn.execute(
                     """INSERT OR IGNORE INTO content_items
                        (source_id,title,url,canonical_url,summary,author,published_at,
                         fetched_at,content_hash)
                        VALUES(?,?,?,?,?,?,?,?,?)""",
-                    (source_id, item["title"], item["url"], item["canonical_url"],
-                     item.get("summary", ""), item.get("author", ""),
-                     item.get("published_at"), item["fetched_at"], item["content_hash"]),
+                    (source_id, *values),
                 )
                 inserted += cur.rowcount
+                stored = conn.execute(
+                    "SELECT id,source_id FROM content_items WHERE canonical_url=?",
+                    (item["canonical_url"],),
+                ).fetchone()
+                if stored is None:
+                    continue
+                conn.execute(
+                    """INSERT INTO content_item_sources
+                       (content_item_id,source_id,title,url,summary,author,published_at,
+                        fetched_at,content_hash)
+                       VALUES(?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(content_item_id,source_id) DO UPDATE SET
+                         title=excluded.title, url=excluded.url, summary=excluded.summary,
+                         author=excluded.author,
+                         published_at=COALESCE(excluded.published_at,
+                                                content_item_sources.published_at),
+                         fetched_at=excluded.fetched_at, content_hash=excluded.content_hash""",
+                    (stored["id"], source_id, *values[:2], *values[3:]),
+                )
+                if stored["source_id"] == source_id:
+                    conn.execute(
+                        """UPDATE content_items SET title=?,url=?,summary=?,author=?,
+                           published_at=COALESCE(?,published_at),fetched_at=?,content_hash=?
+                           WHERE id=?""",
+                        (item["title"], item["url"], item.get("summary", ""),
+                         item.get("author", ""), item.get("published_at"),
+                         item["fetched_at"], item["content_hash"], stored["id"]),
+                    )
         return inserted
 
     def list_items(self, limit: int = 50, offset: int = 0,
@@ -195,8 +244,11 @@ class Database:
         limit = max(1, min(int(limit), 200))
         offset = max(0, int(offset))
         with self.connection() as conn:
-            base = """SELECT i.*, s.name AS source_name FROM content_items i
-                      JOIN sources s ON s.id=i.source_id"""
+            base = """SELECT i.*, s.name AS source_name,
+                         (SELECT group_concat(cis.source_id)
+                          FROM content_item_sources cis
+                          WHERE cis.content_item_id=i.id) AS _source_ids
+                      FROM content_items i JOIN sources s ON s.id=i.source_id"""
             if query:
                 needle = "%" + query.strip()[:100] + "%"
                 rows = conn.execute(
@@ -210,7 +262,14 @@ class Database:
                     base + """ ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
                                LIMIT ? OFFSET ?""", (limit, offset),
                 )
-            return [dict(r) for r in rows]
+            result = []
+            for row in rows:
+                item = dict(row)
+                raw_ids = item.pop("_source_ids") or str(item["source_id"])
+                item["source_ids"] = sorted({int(value) for value in raw_ids.split(",") if value})
+                item["source_count"] = len(item["source_ids"])
+                result.append(item)
+            return result
 
 
     def dashboard_summary(self) -> dict:
@@ -304,13 +363,14 @@ class Database:
                           s.name AS source_name,
                           (SELECT COUNT(*) FROM topic_evidence e
                            WHERE e.topic_candidate_id=t.id) AS evidence_count,
-                          (SELECT COUNT(DISTINCT ei.source_id)
-                           FROM topic_evidence e JOIN content_items ei ON ei.id=e.content_item_id
+                          (SELECT COUNT(DISTINCT cis.source_id)
+                           FROM topic_evidence e
+                           JOIN content_item_sources cis ON cis.content_item_id=e.content_item_id
                            WHERE e.topic_candidate_id=t.id) AS evidence_source_count,
                           (SELECT group_concat(DISTINCT es.name)
                            FROM topic_evidence e
-                           JOIN content_items ei ON ei.id=e.content_item_id
-                           JOIN sources es ON es.id=ei.source_id
+                           JOIN content_item_sources cis ON cis.content_item_id=e.content_item_id
+                           JOIN sources es ON es.id=cis.source_id
                            WHERE e.topic_candidate_id=t.id) AS evidence_sources
                    FROM topic_candidates t
                    JOIN content_items i ON i.id=t.content_item_id
@@ -368,7 +428,13 @@ class Database:
         with self.connection() as conn:
             row = conn.execute(
                 """SELECT t.*, i.url AS source_url, i.published_at,
-                          s.name AS source_name
+                          s.name AS source_name,
+                          (SELECT COUNT(DISTINCT e.content_item_id)
+                           FROM topic_evidence e WHERE e.topic_candidate_id=t.id) AS evidence_count,
+                          (SELECT COUNT(DISTINCT cis.source_id)
+                           FROM topic_evidence e
+                           JOIN content_item_sources cis ON cis.content_item_id=e.content_item_id
+                           WHERE e.topic_candidate_id=t.id) AS evidence_source_count
                    FROM topic_candidates t
                    JOIN content_items i ON i.id=t.content_item_id
                    JOIN sources s ON s.id=i.source_id
@@ -379,13 +445,16 @@ class Database:
             topic = dict(row)
             topic["score_breakdown"] = json.loads(topic.pop("score_breakdown_json"))
             evidence = conn.execute(
-                """SELECT i.id, i.title, i.url, i.summary, i.author,
-                          i.published_at, i.fetched_at, s.name AS source_name
+                """SELECT i.id, cis.title, cis.url, cis.summary, cis.author,
+                          cis.published_at, cis.fetched_at, s.name AS source_name,
+                          cis.source_id
                    FROM topic_evidence e
                    JOIN content_items i ON i.id=e.content_item_id
-                   JOIN sources s ON s.id=i.source_id
+                   JOIN content_item_sources cis ON cis.content_item_id=i.id
+                   JOIN sources s ON s.id=cis.source_id
                    WHERE e.topic_candidate_id=?
-                   ORDER BY COALESCE(i.published_at, i.fetched_at) DESC""",
+                   ORDER BY COALESCE(cis.published_at, cis.fetched_at) DESC,
+                            cis.source_id""",
                 (topic_id,),
             ).fetchall()
             topic["evidence"] = [dict(item) for item in evidence]
