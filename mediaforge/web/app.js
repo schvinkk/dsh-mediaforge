@@ -53,18 +53,34 @@ async function loadPlatforms() {
 }
 function renderDraft(draft, noticeText) {
   const viewer = $("#draft-output"); viewer.replaceChildren();
-  const heading = document.createElement("b"); heading.textContent = draft.title;
-  const body = document.createElement("pre"); body.textContent = draft.body_markdown;
+  const title = document.createElement("input"); title.value = draft.title; title.maxLength = 300; title.className = "draft-title-input";
+  const body = document.createElement("textarea"); body.value = draft.body_markdown; body.rows = 18; body.className = "draft-body-editor";
   const note = document.createElement("small"); note.textContent = noticeText;
   const controls = document.createElement("div"); controls.className = "variant-controls";
+  const save = document.createElement("button"); save.type = "button"; save.textContent = "保存草稿";
+  const download = document.createElement("a"); download.href = `/api/drafts/${draft.id}/export`; download.download = `mediaforge-draft-${draft.id}.md`; download.textContent = "下载 Markdown";
   const select = document.createElement("select");
   for (const profile of platformProfiles) {
     const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.label; select.append(option);
   }
-  const button = document.createElement("button"); button.type = "button"; button.textContent = "生成平台版本";
+  const variantButton = document.createElement("button"); variantButton.type = "button"; variantButton.textContent = "生成平台版本";
   const output = document.createElement("div"); output.className = "variant-output";
-  button.addEventListener("click", async () => {
-    button.disabled = true;
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      const response = await fetch(`/api/drafts/${draft.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: title.value, body_markdown: body.value })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      draft.title = result.draft.title; draft.body_markdown = result.draft.body_markdown;
+      note.textContent = result.notice;
+    } catch (error) { note.textContent = error.message; }
+    finally { save.disabled = false; }
+  });
+  variantButton.addEventListener("click", async () => {
+    variantButton.disabled = true;
     try {
       const result = await api(`/api/drafts/${draft.id}/variants`, {
         method: "POST", body: JSON.stringify({ platform: select.value })
@@ -74,10 +90,10 @@ function renderDraft(draft, noticeText) {
       const variantNote = document.createElement("small"); variantNote.textContent = result.notice;
       output.replaceChildren(label, variant, variantNote);
     } catch (error) { $("#topic-message").textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { variantButton.disabled = false; }
   });
-  controls.append(select, button);
-  viewer.append(heading, controls, body, note, output);
+  controls.append(save, download, select, variantButton);
+  viewer.append(title, controls, body, note, output);
 }
 async function loadAIStatus() {
   const data = await api("/api/ai/status"); const el = $("#ai-status");
