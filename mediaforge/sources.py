@@ -153,9 +153,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):
         _, addresses = _validated_addresses(req.full_url)
         factory = lambda host, **kwargs: _PinnedHTTPSConnection(host, addresses, **kwargs)
-        return self.do_open(
-            factory, req, context=self._context, check_hostname=self._check_hostname
-        )
+        return self.do_open(factory, req, context=self._context)
 
 
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
