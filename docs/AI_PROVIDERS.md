@@ -20,8 +20,8 @@ See [config/ai.example.env](../config/ai.example.env). Configure these variables
 - HTTP is accepted only for loopback addresses and only when MEDIAFORGE_AI_ALLOW_LOCAL_HTTP=true.
 - The status API returns whether a credential is present; it never returns the credential.
 - Provider error response bodies are not echoed to the browser because they can contain sensitive request details.
-- The current adapter sends the selected research brief and creator instruction only when the user explicitly requests draft generation.
-- Generated drafts are stored locally and are not automatically published.
+- The current adapter sends the selected research brief and creator instruction only when the user explicitly requests draft generation. The optional profile-analysis action sends up to 10 recently imported article excerpts (up to 5,000 characters each) only after the user clicks the analysis button.
+- Generated drafts are stored locally and are not automatically published.\n- AI profile suggestions are not saved automatically; the creator must review, apply and explicitly save them.
 
 ## Compatibility
 
