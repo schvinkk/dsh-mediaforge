@@ -44,6 +44,7 @@
           <label>预计发布时间<input id="calendar-scheduled-at" type="datetime-local" required></label>
           <label>目标平台<select id="calendar-platform"><option value="">暂不指定</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
           <label>关联选题 ID（可选）<input id="calendar-topic-id" type="number" min="1" step="1" placeholder="从选题卡片加入时自动填写"></label>
+          <label>关联草稿 ID（可选）<input id="calendar-draft-id" type="number" min="1" step="1" placeholder="从 AI 创作草稿加入时自动填写"></label>
           <label>备注<textarea id="calendar-notes" rows="2" maxlength="3000" placeholder="素材准备、审核节点或发布提醒"></textarea></label>
           <button type="submit">加入内容日历</button>
           <span id="calendar-message" class="message" role="status"></span>
