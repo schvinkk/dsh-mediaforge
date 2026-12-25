@@ -89,7 +89,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 |---|---|---|
 | GET | /api/ai/status | Check whether a provider is configured; never returns the API key |
 | GET | /api/platforms | List platform output contracts |
-| GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |
+| GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |\n| GET | /api/accounts | List connected-account metadata without returning credentials |\n| DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
 | GET | /api/drafts/{id} | Read a saved draft |
@@ -136,3 +136,17 @@ Docker Compose is a special local-only container setup: it binds the published h
 - Remote feed response: 2 MiB; request timeout 8 seconds; per-host spacing is applied.
 
 Limits may change as the API evolves. Clients should handle 4xx validation errors, 404 missing resources, 502 upstream failures and 503 missing AI configuration.
+
+
+## Secure account foundation
+
+The first account-security foundation is now present in the core library:
+
+- AES-256-GCM authenticated encryption for access tokens, refresh tokens and OAuth PKCE verifiers.
+- `MEDIAFORGE_TOKEN_ENCRYPTION_KEY` must be URL-safe base64 encoding of exactly 32 random bytes. Generate a key with `TokenVault.generate_key()` in a trusted local Python environment. Keep it in a secret manager or protected environment file; never commit it, put it in the database, or expose it to the browser.
+- No plaintext fallback is permitted. If the key is missing or invalid, token writes fail closed.
+- OAuth transaction helpers create cryptographically random state, S256 PKCE material, exact redirect-URI allowlist checks, and short-lived single-use state records.
+- `GET /api/accounts` returns metadata only. `DELETE /api/accounts/{id}` clears the local encrypted token values; remote provider-side revocation is not claimed until a provider connector implements it.
+- Account metadata and encrypted tokens are stored separately from public API responses. Connector code may obtain decrypted tokens through the internal repository method; never log or serialize that result.
+
+This is a security/storage foundation, **not a live OAuth connector**. No platform authorization URL, callback, token exchange, account profile read, publishing or analytics operation is implemented yet. Each provider needs a reviewed, provider-specific authorization flow and scopes. Back up the encryption key separately from the SQLite database: losing the key makes existing token ciphertext unrecoverable. Key rotation and re-encryption tooling remain a deployment prerequisite before production use.
