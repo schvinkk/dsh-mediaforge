@@ -159,18 +159,19 @@ class AccountRepository:
             ).fetchone()
             if row is None:
                 return None
+            if self.vault is None:
+                raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY to complete account authorization")
+            verifier = self.vault.decrypt(row["code_verifier_ciphertext"])
             changed = conn.execute(
                 "UPDATE oauth_transactions SET consumed_at=? WHERE state_hash=? AND consumed_at IS NULL",
                 (current, state_hash),
             ).rowcount
             if changed != 1:
                 return None
-            if self.vault is None:
-                raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY to complete account authorization")
             return {
                 "provider": row["provider"],
                 "redirect_uri": row["redirect_uri"],
-                "code_verifier": self.vault.decrypt(row["code_verifier_ciphertext"]),
+                "code_verifier": verifier,
                 "expires_at": row["expires_at"],
             }
 
