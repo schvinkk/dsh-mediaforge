@@ -127,8 +127,8 @@ class ArticleLibrary:
                 "duplicates": len(prepared) - inserted,
                 "analysis": self.analyze()}
 
-    def analyze(self) -> dict:
-        articles = self.db.get_creator_article_texts(100)
+    def analyze(self, limit: int = 100) -> dict:
+        articles = self.db.get_creator_article_texts(limit)
         if not articles:
             return {"sample_count": 0, "notice": "尚未导入历史文章。",
                     "style_signature": {"sample_count": 0, "notice": "没有可分析的文章样本。"}}
