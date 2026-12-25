@@ -275,7 +275,8 @@ async function loadAccounts() {
         } catch (error) { messageEl.textContent = error.message; }
         finally { disconnect.disabled = false; }
       });
-      actions.append(disconnect);\n      row.append(info, actions); return row;
+      actions.append(disconnect);
+      row.append(info, actions); return row;
     }));
   } catch (error) {
     if (button) button.disabled = true;
