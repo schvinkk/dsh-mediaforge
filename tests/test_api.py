@@ -251,6 +251,77 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(result["submission"]["status"], "failed")
         self.assertEqual(result["submission"]["error_code"], -1)
 
+    def test_wechat_connect_stores_app_secret_encrypted_and_never_returns_it(self):
+        key = TokenVault.generate_key()
+        with patch.dict(os.environ, {"MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key}, clear=True):
+            with patch("mediaforge.wechat.WeChatConnector._obtain_token", return_value={
+                "access_token": "wechat-access-token", "expires_at": "2027-01-01T00:00:00+00:00",
+            }):
+                status, result = self.request_json("/api/accounts/wechat/connect", {
+                    "app_id": "wx-app-123",
+                    "app_secret": "private-wechat-app-secret",
+                    "display_name": "Test OA",
+                })
+        self.assertEqual(status, 201)
+        account = result["account"]
+        self.assertEqual(account["provider"], "wechat_official_account")
+        self.assertNotIn("access_token", json.dumps(result))
+        self.assertNotIn("private-wechat-app-secret", json.dumps(result))
+        repository = AccountRepository(self.db, TokenVault(key))
+        self.assertEqual(repository.get_provider_credential(account["id"], "app_secret"), "private-wechat-app-secret")
+
+    def test_wechat_draft_publish_and_status_api_are_idempotent(self):
+        key = TokenVault.generate_key()
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="wechat_official_account", platform_account_id="wx-publish-api",
+            display_name="Test OA", scopes=["direct_api"],
+            access_token="encrypted-wechat-access", expires_at="2027-01-01T00:00:00+00:00",
+        )
+        repository.save_provider_credential(account["id"], "app_secret", "wechat-secret")
+        repository.save_uploaded_media(account["id"], "thumb-media", "cover.jpg", "wechat_thumb_jpeg", "a" * 64)
+        with patch.dict(os.environ, {"MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key}, clear=True):
+            def fake_create_draft(_connector, account_id, article):
+                return repository.save_wechat_draft(account_id, "draft-media", article["title"])
+            with patch("mediaforge.wechat.WeChatConnector.create_draft", fake_create_draft):
+                status, draft_result = self.request_json(
+                    f"/api/accounts/{account['id']}/wechat/drafts",
+                    {"title": "Article", "content": "<p>Body</p>", "thumb_media_id": "thumb-media"},
+                )
+            self.assertEqual(status, 201)
+            self.assertEqual(draft_result["draft"]["media_id"], "draft-media")
+            _, drafts = self.request_json(f"/api/accounts/{account['id']}/wechat/drafts")
+            self.assertEqual(drafts["drafts"][0]["media_id"], "draft-media")
+
+            def fake_submit(_connector, account_id, media_id):
+                return {"media_id": media_id, "publish_id": "publish-abc", "msg_data_id": "msg-abc"}
+            publish_mock = Mock(side_effect=fake_submit)
+            payload = {
+                "confirm_publish": True,
+                "idempotency_key": "wechat-publish-key",
+                "media_id": "draft-media",
+            }
+            with patch("mediaforge.wechat.WeChatConnector.submit_publish", publish_mock):
+                status, result = self.request_json(f"/api/accounts/{account['id']}/wechat/publish", payload)
+                self.assertEqual(status, 202)
+                self.assertEqual(result["submission"]["provider_video_id"], "publish-abc")
+                status_again, repeated = self.request_json(f"/api/accounts/{account['id']}/wechat/publish", payload)
+                self.assertEqual(status_again, 200)
+                self.assertEqual(repeated["submission"]["id"], result["submission"]["id"])
+                publish_mock.assert_called_once()
+
+            with patch("mediaforge.wechat.WeChatConnector.get_publish_status", return_value={
+                "publish_id": "publish-abc", "publish_status": 0,
+                "status_label": "published", "article_urls": ["https://mp.weixin.qq.com/s/test"],
+                "fail_idx": [],
+            }):
+                status, result = self.request_json(
+                    f"/api/accounts/{account['id']}/wechat/publish-status",
+                    {"publish_id": "publish-abc"},
+                )
+            self.assertEqual(status, 200)
+            self.assertEqual(result["publish"]["status_label"], "published")
+
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"
