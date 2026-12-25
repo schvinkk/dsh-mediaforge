@@ -405,7 +405,15 @@ function renderDraft(draft, noticeText) {
     $("#calendar-scheduled-at").focus();
   });
   controls.append(save, download, select, variantButton, scheduleDraft);
-  viewer.append(title, controls, body, note, output);
+  if (draft.research_analysis_id) {
+    const researchProvenance = document.createElement("a");
+    researchProvenance.href = `/api/research-analyses/${draft.research_analysis_id}/export.md`;
+    researchProvenance.download = `mediaforge-draft-${draft.id}-research-evidence.md`;
+    researchProvenance.textContent = "下载此草稿使用的研究证据报告";
+    viewer.append(title, controls, body, note, researchProvenance, output);
+  } else {
+    viewer.append(title, controls, body, note, output);
+  }
 }
 async function loadAIStatus() {
   const data = await api("/api/ai/status"); const el = $("#ai-status");
