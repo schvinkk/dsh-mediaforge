@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import json
 import os
 import secrets
@@ -28,7 +27,7 @@ class TokenVault:
         if not raw:
             raise TokenVaultError(f"{self.ENV_KEY} must be configured; refusing plaintext token storage")
         try:
-            key = base64.urlsafe_b64decode(raw.encode("ascii"))
+            key = base64.b64decode(raw.encode("ascii"), altchars=b"-_", validate=True)
         except Exception as exc:
             raise TokenVaultError(f"{self.ENV_KEY} must be URL-safe base64") from exc
         if len(key) != 32:
@@ -132,7 +131,7 @@ class AccountRepository:
             raise ValueError("Invalid OAuth provider")
         if self.vault is None:
             raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")
-        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
+        created = int(transaction["created_at"])\n        expires = int(transaction["expires_at"])\n        if expires <= int(time.time()) or expires - created > 900 or expires <= created:\n            raise ValueError("OAuth transaction must be unexpired and no longer than 15 minutes")\n        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
         with self.db.connection() as conn:
             conn.execute("DELETE FROM oauth_transactions WHERE expires_at < ?", (int(time.time()),))
             conn.execute(
