@@ -202,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
             return True
 
         expected_token = getattr(self.server, "auth_token", "")
-        if expected_token and path != "/api/health":
+        if expected_token:
             supplied = self.headers.get("Authorization", "")
             bearer_ok = hmac.compare_digest(supplied, "Bearer " + expected_token)
             session_ok = self._session_authenticated()
