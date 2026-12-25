@@ -33,6 +33,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 - [x] Initial OpenAI-compatible model interface with environment-only credentials and secret-safe status/errors.
 - [x] Topic-based AI draft generation from source-grounded research briefs.
+- [x] Draft and platform-variant prompts use the creator's editable profile and aggregate writing-style signature without sending full article bodies through this context.
 - [x] Optional evidence-assisted AI drafts that consume the latest saved analysis for the same topic and retain its research_analysis_id for provenance.
 - [ ] Additional provider-specific adapters for non-compatible APIs.
 - [x] Rule-generated research briefs with source links, evidence status and verification checklist.
