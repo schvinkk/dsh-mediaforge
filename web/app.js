@@ -2,6 +2,8 @@ const $ = (selector) => document.querySelector(selector);
 let platformProfiles = [];
 let itemQuery = "";
 let douyinUploadedImages = new Map();
+let douyinImagePreviews = new Map();
+let douyinImageFiles = new Map();
 let douyinPendingIdempotencyKey = null;
 let douyinPublishOutcomeUnknown = false;
 const message = (text, isError = false) => {
@@ -335,6 +337,8 @@ async function loadAccounts() {
     if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
     else {
       douyinPublishOutcomeUnknown = false;
+      for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
+      douyinImagePreviews.clear(); douyinImageFiles.clear();
       douyinUploadedImages.clear();
       const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
     }
@@ -590,8 +594,13 @@ function renderDouyinUploadedImages() {
     return;
   }
   root.replaceChildren(...Array.from(douyinUploadedImages.entries()).map(([fileKey, imageId]) => {
-    const row = document.createElement("small");
-    row.textContent = fileKey.split("|")[0] + " · 已上传";
+    const row = document.createElement("div"); row.className = "uploaded-image-card";
+    const preview = document.createElement("img");
+    preview.alt = fileKey.split("|")[0];
+    preview.src = douyinImagePreviews.get(fileKey) || "";
+    const caption = document.createElement("small");
+    caption.textContent = fileKey.split("|")[0] + " · 已上传";
+    row.append(preview, caption);
     return row;
   }));
   const submit = $("#douyin-publish-submit");
@@ -599,12 +608,16 @@ function renderDouyinUploadedImages() {
 }
 $("#douyin-publish-account")?.addEventListener("change", async () => {
   if (douyinPublishOutcomeUnknown) return;
+  for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
+  douyinImagePreviews.clear(); douyinImageFiles.clear();
   douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
   renderDouyinUploadedImages();
   await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
 });
 $("#douyin-image-files")?.addEventListener("change", () => {
   if (douyinPublishOutcomeUnknown) return;
+  for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
+  douyinImagePreviews.clear(); douyinImageFiles.clear();
   douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
   renderDouyinUploadedImages();
   $("#douyin-upload-status").textContent = "文件已更换，请上传图片。";
@@ -639,6 +652,8 @@ $("#douyin-upload-images")?.addEventListener("click", async event => {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || ("图片上传失败：HTTP " + response.status));
       douyinUploadedImages.set(key, result.media.provider_image_id);
+      douyinImageFiles.set(key, file);
+      if (!douyinImagePreviews.has(key)) douyinImagePreviews.set(key, URL.createObjectURL(file));
       renderDouyinUploadedImages();
     }
     $("#douyin-upload-status").textContent = "已上传 " + douyinUploadedImages.size + " 张图片；现在可以预览并确认投稿。";
