@@ -73,6 +73,23 @@ class AccountRepositoryTests(unittest.TestCase):
         self.assertIsNone(self.repo.get_tokens(account["id"]))
         self.assertEqual(self.repo.get_account(account["id"])["status"], "revoked")
 
+    def test_provider_app_secret_is_encrypted_and_deleted_on_local_revoke(self):
+        account = self.repo.upsert_account(
+            provider="wechat_official_account", platform_account_id="wx-app-id",
+            display_name="Test Official Account", scopes=["direct_api"],
+            access_token="encrypted-access-token",
+        )
+        self.repo.save_provider_credential(account["id"], "app_secret", "wechat-app-secret")
+        self.assertEqual(self.repo.get_provider_credential(account["id"], "app_secret"), "wechat-app-secret")
+        with self.db.connection() as conn:
+            row = conn.execute(
+                "SELECT encrypted_value FROM provider_credentials WHERE account_id=?",
+                (account["id"],),
+            ).fetchone()
+        self.assertNotIn("wechat-app-secret", row["encrypted_value"])
+        self.assertTrue(self.repo.revoke_local(account["id"]))
+        self.assertIsNone(self.repo.get_provider_credential(account["id"], "app_secret"))
+
     def test_oauth_state_is_single_use_and_verifier_is_encrypted(self):
         tx = create_oauth_transaction(
             redirect_uri="http://127.0.0.1:8765/oauth/callback",

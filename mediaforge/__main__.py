@@ -21,6 +21,7 @@ from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
 from .douyin import DouyinConfig, DouyinConnector, DouyinError
+from .wechat import WeChatConnector, WeChatError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -223,6 +224,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
+        if path.startswith("/api/accounts/") and path.endswith("/wechat/drafts"):
+            try:
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/drafts")].strip("/"))
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                return self._json(200, {"drafts": repository.list_wechat_drafts(account_id)})
+            except ValueError:
+                return self._json(400, {"error": "Account id must be an integer"})
         if path.startswith("/api/accounts/") and path.endswith("/publications"):
             try:
                 account_id = int(path[len("/api/accounts/"):-len("/publications")].strip("/"))
@@ -422,17 +433,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._json(500, {"error": str(exc)[:500]})
 
-    def _read_binary_image(self) -> tuple[str, str, bytes]:
+    def _read_binary_image(self, max_bytes: int = 20 * 1024 * 1024, allowed_types: set[str] | None = None) -> tuple[str, str, bytes]:
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
             raise ValueError("Invalid image upload length") from exc
-        max_bytes = 20 * 1024 * 1024
         if length <= 0 or length > max_bytes:
             raise ValueError("Each image upload must be between 1 byte and 20 MiB")
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-        if content_type not in {"image/jpeg", "image/png", "image/webp"}:
-            raise ValueError("Only JPEG, PNG and WebP images are accepted")
+        allowed = allowed_types or {"image/jpeg", "image/png", "image/webp"}
+        if content_type not in allowed:
+            raise ValueError("Unsupported image content type")
         filename = unquote(self.headers.get("X-File-Name", "image"))[:512]
         payload = self.rfile.read(length)
         if len(payload) != length:
@@ -455,15 +466,131 @@ class Handler(BaseHTTPRequestHandler):
                 submission_id = int(parts[4])
                 repository = AccountRepository(self.server.service.db)
                 account = repository.get_account(account_id)
-                if account is None or account.get("provider") != "douyin":
-                    return self._json(404, {"error": "Douyin account not found"})
+                if account is None or account.get("provider") not in {"douyin", "wechat_official_account"}:
+                    return self._json(404, {"error": "Connected publishing account not found"})
                 resolved = repository.resolve_submission_not_published(account_id, submission_id)
                 if resolved is None:
                     return self._json(409, {"error": "Submission is not in an uncertain state or does not belong to this account"})
                 return self._json(200, {
                     "submission": resolved,
-                    "notice": "已记录你确认该投稿未出现在抖音创作中心；现在可以重新发起投稿。",
+                    "notice": "已记录你确认该投稿未出现在平台后台；现在可以重新发起投稿。",
                 })
+            if path == "/api/accounts/wechat/connect":
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})
+                body = self._read_json()
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = WeChatConnector(repository).connect(
+                    body.get("app_id", ""), body.get("app_secret", ""), body.get("display_name", ""),
+                )
+                return self._json(201, {
+                    "account": account,
+                    "notice": "微信公众号凭据已验证并加密保存。此连接使用 AppID/AppSecret，不是 OAuth；账号名称由你填写，发布权限仍以微信接口实际返回为准。",
+                })
+            if path.startswith("/api/accounts/") and path.endswith("/wechat/covers"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/covers")].strip("/"))
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                filename, content_type, payload = self._read_binary_image(64 * 1024, {"image/jpeg"})
+                cover = WeChatConnector(repository).upload_cover(account_id, filename, content_type, payload)
+                return self._json(201, {"cover": cover, "notice": "公众号封面缩略图已上传。"})
+            if path.startswith("/api/accounts/") and path.endswith("/wechat/images"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/images")].strip("/"))
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                filename, content_type, payload = self._read_binary_image(1024 * 1024 - 1, {"image/jpeg", "image/png"})
+                uploaded = WeChatConnector(repository).upload_inline_image(account_id, filename, content_type, payload)
+                return self._json(201, {"image": uploaded, "notice": "正文图片已上传，可将返回 URL 插入文章 HTML。"})
+            if path.startswith("/api/accounts/") and path.endswith("/wechat/drafts"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/drafts")].strip("/"))
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
+                draft = WeChatConnector(repository).create_draft(account_id, body)
+                return self._json(201, {
+                    "draft": draft,
+                    "notice": "文章已保存到微信公众号草稿箱，尚未提交发布。",
+                })
+            if path.startswith("/api/accounts/") and path.endswith("/wechat/publish"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                body = self._read_json()
+                if body.get("confirm_publish") is not True:
+                    return self._json(400, {"error": "Explicit publish confirmation is required"})
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/publish")].strip("/"))
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                media_id = body.get("media_id")
+                if not isinstance(media_id, str) or not media_id:
+                    return self._json(400, {"error": "A saved WeChat draft media_id is required"})
+                if media_id not in {item["media_id"] for item in repository.list_wechat_drafts(account_id)}:
+                    return self._json(400, {"error": "The selected draft was not created by this connected MediaForge account"})
+                digest = hashlib.sha256(json.dumps(
+                    {"media_id": media_id}, sort_keys=True,
+                ).encode("utf-8")).hexdigest()
+                try:
+                    submission, created = repository.begin_submission(
+                        account_id, "wechat_official_account", body.get("idempotency_key", ""), digest,
+                    )
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
+                if not created:
+                    if submission["status"] == "submitted_for_review":
+                        return self._json(200, {
+                            "submission": submission,
+                            "notice": "该幂等请求此前已提交，未重复调用微信发布接口。",
+                        })
+                    return self._json(409, {
+                        "submission": submission, "status": submission["status"],
+                        "error": "该发布请求的结果尚未确定；请先查询微信发布记录，不要重复提交。",
+                    })
+                try:
+                    result = WeChatConnector(repository).submit_publish(account_id, media_id)
+                except WeChatError as exc:
+                    status = "unknown" if exc.outcome_unknown else "failed"
+                    repository.update_submission(submission["id"], status, error_code=exc.error_code)
+                    return self._json(502, {
+                        "submission_id": submission["id"], "status": status, "error": str(exc),
+                    })
+                except Exception:
+                    repository.update_submission(submission["id"], "unknown")
+                    return self._json(502, {
+                        "submission_id": submission["id"], "status": "unknown",
+                        "error": "微信发布请求结果未知；请先查询微信后台，不要重复提交。",
+                    })
+                saved = repository.update_submission(
+                    submission["id"], "submitted_for_review",
+                    provider_item_id=media_id, provider_video_id=result["publish_id"],
+                )
+                return self._json(202, {
+                    "submission": saved,
+                    "notice": "微信已接收发布任务；必须继续查询 publish_status，只有状态为 0 才能视为发布成功。",
+                })
+            if path.startswith("/api/accounts/") and path.endswith("/wechat/publish-status"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                body = self._read_json()
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/publish-status")].strip("/"))
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                status = WeChatConnector(repository).get_publish_status(account_id, body.get("publish_id", ""))
+                return self._json(200, {"publish": status})
             if path.startswith("/api/accounts/") and path.endswith("/douyin/images"):
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Account token encryption is not configured"})
@@ -572,13 +699,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before refreshing account tokens"})
                 account_id = int(path[len("/api/accounts/"):-len("/refresh")].strip("/"))
-                config = DouyinConfig.from_env()
                 repository = AccountRepository(self.server.service.db, TokenVault())
-                account = DouyinConnector(config, repository).refresh_account(account_id)
-                return self._json(200, {
-                    "account": account,
-                    "notice": "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。",
-                })
+                account_record = repository.get_account(account_id)
+                if account_record is None:
+                    return self._json(404, {"error": "Connected account not found"})
+                if account_record["provider"] == "douyin":
+                    account = DouyinConnector(DouyinConfig.from_env(), repository).refresh_account(account_id)
+                    notice = "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。"
+                elif account_record["provider"] == "wechat_official_account":
+                    account = WeChatConnector(repository).refresh_access_token(account_id)
+                    notice = "微信公众号 access_token 已刷新；AppSecret 和令牌不会返回给浏览器。"
+                else:
+                    return self._json(400, {"error": "This provider does not expose a manual token refresh operation"})
+                return self._json(200, {"account": account, "notice": notice})
             if path == "/api/accounts/douyin/oauth/start":
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})

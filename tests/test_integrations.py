@@ -4,14 +4,15 @@ from mediaforge.integrations import get_platform_integration, list_platform_inte
 
 
 class PlatformIntegrationCatalogTests(unittest.TestCase):
-    def test_catalog_covers_all_current_output_platforms_without_claiming_live_connectors(self):
+    def test_catalog_distinguishes_implemented_and_unimplemented_connectors(self):
         integrations = list_platform_integrations()
         self.assertEqual(
             {item["id"] for item in integrations},
             {"wechat", "xiaohongshu", "douyin", "weibo", "baijiahao", "zhihu", "toutiao"},
         )
-        self.assertTrue(all(item["connector_status"] == "not_implemented" for item in integrations if item["id"] != "douyin"))
+        self.assertTrue(all(item["connector_status"] == "not_implemented" for item in integrations if item["id"] not in {"douyin", "wechat"}))
         self.assertEqual(next(item for item in integrations if item["id"] == "douyin")["connector_status"], "account_and_image_text_publish_implemented")
+        self.assertEqual(next(item for item in integrations if item["id"] == "wechat")["connector_status"], "direct_api_draft_publish_status_implemented")
         self.assertTrue(all(isinstance(item["docs"], list) for item in integrations))
 
     def test_toutiao_article_publish_is_not_claimed(self):

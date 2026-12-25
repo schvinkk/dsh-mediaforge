@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -153,6 +154,24 @@ class AccountRepository:
                 );
                 CREATE INDEX IF NOT EXISTS idx_publication_submissions_account
                     ON publication_submissions(account_id, created_at);
+                CREATE TABLE IF NOT EXISTS wechat_drafts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    media_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, media_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_wechat_drafts_account
+                    ON wechat_drafts(account_id, created_at);
+                CREATE TABLE IF NOT EXISTS provider_credentials (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    credential_name TEXT NOT NULL,
+                    encrypted_value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, credential_name)
+                );
             """)
 
     def save_oauth_transaction(self, provider: str, transaction: dict) -> None:
@@ -322,6 +341,63 @@ class AccountRepository:
             )
             return cur.rowcount == 1
 
+    def save_wechat_draft(self, account_id: int, media_id: str, title: str) -> dict:
+        if not isinstance(media_id, str) or not media_id or len(media_id) > 256:
+            raise ValueError("Invalid WeChat draft media id")
+        with self.db.connection() as conn:
+            conn.execute(
+                """INSERT INTO wechat_drafts(account_id,media_id,title)
+                   VALUES(?,?,?) ON CONFLICT(account_id,media_id) DO UPDATE SET title=excluded.title""",
+                (account_id, media_id, title[:256]),
+            )
+            row = conn.execute(
+                "SELECT * FROM wechat_drafts WHERE account_id=? AND media_id=?",
+                (account_id, media_id),
+            ).fetchone()
+            return dict(row)
+
+    def list_wechat_drafts(self, account_id: int, limit: int = 50) -> list[dict]:
+        limit = max(1, min(int(limit), 100))
+        with self.db.connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM wechat_drafts WHERE account_id=? ORDER BY id DESC LIMIT ?",
+                (account_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def save_provider_credential(self, account_id: int, credential_name: str, value: str) -> None:
+        if self.vault is None:
+            raise TokenVaultError("Token encryption key is required to store provider credentials")
+        if (not isinstance(credential_name, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", credential_name)
+                or not isinstance(value, str) or not value or len(value) > 4096):
+            raise ValueError("Invalid provider credential")
+        encrypted = self.vault.encrypt(value)
+        with self.db.connection() as conn:
+            conn.execute(
+                """INSERT INTO provider_credentials
+                   (account_id,credential_name,encrypted_value,updated_at)
+                   VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                   ON CONFLICT(account_id,credential_name) DO UPDATE SET
+                   encrypted_value=excluded.encrypted_value,
+                   updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')""",
+                (account_id, credential_name, encrypted),
+            )
+
+    def get_provider_credential(self, account_id: int, credential_name: str) -> str | None:
+        if self.vault is None:
+            raise TokenVaultError("Token encryption key is required to read provider credentials")
+        with self.db.connection() as conn:
+            row = conn.execute(
+                """SELECT encrypted_value FROM provider_credentials
+                   WHERE account_id=? AND credential_name=?""",
+                (account_id, credential_name),
+            ).fetchone()
+        return self.vault.decrypt(row["encrypted_value"]) if row else None
+
+    def delete_provider_credentials(self, account_id: int) -> None:
+        with self.db.connection() as conn:
+            conn.execute("DELETE FROM provider_credentials WHERE account_id=?", (account_id,))
+
     def save_uploaded_media(self, account_id: int, provider_image_id: str,
                             filename: str, content_type: str, sha256: str) -> dict:
         if not provider_image_id or len(provider_image_id) > 4096:
@@ -339,6 +415,22 @@ class AccountRepository:
                 (account_id, provider_image_id),
             ).fetchone()
             return dict(row)
+
+    def list_uploaded_media(self, account_id: int, content_type: str | None = None) -> list[dict]:
+        with self.db.connection() as conn:
+            if content_type is None:
+                rows = conn.execute(
+                    """SELECT provider_image_id,filename,content_type,sha256,uploaded_at
+                       FROM uploaded_media WHERE account_id=? ORDER BY id""",
+                    (account_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT provider_image_id,filename,content_type,sha256,uploaded_at
+                       FROM uploaded_media WHERE account_id=? AND content_type=? ORDER BY id""",
+                    (account_id, content_type),
+                ).fetchall()
+            return [dict(row) for row in rows]
 
     def owns_uploaded_media(self, account_id: int, provider_image_ids: list[str]) -> bool:
         if not provider_image_ids or len(set(provider_image_ids)) != len(provider_image_ids):
@@ -450,4 +542,9 @@ class AccountRepository:
                    access_token_ciphertext='',refresh_token_ciphertext=NULL WHERE id=? AND status!='revoked'""",
                 (account_id,),
             )
+            # Provider credentials such as a WeChat AppSecret are independent
+            # of the OAuth token columns and must be erased on local disconnect.
+            # Run this even for an already-revoked row so older records can be
+            # cleaned up by repeating the operation.
+            conn.execute("DELETE FROM provider_credentials WHERE account_id=?", (account_id,))
             return cur.rowcount == 1
