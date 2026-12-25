@@ -345,6 +345,9 @@ async function loadAccounts() {
   try {
     const data = await api("/api/accounts");
     if (button) button.disabled = !(data.token_encryption_configured && data.douyin_app_configured);
+    const wechatConnectButton = $("#wechat-connect-form button[type=submit]");
+    if (wechatConnectButton) wechatConnectButton.disabled = !data.token_encryption_configured;
+    if (!data.token_encryption_configured) $("#wechat-connect-message").textContent = "请先配置 MEDIAFORGE_TOKEN_ENCRYPTION_KEY，公众号 AppSecret 才能安全保存。";
     if (douyinResult === "connected") {
       messageEl.textContent = "抖音账号授权完成，账号资料已同步。";
     } else if (douyinResult === "cancelled") {
@@ -355,6 +358,18 @@ async function loadAccounts() {
       messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
     } else {
       messageEl.textContent = "抖音授权会跳转至官方页面；当前仅请求配置的最小权限。";
+    }
+    const wechatAccounts = data.accounts.filter(account => account.provider === "wechat_official_account" && account.status === "connected");
+    const wechatPanel = $("#wechat-compose-panel");
+    const wechatSelect = $("#wechat-publish-account");
+    if (wechatPanel) wechatPanel.hidden = wechatAccounts.length === 0;
+    if (wechatSelect) {
+      const previousWechat = wechatSelect.value;
+      wechatSelect.replaceChildren(...wechatAccounts.map(account => {
+        const option = document.createElement("option"); option.value = String(account.id);
+        option.textContent = safeText(account.display_name || account.platform_account_id); return option;
+      }));
+      if (wechatAccounts.some(account => String(account.id) === previousWechat)) wechatSelect.value = previousWechat;
     }
     const publishAccounts = data.accounts.filter(account => account.provider === "douyin" && account.status === "connected" && (account.scopes || []).includes("video.create.bind"));
     const publishForm = $("#douyin-publish-form");
@@ -381,10 +396,11 @@ async function loadAccounts() {
       const info = document.createElement("div");
       const name = document.createElement("b"); name.textContent = safeText(account.display_name || account.platform_account_id);
       const meta = document.createElement("small");
-      meta.textContent = safeText(account.provider) + " · " + safeText(account.status) + " · 权限：" + ((account.scopes || []).join("、") || "未返回");
+      const providerLabel = account.provider === "wechat_official_account" ? "微信公众号（AppID 凭据）" : account.provider === "douyin" ? "抖音 OAuth" : account.provider;
+      meta.textContent = safeText(providerLabel) + " · " + safeText(account.status) + " · 权限：" + ((account.scopes || []).join("、") || "未返回");
       info.append(name, meta);
       const actions = document.createElement("div"); actions.className = "account-row-actions";
-      if (account.provider === "douyin" && account.status === "connected") {
+      if (["douyin", "wechat_official_account"].includes(account.provider) && account.status === "connected") {
         const refresh = document.createElement("button"); refresh.type = "button"; refresh.textContent = "刷新授权令牌";
         refresh.addEventListener("click", async () => {
           refresh.disabled = true;
@@ -402,7 +418,7 @@ async function loadAccounts() {
         disconnect.disabled = true;
         try {
           await api("/api/accounts/" + account.id, { method: "DELETE" });
-          messageEl.textContent = "本地令牌已清除。若需撤销平台侧授权，请在抖音授权管理中操作。";
+          messageEl.textContent = "本地令牌与加密凭据已清除。请按平台要求在对应后台撤销或轮换授权凭据。";
           await loadAccounts();
         } catch (error) { messageEl.textContent = error.message; }
         finally { disconnect.disabled = false; }
@@ -411,6 +427,14 @@ async function loadAccounts() {
       row.append(info, actions); return row;
     }));
     if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+    if (wechatAccounts.length) {
+      const wechatAccountId = Number(wechatSelect.value || wechatAccounts[0].id);
+      await loadWeChatDrafts(wechatAccountId);
+      await loadWeChatPublicationHistory(wechatAccountId);
+    } else {
+      wechatPublishOutcomeUnknown = false;
+      const panel = $("#wechat-compose-panel"); if (panel) panel.hidden = true;
+    }
     else {
       douyinPublishOutcomeUnknown = false;
       for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
