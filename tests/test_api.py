@@ -45,6 +45,24 @@ class APIServerTests(unittest.TestCase):
         with urlopen(req, timeout=3) as response:
             return response.status, json.loads(response.read().decode())
 
+    def test_manual_publishing_checklist_exports_platform_specific_markdown(self):
+        with urlopen(self.base + "/api/publishing/checklist?platform=douyin", timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("text/markdown", response.headers.get("Content-Type", ""))
+            body = response.read().decode("utf-8")
+        self.assertIn("# 抖音发布前检查清单", body)
+        self.assertIn("审核中与公开可见", body)
+        self.assertIn("- [ ]", body)
+        self.assertIn("不代表平台官方审核规则", body)
+
+        with self.assertRaises(HTTPError) as invalid:
+            urlopen(self.base + "/api/publishing/checklist?platform=unknown", timeout=3)
+        self.assertEqual(invalid.exception.code, 400)
+
+        with self.assertRaises(HTTPError) as missing:
+            urlopen(self.base + "/api/publishing/checklist", timeout=3)
+        self.assertEqual(missing.exception.code, 400)
+
     def test_content_diagnosis_endpoint_returns_explainable_issues(self):
         status, result = self.request_json("/api/content/diagnose", {
             "title": "史上最强 AI 工具",
