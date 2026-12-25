@@ -357,6 +357,7 @@ async function loadArticleAnalysis() {
   const engagement = signature.engagement || {};
   const platforms = Object.entries(signature.platform_distribution || {})
     .map(([platform, count]) => platform + " " + count + " 篇").join("、");
+  el.style.whiteSpace = "pre-line";
   el.textContent = [
     `样本：${a.sample_count} 篇 · ${a.total_characters} 字 · 文章长度中位数 ${articleLengths.median ?? "—"} 字`,
     `结构：平均每篇 ${structure.average_paragraphs_per_article ?? "—"} 段 · 段落中位数 ${paragraphLengths.median ?? "—"} 字 · 句子中位数 ${sentenceLengths.median ?? "—"} 字`,
