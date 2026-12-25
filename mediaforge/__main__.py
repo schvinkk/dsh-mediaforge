@@ -17,6 +17,7 @@ from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
 from .content_review import diagnose_content, validate_source_urls
+from .integrations import list_platform_integrations
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -152,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
                 "stage": "creator-workflow-mvp",
-                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics"],
+                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
@@ -215,6 +216,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"configured": False, "error": str(exc)})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/api/integrations":
+            return self._json(200, {
+                "integrations": list_platform_integrations(),
+                "notice": "能力目录是官方接口调研结果，不代表账号已连接或 MediaForge 已实现平台适配器。",
+            })
+
         if path == "/api/drafts":
             return self._json(200, {"drafts": self.server.service.db.list_drafts()})
         if path.startswith("/api/draft-variants/") and path.endswith("/export"):
