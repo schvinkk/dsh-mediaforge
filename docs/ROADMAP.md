@@ -15,7 +15,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Source registry with provenance timestamps, request limits, fetch error status, enable/disable controls and OPML import/export.
 - [x] RSS/Atom ingestion with canonical URL normalization, deduplication and timestamps.
 - [x] Import local articles (Markdown, HTML, TXT) with deduplication and local text statistics.
-- [x] Export creator archive as JSON or Markdown; JSON import interchange remains pending.
+- [x] Export creator archive as JSON or Markdown; JSON archive import supports round-trip backups, with the workspace batching up to 100 articles within server request limits.
 - [x] Local creator profile with editable niche, audience, tone and topic boundaries (manual setup; imported archive currently provides heuristic statistics only).
 - [x] Basic rule-based topic suggestions with keyword/recency scoring and explanations.
 - [x] Source-grounded Markdown research brief export with evidence links and verification checklist.
