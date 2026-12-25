@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import secrets
+import sqlite3
 import time
 from urllib.parse import urlparse
 
@@ -366,12 +367,24 @@ class AccountRepository:
                 if existing["content_hash"] != content_hash or existing["provider"] != provider:
                     raise ValueError("Idempotency key was already used for different content")
                 return dict(existing), False
-            cur = conn.execute(
-                """INSERT INTO publication_submissions
-                   (account_id,provider,idempotency_key,content_hash,status)
-                   VALUES(?,?,?,?,'submitting')""",
-                (account_id, provider, idempotency_key, content_hash),
-            )
+            try:
+                cur = conn.execute(
+                    """INSERT INTO publication_submissions
+                       (account_id,provider,idempotency_key,content_hash,status)
+                       VALUES(?,?,?,?,'submitting')""",
+                    (account_id, provider, idempotency_key, content_hash),
+                )
+            except sqlite3.IntegrityError:
+                raced = conn.execute(
+                    """SELECT * FROM publication_submissions
+                       WHERE account_id=? AND idempotency_key=?""",
+                    (account_id, idempotency_key),
+                ).fetchone()
+                if raced is None:
+                    raise
+                if raced["content_hash"] != content_hash or raced["provider"] != provider:
+                    raise ValueError("Idempotency key was already used for different content")
+                return dict(raced), False
             row = conn.execute(
                 "SELECT * FROM publication_submissions WHERE id=?",
                 (cur.lastrowid,),
