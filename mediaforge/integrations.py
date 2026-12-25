@@ -9,19 +9,19 @@ PLATFORM_INTEGRATIONS = (
     {
         "id": "wechat",
         "label": "微信公众号",
-        "connector_status": "direct_api_draft_publish_status_implemented",
+        "connector_status": "direct_api_publish_and_analytics_implemented",
         "authorization": "公众号 AppID/AppSecret 直连（非 OAuth）；AppSecret 在 MediaForge 服务端加密保存",
         "account_read": "app_id_user_supplied_not_verified",
         "content_read": "documented_with_account_permissions",
-        "analytics_read": "documented_with_account_permissions",
+        "analytics_read": "implemented_verified_enterprise_account_required",
         "draft_create": "implemented",
         "publish": "implemented_eligibility_and_review_required",
         "media_upload": "implemented_cover_and_inline_images",
-        "notes": "已实现 AppID/AppSecret 验证、加密存储、稳定 access_token、封面/正文图片上传、草稿、提交发布与状态回查。发布接口自 2025 年 7 月起回收个人主体、未认证企业主体及不支持认证账号的调用权限；需核对账号资格、IP 白名单和接口实际权限。",
+        "notes": "已实现 AppID/AppSecret 验证、加密存储、稳定 access_token、封面/正文图片上传、草稿、提交发布、状态回查，以及四个新版本发表内容统计接口。统计数据从 2025-11-01 起、只能查询至中国时区昨日；阅读/分享/单篇详情按单日查询，账号概况单次最多 30 天。统计接口仅限符合当前认证要求的企业主体账号，空数据不等于零阅读；发布资格仍需单独核验。",
         "docs": [
             "https://developers.weixin.qq.com/doc/offiaccount/Draft_Box/Add_draft.html",
             "https://developers.weixin.qq.com/doc/offiaccount/Publish/Publish.html",
-            "https://developers.weixin.qq.com/doc/offiaccount/Analytics/Graphic_Analysis_Data_Interface.html",
+            "https://developers.weixin.qq.com/doc/offiaccount/Analytics/Graphic_Analysis_Data_Interface.html",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleread",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleshare",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getbizsummary",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticletotaldetail",
         ],
     },
     {
