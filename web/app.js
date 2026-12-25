@@ -992,6 +992,10 @@ $("#wechat-connect-form")?.addEventListener("submit", async event => {
 $("#wechat-publish-account")?.addEventListener("change", async () => {
   wechatCoverMediaId = "";
   $("#wechat-cover-status").textContent = "请为当前公众号重新上传封面。";
+  const analyticsRoot = $("#wechat-analytics-results");
+  const analyticsStatus = $("#wechat-analytics-status");
+  if (analyticsRoot) analyticsRoot.textContent = "切换账号后，请重新读取该公众号的数据。";
+  if (analyticsStatus) analyticsStatus.textContent = "尚未读取当前公众号的统计数据。";
   const id = Number($("#wechat-publish-account").value);
   await loadWeChatDrafts(id);
   await loadWeChatPublicationHistory(id);
