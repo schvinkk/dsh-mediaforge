@@ -27,8 +27,8 @@ PLATFORM_INTEGRATIONS = (
     {
         "id": "douyin",
         "label": "抖音",
-        "connector_status": "not_implemented",
-        "authorization": "OAuth 用户授权；按应用审核与用户授权申请 scope",
+        "connector_status": "account_read_implemented",
+        "authorization": "官方 OAuth 用户授权；MediaForge 已实现基础资料读取，发布 scope 需另行申请",
         "account_read": "documented_permission_scoped",
         "content_read": "documented_permission_scoped",
         "analytics_read": "documented_permission_scoped",
