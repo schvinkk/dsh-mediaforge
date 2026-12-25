@@ -517,6 +517,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._guard_api_request():
             return
+        if path.startswith("/api/calendar/"):
+            try:
+                entry_id = int(path[len("/api/calendar/"):])
+                if not self.server.service.db.delete_calendar_entry(entry_id):
+                    return self._json(404, {"error": "Calendar entry not found"})
+                return self._json(200, {"deleted": True, "entry_id": entry_id})
+            except ValueError:
+                return self._json(400, {"error": "Calendar entry id must be an integer"})
         if path.startswith("/api/accounts/"):
             try:
                 account_id = int(path[len("/api/accounts/"):])
