@@ -679,7 +679,7 @@ class APIServerTests(unittest.TestCase):
                      if item["platform"] == "wechat" and item["metric_name"] == "reads")
         self.assertEqual(reads["observations"], 2)
         self.assertEqual(reads["average_value"], 125)
-        self.assertEqual(len(report["post_performance"]), 2)
+        self.assertEqual(len(report["post_performance"]), 3)
         self.assertIn("不会将账号级数据归因", report["notice"])
 
         with self.assertRaises(HTTPError) as invalid:
