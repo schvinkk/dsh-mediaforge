@@ -1,5 +1,7 @@
 import json
+import os
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from mediaforge.accounts import AccountRepository, TokenVault
@@ -41,6 +43,23 @@ class DouyinConnectorTests(unittest.TestCase):
         )
         self.db = Database(":memory:")
         self.repo = AccountRepository(self.db, TokenVault(TokenVault.generate_key()))
+
+    def test_environment_config_requires_exact_https_callback_and_allowed_scopes(self):
+        env = {
+            "MEDIAFORGE_DOUYIN_CLIENT_KEY": "key",
+            "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "secret",
+            "MEDIAFORGE_DOUYIN_REDIRECT_URI": "https://mediaforge.example/oauth/douyin/callback",
+            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create.bind",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            config = DouyinConfig.from_env()
+        self.assertEqual(config.scopes, ("user_info", "video.create.bind"))
+        with patch.dict(os.environ, {**env, "MEDIAFORGE_DOUYIN_REDIRECT_URI": "http://mediaforge.example/oauth/douyin/callback"}, clear=True):
+            with self.assertRaises(DouyinError):
+                DouyinConfig.from_env()
+        with patch.dict(os.environ, {**env, "MEDIAFORGE_DOUYIN_SCOPES": "user_info,unknown.scope"}, clear=True):
+            with self.assertRaises(DouyinError):
+                DouyinConfig.from_env()
 
     def test_authorization_url_uses_provider_code_flow_and_state(self):
         url = self.config.authorization_url("random-state")
