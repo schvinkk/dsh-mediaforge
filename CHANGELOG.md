@@ -2,6 +2,13 @@
 
 All notable changes to DSH MediaForge are documented here. This project is in early development; entries describe repository functionality, not a stable production release.
 
+## 0.3.0 — Release candidate (not yet published)
+
+- Bumped package metadata and runtime version to 0.3.0.
+- Added tag-driven release automation for Python wheel, source distribution, Universal Skill ZIP, PyPI Trusted Publishing and GitHub Release assets.
+- Added full test, package metadata and web-asset validation to the release workflow.
+- Added publishing and first-time PyPI Trusted Publisher setup documentation.
+
 ## Unreleased
 
 ### Research, writing and creator intelligence
