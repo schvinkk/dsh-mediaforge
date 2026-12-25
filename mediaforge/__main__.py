@@ -224,6 +224,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
+        if path.startswith("/api/accounts/") and path.endswith("/wechat/drafts"):
+            try:
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/drafts")].strip("/"))
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "wechat_official_account":
+                    return self._json(404, {"error": "WeChat Official Account not found"})
+                return self._json(200, {"drafts": repository.list_wechat_drafts(account_id)})
+            except ValueError:
+                return self._json(400, {"error": "Account id must be an integer"})
         if path.startswith("/api/accounts/") and path.endswith("/publications"):
             try:
                 account_id = int(path[len("/api/accounts/"):-len("/publications")].strip("/"))
