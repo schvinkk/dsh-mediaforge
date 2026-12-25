@@ -74,6 +74,37 @@ class DouyinConnectorTests(unittest.TestCase):
         self.assertEqual(len(opener.requests), 2)
         self.assertEqual(opener.requests[0][1], 10)
 
+    def test_refresh_rotates_access_token_and_preserves_refresh_token(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="refresh-id", display_name="Creator",
+            scopes=["user_info"], access_token="old-access", refresh_token="long-lived-refresh",
+        )
+        opener = FakeOpener([{
+            "data": {"error_code": 0, "access_token": "new-access", "expires_in": "86400"},
+            "message": "success",
+        }])
+        connector = DouyinConnector(self.config, self.repo, opener=opener)
+        updated = connector.refresh_account(account["id"])
+        tokens = self.repo.get_tokens(account["id"])
+        self.assertEqual(tokens["access_token"], "new-access")
+        self.assertEqual(tokens["refresh_token"], "long-lived-refresh")
+        self.assertEqual(updated["status"], "connected")
+        self.assertIsNotNone(updated["expires_at"])
+
+    def test_expired_refresh_token_marks_account_expired(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="expired-id", display_name="Creator",
+            scopes=["user_info"], access_token="old-access", refresh_token="expired-refresh",
+        )
+        opener = FakeOpener([{
+            "data": {"error_code": 10010},
+            "message": "refresh token expired",
+        }])
+        connector = DouyinConnector(self.config, self.repo, opener=opener)
+        with self.assertRaises(DouyinError):
+            connector.refresh_account(account["id"])
+        self.assertEqual(self.repo.get_account(account["id"])["status"], "expired")
+
     def test_provider_error_does_not_echo_response_secrets(self):
         opener = FakeOpener([{
             "data": {"error_code": 10010, "access_token": "must-not-leak"},
