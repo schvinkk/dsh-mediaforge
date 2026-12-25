@@ -2,7 +2,7 @@ import json
 import os
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -203,7 +203,8 @@ class APIServerTests(unittest.TestCase):
                 "image_ids": ["douyin-image-id"],
                 "private_status": 1,
             }
-            with patch("mediaforge.__main__.DouyinConnector.publish_image_text", fake_publish) as publish:
+            publish_mock = Mock(side_effect=fake_publish)
+            with patch("mediaforge.__main__.DouyinConnector.publish_image_text", publish_mock):
                 status, result = self.request_json(
                     f"/api/accounts/{account['id']}/douyin/publish-image-text", payload,
                 )
@@ -216,7 +217,7 @@ class APIServerTests(unittest.TestCase):
                 )
                 self.assertEqual(status_again, 200)
                 self.assertEqual(repeated["submission"]["id"], result["submission"]["id"])
-                publish.assert_called_once()
+                publish_mock.assert_called_once()
 
             _, history = self.request_json(f"/api/accounts/{account['id']}/publications")
             self.assertEqual(history["submissions"][0]["status"], "submitted_for_review")
