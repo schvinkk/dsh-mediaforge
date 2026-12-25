@@ -121,6 +121,7 @@ class AIClientTests(unittest.TestCase):
         articles = [
             {"title": "真实文章标题", "content_text": "这是一篇真实导入的文章。"},
             {"title": "第二篇真实文章", "content_text": "另一个真实样本。"},
+            {"title": "第三篇真实文章", "content_text": "第三个真实样本。"},
         ]
         response = {
             "niche": "AI", "audience": "Readers", "tone": "Practical",
