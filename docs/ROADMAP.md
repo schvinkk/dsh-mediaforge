@@ -63,6 +63,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Initial official API capability review and platform-by-platform authorization/publishing boundary catalog; provider-specific eligibility still requires revalidation at integration time.
 - [ ] Draft submission only where official, authorized interfaces permit it.
 - [ ] Manual publishing checklist and clipboard/export fallback.
+- [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
 - [ ] Import creator-provided analytics and map metrics to a normalized schema.
 - [ ] Feedback loop for topic and format performance.
 
