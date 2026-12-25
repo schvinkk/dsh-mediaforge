@@ -268,6 +268,8 @@ async function loadDouyinPublicationHistory(accountId) {
             await api("/api/accounts/" + accountId + "/publications/" + item.id + "/resolve", {
               method: "POST", body: JSON.stringify({ confirmed_not_published: true })
             });
+            douyinPendingIdempotencyKey = null;
+            douyinPublishOutcomeUnknown = false;
             $("#douyin-publication-message").textContent = "已记录人工核对结果，可以重新发起投稿。";
             await loadDouyinPublicationHistory(accountId);
           } catch (error) {
