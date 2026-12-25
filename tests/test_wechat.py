@@ -196,6 +196,27 @@ class WeChatConnectorTests(unittest.TestCase):
         self.assertEqual(empty["list"], [])
         self.assertIs(empty["is_delay"], True)
 
+    def test_all_four_published_content_analytics_endpoints_are_mapped(self):
+        account, _ = self.create_account()
+        yesterday = datetime.now(timezone(timedelta(hours=8))).date() - timedelta(days=1)
+        single_day = (yesterday - timedelta(days=1)).isoformat()
+        end = yesterday.isoformat()
+        start = (yesterday - timedelta(days=29)).isoformat()
+        opener = FakeOpener([{"list": [], "is_delay": False}] * 4)
+        connector = WeChatConnector(self.repo, opener=opener)
+        requests = [
+            ("daily_read", single_day, single_day, "/datacube/getarticleread"),
+            ("daily_share", single_day, single_day, "/datacube/getarticleshare"),
+            ("account_summary", start, end, "/datacube/getbizsummary"),
+            ("article_detail", single_day, single_day, "/datacube/getarticletotaldetail"),
+        ]
+        for report_type, begin, finish, endpoint in requests:
+            report = connector.get_analytics(account["id"], report_type, begin, finish)
+            self.assertEqual(report["list"], [])
+        self.assertEqual(len(opener.requests), 4)
+        for (request, _), (_, _, _, endpoint) in zip(opener.requests, requests):
+            self.assertIn(endpoint, request.full_url)
+
     def test_published_content_analytics_enforces_endpoint_date_windows(self):
         account, _ = self.create_account(opener=FakeOpener([]))
         connector = WeChatConnector(self.repo, opener=FakeOpener([]))
