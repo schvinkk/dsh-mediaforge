@@ -334,6 +334,7 @@ async function loadAccounts() {
     }));
     if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
     else {
+      douyinPublishOutcomeUnknown = false;
       douyinUploadedImages.clear();
       const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
     }
