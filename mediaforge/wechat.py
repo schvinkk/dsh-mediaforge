@@ -405,7 +405,7 @@ class WeChatConnector:
 
     @staticmethod
     def _analytics_dates(begin_date: str, end_date: str) -> tuple[date, date]:
-        pattern = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")
+        pattern = re.compile(r"^\d{4}-\d{2}-\d{2}$")
         if (not isinstance(begin_date, str) or not pattern.fullmatch(begin_date)
                 or not isinstance(end_date, str) or not pattern.fullmatch(end_date)):
             raise ValueError("Analytics dates must use YYYY-MM-DD format")
