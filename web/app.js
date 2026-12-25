@@ -426,7 +426,15 @@ async function loadAccounts() {
       actions.append(disconnect);
       row.append(info, actions); return row;
     }));
-    if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+    if (publishAccounts.length) {
+      await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+    } else {
+      douyinPublishOutcomeUnknown = false;
+      for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
+      douyinImagePreviews.clear();
+      douyinUploadedImages.clear();
+      const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
+    }
     if (wechatAccounts.length) {
       const wechatAccountId = Number(wechatSelect.value || wechatAccounts[0].id);
       await loadWeChatDrafts(wechatAccountId);
@@ -434,13 +442,6 @@ async function loadAccounts() {
     } else {
       wechatPublishOutcomeUnknown = false;
       const panel = $("#wechat-compose-panel"); if (panel) panel.hidden = true;
-    }
-    else {
-      douyinPublishOutcomeUnknown = false;
-      for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
-      douyinImagePreviews.clear();
-      douyinUploadedImages.clear();
-      const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
     }
   } catch (error) {
     if (button) button.disabled = true;
