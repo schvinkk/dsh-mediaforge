@@ -555,7 +555,7 @@ class Handler(BaseHTTPRequestHandler):
                             "notice": "该幂等请求此前已提交，未重复调用微信发布接口。",
                         })
                     return self._json(409, {
-                        "submission": submission,
+                        "submission": submission, "status": submission["status"],
                         "error": "该发布请求的结果尚未确定；请先查询微信发布记录，不要重复提交。",
                     })
                 try:
