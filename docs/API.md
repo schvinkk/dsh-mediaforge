@@ -91,7 +91,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | GET | /api/platforms | List platform output contracts |
 | GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |
 | GET | /api/accounts | List connected-account metadata without returning credentials |
-| DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
+| DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |\n| POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |\n| GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
 | GET | /api/drafts/{id} | Read a saved draft |
@@ -152,3 +152,19 @@ The first account-security foundation is now present in the core library:
 - Account metadata and encrypted tokens are stored separately from public API responses. Connector code may obtain decrypted tokens through the internal repository method; never log or serialize that result.
 
 This is a security/storage foundation, **not a live OAuth connector**. No platform authorization URL, callback, token exchange, account profile read, publishing or analytics operation is implemented yet. Each provider needs a reviewed, provider-specific authorization flow and scopes. Back up the encryption key separately from the SQLite database: losing the key makes existing token ciphertext unrecoverable. Key rotation and re-encryption tooling remain a deployment prerequisite before production use.
+
+
+## Douyin account authorization
+
+The first live provider adapter supports Douyin website-app OAuth and basic public profile identity. It does not publish content or read analytics.
+
+Configure these environment variables on the MediaForge server only:
+
+- MEDIAFORGE_TOKEN_ENCRYPTION_KEY: URL-safe base64 encoding of a random 32-byte key.
+- MEDIAFORGE_DOUYIN_CLIENT_KEY and MEDIAFORGE_DOUYIN_CLIENT_SECRET: credentials from the Douyin Open Platform console.
+- MEDIAFORGE_DOUYIN_REDIRECT_URI: exact registered HTTPS callback URL ending in /oauth/douyin/callback, with no query or fragment.
+- MEDIAFORGE_DOUYIN_SCOPES: comma-separated minimum scopes. Defaults to user_info. video.create.bind is accepted only as a requested scope after the app has the relevant approval; the publishing adapter is not yet implemented.
+
+The browser calls POST /api/accounts/douyin/oauth/start and navigates to the returned authorization_url. Douyin redirects to the configured callback. MediaForge validates the single-use state, exchanges the authorization code server-side, fetches the public profile and verifies the returned open_id before storing encrypted tokens. The callback query is redacted from application request logs. The browser and account inventory APIs never receive access_token or refresh_token values.
+
+The provider documentation reviewed for the website-app flow describes OAuth state and the authorization-code exchange; it does not document PKCE parameters, so MediaForge does not send PKCE parameters to Douyin. Account token refresh, remote provider-side revoke, content listing, analytics, image upload and publishing are not yet implemented. DELETE /api/accounts/{id} clears local token ciphertext only; it does not revoke the authorization in Douyin.
