@@ -133,6 +133,12 @@
           <button id="analytics-filter-apply" type="button">查询归档数据</button>
         </div>
         <div id="analytics-archive-results" class="analytics-results" aria-live="polite"><span class="muted">导入后可按平台和日期查看统一指标记录。</span></div>
+        <section class="performance-report" aria-labelledby="performance-report-title">
+          <div class="panel-head"><div><span class="eyebrow">FEEDBACK LOOP</span><h4 id="performance-report-title">内容表现分析</h4></div><button id="analytics-performance-run" type="button">生成表现报告</button></div>
+          <p class="hint">按相同平台、账号、指标名称和单位分组。展示观测均值与最新值，不将跨日期快照相加；作品归因只使用明确作品 ID 或标题。</p>
+          <div id="analytics-performance-summary" class="analytics-results" aria-live="polite"><span class="muted">导入指标数据后生成表现报告。</span></div>
+          <div id="analytics-post-performance" class="analytics-results"></div>
+        </section>
       </article>
     <footer>DSH MediaForge · Open source creator tools · <a href="https://github.com/schvinkk/dsh-mediaforge">GitHub</a></footer>
   </main>
