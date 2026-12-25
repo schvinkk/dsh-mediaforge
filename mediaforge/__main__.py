@@ -537,6 +537,8 @@ class Handler(BaseHTTPRequestHandler):
                 media_id = body.get("media_id")
                 if not isinstance(media_id, str) or not media_id:
                     return self._json(400, {"error": "A saved WeChat draft media_id is required"})
+                if media_id not in {item["media_id"] for item in repository.list_wechat_drafts(account_id)}:
+                    return self._json(400, {"error": "The selected draft was not created by this connected MediaForge account"})
                 digest = hashlib.sha256(json.dumps(
                     {"media_id": media_id}, sort_keys=True,
                 ).encode("utf-8")).hexdigest()
