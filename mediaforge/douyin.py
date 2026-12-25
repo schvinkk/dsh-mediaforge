@@ -133,8 +133,12 @@ class DouyinConnector:
         try:
             with self.opener.open(request, timeout=10) as response:
                 raw = response.read(self.MAX_RESPONSE_BYTES + 1)
-        except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise DouyinError("Douyin API request failed; check the provider status and application configuration", outcome_unknown=True) from exc
+        except HTTPError as exc:
+            if 400 <= exc.code < 500:
+                raise DouyinError(f"Douyin API rejected the request (HTTP {exc.code})") from exc
+            raise DouyinError("Douyin API request failed; provider outcome may be unknown", outcome_unknown=True) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise DouyinError("Douyin API request failed; provider outcome may be unknown", outcome_unknown=True) from exc
         return self._parse_response(raw)
 
     def upload_image(self, account_id: int, filename: str, content_type: str,
