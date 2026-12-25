@@ -77,12 +77,11 @@ class AccountRepositoryTests(unittest.TestCase):
         tx = create_oauth_transaction(
             redirect_uri="http://127.0.0.1:8765/oauth/callback",
             allowed_redirect_uris=["http://127.0.0.1:8765/oauth/callback"],
-            now=1000,
         )
         self.repo.save_oauth_transaction("sample", tx)
         consumed = self.repo.consume_oauth_transaction(tx["state"], "sample")
         self.assertEqual(consumed["code_verifier"], tx["code_verifier"])
-        self.assertIsNone(self.repo.consume_oauth_transaction(tx["state"], "sample", now=1001))
+        self.assertIsNone(self.repo.consume_oauth_transaction(tx["state"], "sample"))
         self.assertIsNone(self.repo.consume_oauth_transaction("bad-state", "sample"))
 
 
