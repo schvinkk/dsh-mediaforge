@@ -542,4 +542,9 @@ class AccountRepository:
                    access_token_ciphertext='',refresh_token_ciphertext=NULL WHERE id=? AND status!='revoked'""",
                 (account_id,),
             )
+            # Provider credentials such as a WeChat AppSecret are independent
+            # of the OAuth token columns and must be erased on local disconnect.
+            # Run this even for an already-revoked row so older records can be
+            # cleaned up by repeating the operation.
+            conn.execute("DELETE FROM provider_credentials WHERE account_id=?", (account_id,))
             return cur.rowcount == 1
