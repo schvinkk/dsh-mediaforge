@@ -72,11 +72,11 @@ The WeChat endpoints above are discovery references. Before implementation, veri
 
 ## Next implementation order
 
-1. Provider capability registry and account-connection data model (no secrets in plaintext).
-2. OAuth state/PKCE, callback allowlist, encrypted token vault and revocation lifecycle.
-3. One read-only connector end-to-end, including account identity and permission diagnostics.
-4. One publishing connector end-to-end with preview, confirmation, idempotency and asynchronous status reconciliation.
-5. Normalized analytics schema and comparison/diagnostic feedback loop.
+1. [x] Provider capability registry and account-connection data model with encrypted token storage.
+2. [x] OAuth state validation, callback allowlist and encrypted token vault.
+3. [x] First read-only provider connector end-to-end: Douyin account identity and basic profile read.
+4. Next: one publishing connector end-to-end with preview, explicit confirmation, idempotency and asynchronous status reconciliation.
+5. Next: normalized analytics schema and comparison/diagnostic feedback loop.
 
 
 ## Implemented connector slice: Douyin account identity
