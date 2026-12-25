@@ -57,17 +57,17 @@ def diagnose_content(payload: dict) -> dict:
         raise ValueError("Title or body exceeds the review size limit")
 
     issues = []
-    if not title:
+    if not title and platform != "douyin":
         issues.append(_issue(
             "missing_title", "warning", "title", "缺少标题。",
             recommendation="先明确作品的核心信息，再写一个具体、准确且能体现读者收益的标题。",
         ))
-    elif len(title) < 6:
+    elif title and platform != "douyin" and len(title) < 6:
         issues.append(_issue(
             "title_too_short", "info", "title", "标题信息量可能不足。",
             title, "补充主题对象或具体价值；避免为了凑字数添加空洞词语。",
         ))
-    elif len(title) > 60:
+    elif title and platform != "douyin" and len(title) > 60:
         issues.append(_issue(
             "title_too_long", "warning", "title", "标题较长，移动端展示时可能不够醒目。",
             title[:80], "尝试压缩背景信息，把主题和最重要的价值前置。",
@@ -90,7 +90,7 @@ def diagnose_content(payload: dict) -> dict:
         ))
 
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
-    if body and len(body) < 120:
+    if body and len(body) < 120 and platform != "douyin":
         issues.append(_issue(
             "body_may_be_underdeveloped", "info", "body", "正文较短，可能缺少必要背景或论据。",
             recommendation="检查是否交代了背景、关键事实、分析依据和读者下一步可以做什么。",

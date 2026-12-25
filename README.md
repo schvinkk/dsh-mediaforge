@@ -49,17 +49,17 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；
-- 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示；抖音账号 OAuth 与基础资料读取已接通，其他平台授权和自动发布仍在开发。
-- 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态；抖音账号授权/基础资料读取已实现，其他平台连接器明确标记为尚未实现。
+- 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示；抖音账号 OAuth、基础资料读取和图文投稿已接通，其他平台授权与发布仍在开发。
+- 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态；抖音账号授权、基础资料读取和图文投稿已实现，其他平台连接器明确标记为尚未实现。
 - 账号安全底座：已实现 AES-256-GCM 令牌加密存储、OAuth state/PKCE 安全事务、账号元数据列表与本地令牌清除；必须配置独立的 `MEDIAFORGE_TOKEN_ENCRYPTION_KEY`，不提供明文降级。
-- 首个真实账号连接器：抖音网站应用 OAuth、授权状态校验、服务端 Token 交换和基础公开资料读取已接通；图文发布和数据分析仍在开发；当前提供用户手动触发的 access_token 刷新，后台自动续期尚未实现。
+- 首个真实账号连接器：抖音网站应用 OAuth、授权状态校验、服务端 Token 交换、基础公开资料读取和用户手动触发的 access_token 刷新已接通；图文投稿支持图片上传、逐次确认、幂等记录和审核状态标记。视频发布、数据分析、后台自动续期和平台审核状态轮询仍在开发。
 - 其他平台 OAuth 授权、数据读取和发布连接器仍按平台逐个开发。
 - 支持手动编辑、保存、修订历史和 Markdown 下载；AI 密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
 - 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、WeChat HTML 主题和图卡/图片文件导出、发布接口、Skill 与 Web App 的双向工具调用、PyPI 发布和预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。当前仍是单用户本地优先服务，不提供多租户隔离、账号体系或完整公网部署防护；即使配置 Bearer Token，也应在反向代理层启用 HTTPS、访问控制和速率限制。
+**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、WeChat HTML 主题和图卡/图片文件导出、其他平台发布接口、抖音视频发布与审核状态轮询、Skill 与 Web App 的双向工具调用、PyPI 发布和预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。当前仍是单用户本地优先服务，不提供多租户隔离、账号体系或完整公网部署防护；即使配置 Bearer Token，也应在反向代理层启用 HTTPS、访问控制和速率限制。
 
 ### 快速开始
 
@@ -96,6 +96,8 @@ mediaforge
 - `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
 - `GET /api/platforms` / `GET /api/ai/status` / `GET /api/accounts`
 - `POST /api/accounts/douyin/oauth/start` / `GET /oauth/douyin/callback`
+- `POST /api/accounts/{id}/douyin/images` / `POST /api/accounts/{id}/douyin/publish-image-text`
+- `GET /api/accounts/{id}/publications` / `POST /api/accounts/{id}/publications/{submission_id}/resolve`（仅在人工确认抖音中不存在该投稿后解锁重试）
 - `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
 - `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
 - `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`

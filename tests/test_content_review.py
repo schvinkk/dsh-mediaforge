@@ -38,5 +38,15 @@ class ContentReviewTests(unittest.TestCase):
                 validate_source_urls(value)
 
 
+    def test_douyin_caption_does_not_require_separate_article_title_or_long_body(self):
+        result = diagnose_content({
+            "title": "",
+            "body": "一条简短但准确的抖音图文说明。",
+            "platform": "douyin",
+        })
+        codes = {item["code"] for item in result["issues"]}
+        self.assertNotIn("missing_title", codes)
+        self.assertNotIn("body_may_be_underdeveloped", codes)
+
 if __name__ == "__main__":
     unittest.main()

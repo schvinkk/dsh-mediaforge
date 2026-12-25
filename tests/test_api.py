@@ -2,7 +2,7 @@ import json
 import os
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -70,7 +70,7 @@ class APIServerTests(unittest.TestCase):
         integrations = {item["id"]: item for item in result["integrations"]}
         self.assertEqual(len(integrations), 7)
         self.assertTrue(all(item["connector_status"] == "not_implemented" for key, item in integrations.items() if key != "douyin"))
-        self.assertEqual(integrations["douyin"]["connector_status"], "account_read_implemented")
+        self.assertEqual(integrations["douyin"]["connector_status"], "account_and_image_text_publish_implemented")
         self.assertIn("不代表任何账号已经授权", result["notice"])
         self.assertEqual(integrations["toutiao"]["publish"], "video_only_documented")
     def test_account_inventory_never_exposes_tokens_and_local_revoke_erases_them(self):
@@ -158,6 +158,98 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(result["account"]["status"], "connected")
         self.assertNotIn("new-private-token", json.dumps(result))
         self.assertEqual(repository.get_tokens(account["id"])["access_token"], "new-private-token")
+
+    def test_douyin_image_upload_and_confirmed_publish_are_idempotent(self):
+        key = TokenVault.generate_key()
+        redirect_uri = f"https://127.0.0.1:{self.server.server_port}/oauth/douyin/callback"
+        environment = {
+            "MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key,
+            "MEDIAFORGE_DOUYIN_CLIENT_KEY": "client",
+            "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "secret",
+            "MEDIAFORGE_DOUYIN_REDIRECT_URI": redirect_uri,
+            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create.bind",
+        }
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="douyin", platform_account_id="publish-open-id",
+            display_name="Creator", scopes=["user_info", "video.create.bind"],
+            access_token="publish-access-token", refresh_token="refresh-token",
+        )
+        png = b"\x89PNG\r\n\x1a\n" + b"test-image-bytes"
+        import hashlib
+        def fake_upload(_connector, account_id, filename, content_type, image_bytes):
+            return {
+                "image_id": "douyin-image-id", "width": 640, "height": 480,
+                "filename": filename, "content_type": content_type,
+                "sha256": hashlib.sha256(image_bytes).hexdigest(),
+            }
+        def fake_publish(account_id, text, image_ids, private_status):
+            return {"item_id": "item-123", "video_id": "video-456"}
+        with patch.dict(os.environ, environment, clear=True):
+            upload_request = Request(
+                self.base + f"/api/accounts/{account['id']}/douyin/images",
+                data=png,
+                headers={"Content-Type": "image/png", "X-File-Name": "cover.png"},
+                method="POST",
+            )
+            with patch("mediaforge.__main__.DouyinConnector.upload_image", fake_upload):
+                with urlopen(upload_request, timeout=3) as response:
+                    uploaded = json.loads(response.read().decode())
+            self.assertEqual(uploaded["media"]["provider_image_id"], "douyin-image-id")
+            payload = {
+                "confirm_publish": True,
+                "idempotency_key": "client-request-123",
+                "text": "Test caption #topic",
+                "image_ids": ["douyin-image-id"],
+                "private_status": 1,
+            }
+            publish_mock = Mock(side_effect=fake_publish)
+            with patch("mediaforge.__main__.DouyinConnector.publish_image_text", publish_mock):
+                status, result = self.request_json(
+                    f"/api/accounts/{account['id']}/douyin/publish-image-text", payload,
+                )
+                self.assertEqual(status, 202)
+                self.assertEqual(result["submission"]["status"], "submitted_for_review")
+                self.assertEqual(result["submission"]["provider_item_id"], "item-123")
+                self.assertNotIn("publish-access-token", json.dumps(result))
+                status_again, repeated = self.request_json(
+                    f"/api/accounts/{account['id']}/douyin/publish-image-text", payload,
+                )
+                self.assertEqual(status_again, 200)
+                self.assertEqual(repeated["submission"]["id"], result["submission"]["id"])
+                publish_mock.assert_called_once()
+
+            _, history = self.request_json(f"/api/accounts/{account['id']}/publications")
+            self.assertEqual(history["submissions"][0]["status"], "submitted_for_review")
+
+    def test_douyin_publish_requires_explicit_confirmation(self):
+        try:
+            self.request_json("/api/accounts/1/douyin/publish-image-text", {
+                "confirm_publish": False,
+            })
+        except HTTPError as exc:
+            self.assertEqual(exc.code, 400)
+        else:
+            self.fail("publish API must reject requests without explicit confirmation")
+
+    def test_uncertain_douyin_submission_requires_explicit_manual_resolution(self):
+        repository = AccountRepository(self.db, TokenVault(TokenVault.generate_key()))
+        account = repository.upsert_account(
+            provider="douyin", platform_account_id="resolve-open-id",
+            display_name="Creator", scopes=["user_info"],
+            access_token="encrypted-token",
+        )
+        submission, _ = repository.begin_submission(
+            account["id"], "douyin", "resolve-key", "e" * 64,
+        )
+        repository.update_submission(submission["id"], "unknown")
+        status, result = self.request_json(
+            f"/api/accounts/{account['id']}/publications/{submission['id']}/resolve",
+            {"confirmed_not_published": True},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(result["submission"]["status"], "failed")
+        self.assertEqual(result["submission"]["error_code"], -1)
 
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {

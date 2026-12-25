@@ -11,7 +11,7 @@ class PlatformIntegrationCatalogTests(unittest.TestCase):
             {"wechat", "xiaohongshu", "douyin", "weibo", "baijiahao", "zhihu", "toutiao"},
         )
         self.assertTrue(all(item["connector_status"] == "not_implemented" for item in integrations if item["id"] != "douyin"))
-        self.assertEqual(next(item for item in integrations if item["id"] == "douyin")["connector_status"], "account_read_implemented")
+        self.assertEqual(next(item for item in integrations if item["id"] == "douyin")["connector_status"], "account_and_image_text_publish_implemented")
         self.assertTrue(all(isinstance(item["docs"], list) for item in integrations))
 
     def test_toutiao_article_publish_is_not_claimed(self):

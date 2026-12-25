@@ -9,7 +9,7 @@ This is an implementation-planning snapshot, not a promise that every capability
 | Platform | Account authorization / identity | Read own account or content data | Publish | Current engineering decision |
 |---|---|---|---|---|
 | WeChat Official Accounts | Official account credentials and third-party platform authorization are distinct integration modes; do not assume a generic social OAuth flow. | Official APIs expose draft/content and analytics surfaces subject to account eligibility. | Official draft and publish endpoints exist; publishing eligibility and event/status handling must be checked per account type. | Candidate for first article workflow after official-doc verification and account-type test. |
-| Douyin | OAuth authorization-code flow and open_id identity; MediaForge now implements server-side authorization and basic profile read. | Basic public profile is implemented; other content/analytics endpoints remain permission-scoped and not yet integrated. | Image-text creation and video creation APIs exist; the documented publish capability requires application permission and user authorization. | Account connection/profile read implemented. Image-text publishing remains a separate next phase with media upload, preview, confirmation and status reconciliation. |
+| Douyin | OAuth authorization-code flow and open_id identity; MediaForge implements server-side authorization, basic profile read and image-text submission. | Basic public profile is implemented; other content/analytics endpoints remain permission-scoped and not yet integrated. | Image-text creation and video creation APIs exist; image-text submission requires application permission and user authorization. | Account OAuth/profile read and confirmed image-text submission are implemented. Video publishing, analytics and provider review-status polling remain separate work. |
 | Xiaohongshu | Official Open Platform documents authorization status, authorization page, code exchange, access-token refresh/validation, user info and revoke flows. | User basic profile is documented; further data scope must be checked per API. | The API reference inspected did not establish a generally available note-publishing endpoint. | Implement account authorization/profile only after app approval; keep publishing unavailable until a documented endpoint is confirmed. |
 | Weibo | Official Weibo CLI documents OAuth login and account/entitlement inspection. | Official services expose authorized account content, counts, statistics and analytics, with developer verification and service/credit prerequisites. | Official service catalog includes text and image publishing APIs; service permissions and quotas apply. | Consider an optional official CLI/provider adapter first, with explicit service/credit preflight and AI-content labeling. |
 | Zhihu | Official OAuth integration supports third-party login and authorized user information; the data platform also issues Access Secret credentials for API access. | Official docs list creator-content and creator analytics APIs; self-data and other-user OAuth access have different rules. | The inspected official docs did not establish an authorized article-publishing endpoint. | Read-only account/content analytics candidate; do not promise publishing. |
@@ -74,22 +74,23 @@ The WeChat endpoints above are discovery references. Before implementation, veri
 
 1. [x] Provider capability registry and account-connection data model with encrypted token storage.
 2. [x] OAuth state validation, callback allowlist and encrypted token vault.
-3. [x] First read-only provider connector end-to-end: Douyin account identity and basic profile read.
-4. Next: one publishing connector end-to-end with preview, explicit confirmation, idempotency and asynchronous status reconciliation.
+3. [x] First provider connector end-to-end: Douyin OAuth, account identity, basic profile read and explicit access-token refresh.
+4. [x] Douyin image-text submission with media upload, preview, explicit confirmation and local idempotency; next hardening step is provider-side moderation-status reconciliation.
 5. Next: normalized analytics schema and comparison/diagnostic feedback loop.
 
 
-## Implemented connector slice: Douyin account identity
+## Implemented connector slice: Douyin account identity and image-text submission
 
-The current code implements the official website-app authorization-code path for account identity only:
+The current code implements the official website-app authorization-code path, basic profile read, explicit access-token refresh, image upload and image-text submission:
 
 1. The workspace requests an OAuth start from the local API; the server builds the official authorization URL using a configured Client Key, registered HTTPS callback and minimum configured scopes.
 2. A random, short-lived, single-use state is stored server-side. The callback validates the exact configured redirect and Host, consumes state once, and exchanges the one-time code on the server.
 3. The server calls the official user-info endpoint, verifies that its open_id matches the token response, and stores the access/refresh tokens using the AES-GCM vault.
 4. The workspace receives only account metadata; token values are never returned to the browser. OAuth callback query values are excluded from request logs.
+5. For publishing, the creator uploads 1–30 JPEG/PNG/WebP images (each at most 20 MiB), reviews caption and visibility, then explicitly confirms. MediaForge checks account scope and uploaded-image ownership, records a local idempotency key before the provider call, and stores the provider item/video identifiers.
 
 Provider configuration uses environment variables documented in [.env.example](../.env.example). The exact callback URI must be registered in the Douyin developer console and match MEDIAFORGE_DOUYIN_REDIRECT_URI. The default scope is user_info; add video.create.bind only after the application has been approved for the corresponding publish capability. Douyin's reviewed website-app authorization documentation describes state but does not document PKCE parameters, so the adapter does not send PKCE parameters to the provider.
 
 **Implemented after account authorization:** an explicit user-triggered access-token refresh operation. Automatic background refresh and refresh-token renewal are not implemented.
 
-**Not implemented in this slice:** remote disconnect/revoke, content listing, analytics, media upload, image-text submission or video publishing. Clearing a connection in MediaForge erases local token material only; users must separately revoke provider-side authorization in Douyin's authorization management until a remote revoke endpoint is implemented.
+**Not implemented in this slice:** remote disconnect/revoke, content listing, analytics, video publishing and provider-side review-status polling. Clearing a connection in MediaForge erases local token material only; users must separately revoke provider-side authorization in Douyin's authorization management until a remote revoke endpoint is implemented.

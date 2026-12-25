@@ -1,13 +1,14 @@
 """Run the MediaForge local-first MVP with: python -m mediaforge."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import hmac
 import ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .ingestion import IngestionService
 from .feeds import parse_opml, render_opml
@@ -222,6 +223,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
+        if path.startswith("/api/accounts/") and path.endswith("/publications"):
+            try:
+                account_id = int(path[len("/api/accounts/"):-len("/publications")].strip("/"))
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None:
+                    return self._json(404, {"error": "Connected account not found"})
+                return self._json(200, {"submissions": repository.list_submissions(account_id)})
+            except ValueError:
+                return self._json(400, {"error": "Account id must be an integer"})
         if path == "/api/accounts":
             try:
                 vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
@@ -411,11 +422,152 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._json(500, {"error": str(exc)[:500]})
 
+    def _read_binary_image(self) -> tuple[str, str, bytes]:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("Invalid image upload length") from exc
+        max_bytes = 20 * 1024 * 1024
+        if length <= 0 or length > max_bytes:
+            raise ValueError("Each image upload must be between 1 byte and 20 MiB")
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise ValueError("Only JPEG, PNG and WebP images are accepted")
+        filename = unquote(self.headers.get("X-File-Name", "image"))[:512]
+        payload = self.rfile.read(length)
+        if len(payload) != length:
+            raise ValueError("Image upload body was incomplete")
+        return filename, content_type, payload
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         if not self._guard_api_request():
             return
         try:
+            if path.startswith("/api/accounts/") and "/publications/" in path and path.endswith("/resolve"):
+                body = self._read_json()
+                parts = path.strip("/").split("/")
+                if len(parts) != 6 or parts[0:2] != ["api", "accounts"] or parts[3] != "publications":
+                    return self._json(404, {"error": "Publication resolution route not found"})
+                if body.get("confirmed_not_published") is not True:
+                    return self._json(400, {"error": "Explicit confirmation that the post is absent from Douyin is required"})
+                account_id = int(parts[2])
+                submission_id = int(parts[4])
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "douyin":
+                    return self._json(404, {"error": "Douyin account not found"})
+                resolved = repository.resolve_submission_not_published(account_id, submission_id)
+                if resolved is None:
+                    return self._json(409, {"error": "Submission is not in an uncertain state or does not belong to this account"})
+                return self._json(200, {
+                    "submission": resolved,
+                    "notice": "已记录你确认该投稿未出现在抖音创作中心；现在可以重新发起投稿。",
+                })
+            if path.startswith("/api/accounts/") and path.endswith("/douyin/images"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                account_id = int(path[len("/api/accounts/"):-len("/douyin/images")].strip("/"))
+                config = DouyinConfig.from_env()
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "douyin":
+                    return self._json(404, {"error": "Douyin account not found"})
+                if "video.create.bind" not in account.get("scopes", []):
+                    return self._json(403, {"error": "This account has not granted the video.create.bind scope"})
+                filename, content_type, image_bytes = self._read_binary_image()
+                uploaded = DouyinConnector(config, repository).upload_image(
+                    account_id, filename, content_type, image_bytes,
+                )
+                stored = repository.save_uploaded_media(
+                    account_id, uploaded["image_id"], uploaded["filename"],
+                    uploaded["content_type"], uploaded["sha256"],
+                )
+                return self._json(201, {
+                    "media": stored,
+                    "width": uploaded["width"],
+                    "height": uploaded["height"],
+                    "notice": "图片已上传至抖音素材服务，尚未发布。",
+                })
+            if path.startswith("/api/accounts/") and path.endswith("/douyin/publish-image-text"):
+                body = self._read_json()
+                account_id = int(path[len("/api/accounts/"):-len("/douyin/publish-image-text")].strip("/"))
+                if body.get("confirm_publish") is not True:
+                    return self._json(400, {"error": "Explicit publish confirmation is required"})
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
+                config = DouyinConfig.from_env()
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "douyin":
+                    return self._json(404, {"error": "Douyin account not found"})
+                if "video.create.bind" not in account.get("scopes", []):
+                    return self._json(403, {"error": "This account has not granted the video.create.bind scope"})
+                text_value = body.get("text")
+                image_ids = body.get("image_ids")
+                private_status = body.get("private_status", 1)
+                if not isinstance(text_value, str) or not text_value.strip() or len(text_value) > 1000:
+                    return self._json(400, {"error": "图文正文必须为 1–1000 个字符。"})
+                if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
+                        or any(not isinstance(item, str) or not item or len(item) > 1024 for item in image_ids)
+                        or len(set(image_ids)) != len(image_ids)):
+                    return self._json(400, {"error": "请选择 1–30 张已上传且不重复的图片。"})
+                if type(private_status) is not int or private_status not in {0, 1, 2}:
+                    return self._json(400, {"error": "可见范围参数无效。"})
+                if not repository.owns_uploaded_media(account_id, image_ids):
+                    return self._json(400, {"error": "Every image must first be uploaded for this Douyin account"})
+                content_digest = hashlib.sha256(json.dumps({
+                    "text": text_value, "image_ids": image_ids,
+                    "private_status": private_status,
+                }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+                try:
+                    submission, created = repository.begin_submission(
+                        account_id, "douyin", body.get("idempotency_key", ""), content_digest,
+                    )
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
+                if not created:
+                    if submission["status"] == "submitted_for_review":
+                        return self._json(200, {
+                            "submission": submission,
+                            "notice": "该幂等请求此前已提交，未重复调用抖音发布接口。",
+                        })
+                    return self._json(409, {
+                        "submission": submission,
+                        "error": "该幂等请求已处理或状态未确定；请先核对提交状态，不要重复创建新请求。",
+                    })
+                try:
+                    result = DouyinConnector(config, repository).publish_image_text(
+                        account_id, text_value, image_ids, private_status,
+                    )
+                except DouyinError as exc:
+                    status = "unknown" if exc.outcome_unknown else "failed"
+                    repository.update_submission(
+                        submission["id"], status, error_code=exc.error_code,
+                    )
+                    return self._json(502, {
+                        "submission_id": submission["id"],
+                        "status": status,
+                        "error": str(exc),
+                    })
+                except Exception:
+                    repository.update_submission(submission["id"], "unknown")
+                    return self._json(502, {
+                        "submission_id": submission["id"],
+                        "status": "unknown",
+                        "error": "Publish request outcome is unknown; inspect provider status before retrying.",
+                    })
+                item_id = result.get("item_id")
+                video_id = result.get("video_id")
+                saved = repository.update_submission(
+                    submission["id"], "submitted_for_review",
+                    provider_item_id=item_id if isinstance(item_id, str) else None,
+                    provider_video_id=video_id if isinstance(video_id, str) else None,
+                )
+                return self._json(202, {
+                    "submission": saved,
+                    "notice": "抖音已接受图文投稿请求，正在审核；审核期间通常仅自己可见，这不代表内容已公开发布。",
+                })
             if path.startswith("/api/accounts/") and path.endswith("/refresh"):
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before refreshing account tokens"})
