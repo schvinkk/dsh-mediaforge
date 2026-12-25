@@ -154,6 +154,16 @@ class AccountRepository:
                 );
                 CREATE INDEX IF NOT EXISTS idx_publication_submissions_account
                     ON publication_submissions(account_id, created_at);
+                CREATE TABLE IF NOT EXISTS wechat_drafts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    media_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, media_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_wechat_drafts_account
+                    ON wechat_drafts(account_id, created_at);
                 CREATE TABLE IF NOT EXISTS provider_credentials (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     account_id INTEGER NOT NULL,
@@ -330,6 +340,30 @@ class AccountRepository:
                 (status, account_id),
             )
             return cur.rowcount == 1
+
+    def save_wechat_draft(self, account_id: int, media_id: str, title: str) -> dict:
+        if not isinstance(media_id, str) or not media_id or len(media_id) > 256:
+            raise ValueError("Invalid WeChat draft media id")
+        with self.db.connection() as conn:
+            conn.execute(
+                """INSERT INTO wechat_drafts(account_id,media_id,title)
+                   VALUES(?,?,?) ON CONFLICT(account_id,media_id) DO UPDATE SET title=excluded.title""",
+                (account_id, media_id, title[:256]),
+            )
+            row = conn.execute(
+                "SELECT * FROM wechat_drafts WHERE account_id=? AND media_id=?",
+                (account_id, media_id),
+            ).fetchone()
+            return dict(row)
+
+    def list_wechat_drafts(self, account_id: int, limit: int = 50) -> list[dict]:
+        limit = max(1, min(int(limit), 100))
+        with self.db.connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM wechat_drafts WHERE account_id=? ORDER BY id DESC LIMIT ?",
+                (account_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def save_provider_credential(self, account_id: int, credential_name: str, value: str) -> None:
         if self.vault is None:
