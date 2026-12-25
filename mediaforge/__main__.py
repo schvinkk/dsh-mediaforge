@@ -18,7 +18,7 @@ from .performance import build_performance_report
 from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
-from .briefs import ResearchBriefBuilder
+from .briefs import ResearchBriefBuilder, attach_creator_context
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
@@ -956,6 +956,16 @@ class Handler(BaseHTTPRequestHandler):
                 platform = get_platform_profile(str(body.get("platform", "")))
                 client = OpenAICompatibleClient(AIConfig.from_env())
                 brief = ResearchBriefBuilder(self.server.service.db).build(draft["topic_id"])
+                brief = attach_creator_context(self.server.service.db, brief)
+                if draft.get("research_analysis_id"):
+                    saved_analysis = self.server.service.db.get_research_analysis(draft["research_analysis_id"])
+                    if saved_analysis is not None and saved_analysis.get("topic_id") == draft["topic_id"]:
+                        brief["ai_evidence_analysis"] = {
+                            "record_id": saved_analysis["id"],
+                            "model": saved_analysis["model"],
+                            "created_at": saved_analysis["created_at"],
+                            "analysis": saved_analysis["analysis"],
+                        }
                 variant_text = generate_platform_variant(client, draft, brief, platform)
                 variant = self.server.service.db.save_draft_variant(
                     draft_id, platform["id"], variant_text, client.config.model)
@@ -981,6 +991,7 @@ class Handler(BaseHTTPRequestHandler):
                 topic_id = int(body.get("topic_id", 0))
                 client = OpenAICompatibleClient(AIConfig.from_env())
                 brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
+                brief = attach_creator_context(self.server.service.db, brief)
                 used_research_analysis = False
                 research_analysis_id = None
                 if body.get("use_latest_research_analysis") is True:
