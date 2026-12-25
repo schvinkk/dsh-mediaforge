@@ -687,6 +687,40 @@ $("#douyin-upload-images")?.addEventListener("click", async event => {
     if (submit) submit.disabled = douyinPublishOutcomeUnknown || douyinUploadedImages.size < 1;
   }
 });
+$("#douyin-diagnose-content")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const textValue = $("#douyin-publish-text").value.trim();
+  const root = $("#douyin-content-review");
+  if (!textValue) { root.textContent = "请先填写图文文案。"; return; }
+  button.disabled = true;
+  root.textContent = "正在检查文案…";
+  try {
+    const result = await api("/api/content/diagnose", {
+      method: "POST",
+      body: JSON.stringify({ title: textValue, body: textValue, platform: "douyin", source_urls: [] })
+    });
+    const summary = document.createElement("b");
+    summary.textContent = "发现 " + result.summary.issue_count + " 项提示（警告 " + result.summary.warnings + "，需核验 " + result.summary.review_items + "，信息提示 " + result.summary.info + "）";
+    const nodes = [summary];
+    for (const issue of result.issues) {
+      const row = document.createElement("div"); row.className = "content-review-issue";
+      const heading = document.createElement("b"); heading.textContent = "[" + issue.severity + "] " + issue.message;
+      row.append(heading);
+      if (issue.evidence) { const evidence = document.createElement("small"); evidence.textContent = "检测内容：" + issue.evidence; row.append(evidence); }
+      if (issue.recommendation) { const advice = document.createElement("small"); advice.textContent = "建议：" + issue.recommendation; row.append(advice); }
+      nodes.push(row);
+    }
+    const note = document.createElement("small");
+    note.textContent = "这是规则型编辑提示，不是平台官方审核，也不能替代对来源和事实的核验。";
+    nodes.push(note);
+    root.replaceChildren(...nodes);
+  } catch (error) {
+    root.textContent = error.message;
+  } finally { button.disabled = douyinPublishOutcomeUnknown; }
+});
+$("#douyin-publish-text")?.addEventListener("input", () => {
+  $("#douyin-content-review").textContent = "文案已修改，请重新运行检查。";
+});
 $("#douyin-publish-form")?.addEventListener("submit", async event => {
   event.preventDefault();
   if (douyinPublishOutcomeUnknown) return;
