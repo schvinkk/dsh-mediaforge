@@ -82,7 +82,7 @@ def create_oauth_transaction(*, redirect_uri: str, allowed_redirect_uris: list[s
         "code_challenge": challenge,
         "code_challenge_method": "S256",
         "redirect_uri": redirect_uri,
-        "expires_at": issued + int(ttl_seconds),
+        "created_at": issued,\n        "expires_at": issued + int(ttl_seconds),
     }
 
 
@@ -129,7 +129,7 @@ class AccountRepository:
     def save_oauth_transaction(self, provider: str, transaction: dict) -> None:
         if not provider or len(provider) > 40:
             raise ValueError("Invalid OAuth provider")
-        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
+        if self.vault is None:\n            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")\n        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
         with self.db.connection() as conn:
             conn.execute("DELETE FROM oauth_transactions WHERE expires_at < ?", (int(time.time()),))
             conn.execute(
