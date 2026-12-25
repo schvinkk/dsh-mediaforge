@@ -130,7 +130,7 @@ class DouyinConnector:
             "access_token": access_token,
             "open_id": open_id,
         })
-        profile_open_id = profile.get("open_id") or open_id
+        profile_open_id = profile.get("open_id")
         if profile_open_id != open_id:
             raise DouyinError("Douyin profile identity did not match the authorized account")
         nickname = profile.get("nickname") or ""
@@ -139,7 +139,7 @@ class DouyinConnector:
         raw_scope = token_data.get("scope", "")
         scopes = sorted({
             item.strip() for item in raw_scope.split(",") if item.strip()
-        }) if isinstance(raw_scope, str) else list(self.config.scopes)
+        }) if isinstance(raw_scope, str) and raw_scope.strip() else list(self.config.scopes)
         try:
             expires_in = max(0, int(token_data.get("expires_in", 0)))
         except (TypeError, ValueError):
