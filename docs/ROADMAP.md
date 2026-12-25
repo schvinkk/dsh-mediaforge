@@ -23,7 +23,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Opt-in AI account profile suggestions from imported article samples; suggestions do not auto-save.
 - [x] Initial creator writing-style signature from imported archives (article/paragraph/sentence length distributions, paragraph/list structure, first-/second-person and question/CTA signals, platform mix; passed as measured evidence into opt-in AI profile analysis).
 - [ ] Deeper semantic account profile and writing-style model with evidence calibration.
-- [ ] Search, tagging and content calendar.
+- [x] Local editorial calendar with timezone-aware scheduling, platform/status filtering, topic linkage and manual status tracking.
+- [ ] Search and tagging.
 - [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
 
 **Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, import an article archive, create an editable profile, generate multi-source topic candidates, manage topic status, export a source-grounded brief, and use an AI provider to create/edit/save a draft and platform variants. **Remaining acceptance:** deeper semantic profile analysis.
