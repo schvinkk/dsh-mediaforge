@@ -536,6 +536,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path.startswith("/api/calendar/"):
+                entry_id = int(path[len("/api/calendar/"):])
+                body = self._read_json()
+                entry = self.server.service.db.update_calendar_entry(entry_id, body)
+                if entry is None:
+                    return self._json(404, {"error": "Calendar entry not found"})
+                return self._json(200, {"entry": entry})
             if path == "/api/profile":
                 body = self._read_json()
                 profile = self.server.service.db.update_profile(body)
