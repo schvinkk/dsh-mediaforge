@@ -124,6 +124,96 @@ class DouyinConnectorTests(unittest.TestCase):
             connector.refresh_account(account["id"])
         self.assertEqual(self.repo.get_account(account["id"])["status"], "expired")
 
+    def test_upload_image_uses_authorized_scope_and_multipart_binary(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="publish-id", display_name="Creator",
+            scopes=["user_info", "video.create.bind"],
+            access_token="image-access-token", refresh_token="refresh",
+        )
+        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"valid-image-payload"
+        opener = FakeOpener([{
+            "data": {"error_code": 0, "image": {"image_id": "uploaded-image-id", "width": 640, "height": 480}},
+            "extra": {"error_code": 0},
+        }])
+        connector = DouyinConnector(self.config, self.repo, opener=opener)
+        result = connector.upload_image(account["id"], "cover.png", "image/png", png)
+        self.assertEqual(result["image_id"], "uploaded-image-id")
+        request, timeout = opener.requests[0]
+        self.assertEqual(timeout, 30)
+        self.assertIn("publish-id", request.full_url)
+        self.assertEqual(request.headers.get("Access-token"), "image-access-token")
+        self.assertIn(b'name="image"', request.data)
+        self.assertIn(png, request.data)
+
+    def test_upload_image_rejects_bad_magic_and_missing_publish_scope(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="read-only-id", display_name="Creator",
+            scopes=["user_info"], access_token="read-token",
+        )
+        connector = DouyinConnector(self.config, self.repo, opener=FakeOpener([]))
+        with self.assertRaises(DouyinError):
+            connector.upload_image(account["id"], "x.png", "image/png", b"not-a-png")
+        account2 = self.repo.upsert_account(
+            provider="douyin", platform_account_id="bad-png-id", display_name="Creator",
+            scopes=["user_info", "video.create.bind"], access_token="write-token",
+        )
+        with self.assertRaises(ValueError):
+            connector.upload_image(account2["id"], "x.png", "image/png", b"not-a-png")
+
+    def test_publish_image_text_uses_uploaded_ids_and_returns_review_identifiers(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="publish-id-2", display_name="Creator",
+            scopes=["user_info", "video.create.bind"],
+            access_token="publish-access-token",
+        )
+        opener = FakeOpener([{
+            "data": {"error_code": 0, "item_id": "item-123", "video_id": "video-456"},
+            "extra": {"error_code": 0},
+        }])
+        connector = DouyinConnector(self.config, self.repo, opener=opener)
+        result = connector.publish_image_text(account["id"], "A caption #topic", ["img-1"], 0)
+        self.assertEqual(result["item_id"], "item-123")
+        request, _ = opener.requests[0]
+        payload = json.loads(request.data.decode())
+        self.assertEqual(payload["image_list"], ["img-1"])
+        self.assertEqual(payload["private_status"], 0)
+        self.assertEqual(request.headers.get("Access-token"), "publish-access-token")
+        self.assertIn("publish-id-2", request.full_url)
+
+    def test_publish_image_text_rejects_missing_scope_and_invalid_payload(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="read-only-id-2", display_name="Creator",
+            scopes=["user_info"], access_token="read-token",
+        )
+        connector = DouyinConnector(self.config, self.repo, opener=FakeOpener([]))
+        with self.assertRaises(DouyinError):
+            connector.publish_image_text(account["id"], "caption", ["img-1"])
+        writable = self.repo.upsert_account(
+            provider="douyin", platform_account_id="writable-id", display_name="Creator",
+            scopes=["video.create.bind"], access_token="write-token",
+        )
+        with self.assertRaises(ValueError):
+            connector.publish_image_text(writable["id"], "", ["img-1"])
+
+    def test_uploaded_media_ownership_and_publication_idempotency(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="idempotent-id", display_name="Creator",
+            scopes=["user_info", "video.create.bind"], access_token="token",
+        )
+        self.repo.save_uploaded_media(account["id"], "image-id", "cover.png", "image/png", "a" * 64)
+        self.assertTrue(self.repo.owns_uploaded_media(account["id"], ["image-id"]))
+        self.assertFalse(self.repo.owns_uploaded_media(account["id"], ["other-image"]))
+        first, created = self.repo.begin_submission(account["id"], "douyin", "request-1", "b" * 64)
+        self.assertTrue(created)
+        repeated, created_again = self.repo.begin_submission(account["id"], "douyin", "request-1", "b" * 64)
+        self.assertFalse(created_again)
+        self.assertEqual(repeated["id"], first["id"])
+        with self.assertRaises(ValueError):
+            self.repo.begin_submission(account["id"], "douyin", "request-1", "c" * 64)
+        saved = self.repo.update_submission(first["id"], "submitted_for_review", provider_item_id="item")
+        self.assertEqual(saved["status"], "submitted_for_review")
+        self.assertEqual(self.repo.list_submissions(account["id"])[0]["provider_item_id"], "item")
+
     def test_provider_error_does_not_echo_response_secrets(self):
         opener = FakeOpener([{
             "data": {"error_code": 10010, "access_token": "must-not-leak"},
