@@ -184,6 +184,14 @@ class Database:
         else:
             with self.connection() as conn:
                 conn.executescript(SCHEMA)
+        # Lightweight additive migration for databases created before evidence-linked drafts.
+        with self.connection() as conn:
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(drafts)")}
+            if "research_analysis_id" not in columns:
+                conn.execute(
+                    "ALTER TABLE drafts ADD COLUMN research_analysis_id "
+                    "INTEGER REFERENCES research_analyses(id) ON DELETE SET NULL"
+                )
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -505,12 +513,21 @@ class Database:
             topic["evidence"] = [dict(item) for item in evidence]
             return topic
 
-    def save_draft(self, topic_id: int, title: str, body_markdown: str, model: str) -> dict:
+    def save_draft(self, topic_id: int, title: str, body_markdown: str, model: str,
+                   research_analysis_id: int | None = None) -> dict:
         with self.connection() as conn:
+            if research_analysis_id is not None:
+                evidence = conn.execute(
+                    "SELECT topic_id FROM research_analyses WHERE id=?",
+                    (int(research_analysis_id),),
+                ).fetchone()
+                if evidence is None or int(evidence["topic_id"]) != int(topic_id):
+                    raise ValueError("Research analysis must belong to the same topic as the draft")
             cur = conn.execute(
-                """INSERT INTO drafts(topic_id,title,body_markdown,model)
-                   VALUES(?,?,?,?)""",
-                (topic_id, title[:300], body_markdown, model[:160]),
+                """INSERT INTO drafts
+                   (topic_id,title,body_markdown,model,research_analysis_id)
+                   VALUES(?,?,?,?,?)""",
+                (topic_id, title[:300], body_markdown, model[:160], research_analysis_id),
             )
             row = conn.execute("SELECT * FROM drafts WHERE id=?", (cur.lastrowid,)).fetchone()
             return dict(row)
