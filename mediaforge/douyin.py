@@ -106,7 +106,9 @@ class DouyinConnector:
             raise DouyinError("Douyin API response did not contain a data object")
         extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
         try:
-            error_code = int(data_obj.get("error_code", extra.get("error_code", 0)))
+            data_error = int(data_obj.get("error_code", 0) or 0)
+            extra_error = int(extra.get("error_code", 0) or 0)
+            error_code = data_error or extra_error
         except (TypeError, ValueError):
             raise DouyinError("Douyin API returned an invalid status code")
         if error_code != 0:
