@@ -134,6 +134,31 @@ class APIServerTests(unittest.TestCase):
             repository = AccountRepository(self.db, TokenVault(key))
             self.assertIsNone(repository.consume_oauth_transaction(state, "douyin"))
 
+    def test_douyin_refresh_api_returns_metadata_only(self):
+        key = TokenVault.generate_key()
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="douyin", platform_account_id="refresh-api-id",
+            display_name="Creator", scopes=["user_info"],
+            access_token="old-private-token", refresh_token="refresh-private-token",
+        )
+        environment = {
+            "MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key,
+            "MEDIAFORGE_DOUYIN_CLIENT_KEY": "client",
+            "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "secret",
+            "MEDIAFORGE_DOUYIN_REDIRECT_URI": f"https://127.0.0.1:{self.server.server_port}/oauth/douyin/callback",
+        }
+        def fake_refresh(connector, account_id):
+            return connector.accounts.update_tokens(
+                account_id, "new-private-token", None, "2027-01-01T00:00:00Z",
+            )
+        with patch.dict(os.environ, environment, clear=True):
+            with patch("mediaforge.__main__.DouyinConnector.refresh_account", fake_refresh):
+                _, result = self.request_json(f"/api/accounts/{account['id']}/refresh", {})
+        self.assertEqual(result["account"]["status"], "connected")
+        self.assertNotIn("new-private-token", json.dumps(result))
+        self.assertEqual(repository.get_tokens(account["id"])["access_token"], "new-private-token")
+
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"
