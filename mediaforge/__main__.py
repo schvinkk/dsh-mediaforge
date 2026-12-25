@@ -224,6 +224,51 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
+        if path.startswith("/api/accounts/") and path.endswith("/wechat/analytics"):
+            try:
+                account_id = int(path[len("/api/accounts/"):-len("/wechat/analytics")].strip("/"))
+                params = parse_qs(parsed.query)
+                report_type = params.get("report_type", [""])[0]
+                begin_date = params.get("begin_date", [""])[0]
+                end_date = params.get("end_date", [""])[0]
+                if not report_type or not begin_date or not end_date:
+                    return self._json(400, {
+                        "error": "report_type, begin_date and end_date are required",
+                    })
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {
+                        "error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before reading account analytics",
+                    })
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = repository.get_account(account_id)
+                if (account is None or account.get("provider") != "wechat_official_account"
+                        or account.get("status") != "connected"):
+                    return self._json(404, {"error": "Connected WeChat Official Account not found"})
+                report = WeChatConnector(repository).get_analytics(
+                    account_id, report_type, begin_date, end_date,
+                )
+                return self._json(200, {"analytics": report})
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
+            except TokenVaultError:
+                return self._json(503, {"error": "Account token encryption is unavailable"})
+            except WeChatError as exc:
+                if exc.error_code in {48001, 61007}:
+                    status_code = 403
+                    message = (
+                        "该公众号当前不具备此数据统计权限，或未向第三方授权所需权限；"
+                        "请核对账号主体/认证状态及微信后台接口权限。"
+                    )
+                elif exc.error_code in {61500, 61501}:
+                    status_code = 400
+                    message = "微信拒绝了统计日期范围，请检查日期格式和接口跨度限制。"
+                else:
+                    status_code = 502
+                    message = str(exc)
+                return self._json(status_code, {
+                    "error": message,
+                    "errcode": exc.error_code,
+                })
         if path.startswith("/api/accounts/") and path.endswith("/wechat/drafts"):
             try:
                 account_id = int(path[len("/api/accounts/"):-len("/wechat/drafts")].strip("/"))
