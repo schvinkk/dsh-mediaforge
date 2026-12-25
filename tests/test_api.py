@@ -183,7 +183,7 @@ class APIServerTests(unittest.TestCase):
                 "filename": filename, "content_type": content_type,
                 "sha256": hashlib.sha256(image_bytes).hexdigest(),
             }
-        def fake_publish(_connector, account_id, text, image_ids, private_status):
+        def fake_publish(account_id, text, image_ids, private_status):
             return {"item_id": "item-123", "video_id": "video-456"}
         with patch.dict(os.environ, environment, clear=True):
             upload_request = Request(
