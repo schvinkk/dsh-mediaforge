@@ -193,8 +193,6 @@ async function loadIntegrations() {
     documented_basic_profile: "已记录基础资料接口",
     documented_service_entitlement_required: "需开通平台服务",
     documented_service_entitlement_and_quota: "需服务资格与额度",
-    documented_service_entitlement_and_quota: "需服务资格与额度",
-    documented_service_entitlement_and_quota: "需服务资格与额度",
     creator_analytics_documented: "有创作者数据接口",
     documented_scope_dependent: "依授权范围而定",
     documented_for_authorized_video_account: "授权视频账号可读取",
