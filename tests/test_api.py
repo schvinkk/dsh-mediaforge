@@ -175,7 +175,7 @@ class APIServerTests(unittest.TestCase):
             display_name="Creator", scopes=["user_info", "video.create.bind"],
             access_token="publish-access-token", refresh_token="refresh-token",
         )
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image-bytes"
+        png = b"\x89PNG\r\n\x1a\n" + b"test-image-bytes"
         import hashlib
         def fake_upload(_connector, account_id, filename, content_type, image_bytes):
             return {
