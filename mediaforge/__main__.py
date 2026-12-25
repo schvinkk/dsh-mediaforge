@@ -21,6 +21,7 @@ from .config import get_database_path
 from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
+from .publishing import build_manual_checklist, checklist_to_markdown
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
@@ -279,6 +280,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"configured": False, "error": str(exc)})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/api/publishing/checklist":
+            try:
+                platform = parse_qs(parsed.query).get("platform", [""])[0]
+                if not platform:
+                    raise ValueError("platform is required")
+                checklist = build_manual_checklist(platform)
+                body = checklist_to_markdown(checklist).encode("utf-8")
+                return self._send(200, body, "text/markdown; charset=utf-8")
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
         if path.startswith("/api/accounts/") and path.endswith("/wechat/analytics"):
