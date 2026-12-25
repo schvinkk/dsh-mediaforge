@@ -18,6 +18,7 @@
     <a class="nav" href="#topics">✳ <span>选题研究</span></a>
     <a class="nav" href="#editor">▤ <span>AI 创作</span></a>
     <a class="nav" href="#format">▣ <span>多平台排版</span></a>
+    <a class="nav" href="#review">⌕ <span>内容诊断</span></a>
     <a class="nav" href="#publish">↗ <span>发布与复盘</span></a>
     <div class="sidebar-bottom"><span class="dot"></span> 本地工作台 · MVP</div>
   </aside>
@@ -37,6 +38,18 @@
       <article class="panel" id="topics"><div class="panel-head"><div><span class="eyebrow">03 / INTELLIGENCE</span><h3>选题研究</h3></div><span class="tag">规则引擎 v1</span></div><p>基于采集文章、账号关键词和发布时间生成可解释的候选选题。不是 AI 结论，也不是流量预测。</p><div class="topic-toolbar"><button id="generate-topics" type="button">根据最新内容生成选题</button><select id="topic-filter"><option value="">全部选题</option><option value="suggested">待处理</option><option value="saved">已收藏</option><option value="in_progress">创作中</option><option value="done">已完成</option><option value="dismissed">已忽略</option></select></div><div id="topic-message" class="message" role="status"></div><div id="topic-list" class="topic-list"><span class="muted">暂无选题。先采集内容并保存账号画像。</span></div></article>
       <article class="panel" id="editor"><div class="panel-head"><div><span class="eyebrow">04 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div><p>通过 OpenAI-compatible 接口调用你配置的模型。API Key 只从本地环境变量读取，不保存到数据库。</p><ul><li>兼容实现该接口的云端和本地模型</li><li>研究简报作为写作依据</li><li>生成草稿，不会自动发布</li></ul><div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」。</div></article>
       <article class="panel" id="format"><div class="panel-head"><div><span class="eyebrow">05 / FORMATTING</span><h3>多平台排版</h3></div><span class="tag">开发中</span></div><p>一份核心内容，按平台阅读习惯和格式约束生成独立版本。</p><ul><li>微信公众号、小红书、抖音图文</li><li>微博、百家号、知乎、头条</li><li>Markdown、HTML 与图文素材导出</li></ul></article>
+      <article class="panel" id="review">
+        <div class="panel-head"><div><span class="eyebrow">06 / EDITORIAL QUALITY</span><h3>内容诊断与优化</h3></div><span class="tag">基础检查已可用</span></div>
+        <p>粘贴准备发布的标题和正文，选择目标平台，先检查结构、夸大表达、需要来源核验的数字/结论和可读性。结果是编辑建议，不是平台官方审核或事实核验。</p>
+        <form id="content-review-form" class="profile-form">
+          <label>目标平台<select id="review-platform"><option value="">通用检查</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
+          <label>作品标题<input id="review-title" maxlength="300" placeholder="粘贴准备发布的标题"></label>
+          <label>作品正文<textarea id="review-body" rows="9" maxlength="300000" placeholder="粘贴文章、图文文案或视频配文"></textarea></label>
+          <label>参考来源链接（每行一个，可选）<textarea id="review-sources" rows="3" placeholder="https://example.org/source"></textarea></label>
+          <button type="submit">检查内容问题</button>
+        </form>
+        <div id="content-review-result" class="profile-suggestions muted" role="status">诊断会明确区分警告、需要人工核验的项目和一般优化建议。</div>
+      </article>
       <article class="panel" id="publish"><div class="panel-head"><div><span class="eyebrow">06 / DISTRIBUTION</span><h3>发布与复盘</h3></div><span class="tag">开发中</span></div><p>平台官方 API 可用时再接入；否则提供安全的人工发布与导出流程。</p><ul><li>草稿与内容日历</li><li>官方授权接口优先</li><li>表现数据回流优化</li></ul></article>
     </section>
     <footer>DSH MediaForge · Open source creator tools · <a href="https://github.com/schvinkk/dsh-mediaforge">GitHub</a></footer>
