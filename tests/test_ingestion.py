@@ -101,6 +101,17 @@ class SSRFGuardTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 validate_public_url(url)
 
+    def test_non_global_ipv4_and_ipv6_literals_are_blocked(self):
+        addresses = (
+            "0.0.0.0", "127.0.0.1", "10.0.0.1", "172.16.0.1",
+            "192.168.1.1", "169.254.169.254",
+            "::", "::1", "fc00::1", "fe80::1", "::ffff:127.0.0.1",
+        )
+        for address in addresses:
+            url = f"https://[{address}]/feed" if ":" in address else f"https://{address}/feed"
+            with self.subTest(address=address), self.assertRaises(ValueError):
+                validate_public_url(url)
+
     @patch("mediaforge.sources.socket.getaddrinfo")
     def test_hostname_resolving_to_private_ip_is_blocked(self, resolver):
         resolver.return_value = [(None, None, None, None, ("10.0.0.8", 0))]
