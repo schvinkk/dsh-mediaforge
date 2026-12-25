@@ -59,8 +59,9 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 - [x] Initial official API capability review and platform-by-platform authorization/publishing boundary catalog; provider-specific eligibility still requires revalidation at integration time.
 - [x] Encrypted account-token vault, account metadata repository, OAuth state/PKCE primitives, safe account inventory and local token revocation.
-- [x] First real provider adapter: Douyin website-app OAuth authorization, state validation, server-side token exchange, basic public profile read, explicit access-token refresh, image upload and confirmed image-text submission with local idempotency/review-state tracking; video publishing, background renewal, moderation polling and analytics remain separate tasks.
-- [ ] Draft submission only where official, authorized interfaces permit it.
+- [x] Douyin website-app OAuth, profile read, explicit token refresh and confirmed image-text submission with local idempotency/review-state tracking; video publishing and moderation polling remain separate.
+- [x] WeChat Official Account AppID/AppSecret connection with encrypted credentials, stable access-token refresh, cover/body media upload, sanitized draft creation, explicit publish submission and remote publish-status polling; eligibility is account-specific.
+- [x] Draft submission where official, authorized interfaces permit it (WeChat connector); other platforms remain unavailable until their APIs are verified.
 - [ ] Manual publishing checklist and clipboard/export fallback.
 - [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
 - [ ] Import creator-provided analytics and map metrics to a normalized schema.
