@@ -407,6 +407,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path.startswith("/api/accounts/") and path.endswith("/refresh"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before refreshing account tokens"})
+                account_id = int(path[len("/api/accounts/"):-len("/refresh")].strip("/"))
+                config = DouyinConfig.from_env()
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = DouyinConnector(config, repository).refresh_account(account_id)
+                return self._json(200, {
+                    "account": account,
+                    "notice": "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。",
+                })
             if path == "/api/accounts/douyin/oauth/start":
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})
