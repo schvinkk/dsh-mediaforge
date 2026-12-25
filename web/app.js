@@ -186,7 +186,7 @@ async function loadIntegrations() {
   const root = $("#integration-list");
   const labels = {
     not_verified: "尚未核实",
-    account_read_implemented: "OAuth 与基础资料读取已接通",
+    account_and_image_text_publish_implemented: "OAuth、基础资料读取与图文投稿已接通",
     not_confirmed: "尚未确认",
     documented: "官方文档已记录",
     official_api_review_required: "需要核对官方权限",
@@ -209,7 +209,7 @@ async function loadIntegrations() {
     const card = document.createElement("section"); card.className = "integration-card";
     const heading = document.createElement("div"); heading.className = "integration-card-head";
     const name = document.createElement("b"); name.textContent = provider.label;
-    const status = document.createElement("span"); status.className = "tag"; status.textContent = provider.connector_status === "account_read_implemented" ? "授权适配器已接通" : "尚未连接";
+    const status = document.createElement("span"); status.className = "tag"; status.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "账号与图文投稿适配器已接通" : "尚未连接";
     heading.append(name, status); card.append(heading);
     const auth = document.createElement("p"); auth.textContent = "授权方式：" + provider.authorization; card.append(auth);
     const list = document.createElement("ul");
@@ -224,7 +224,7 @@ async function loadIntegrations() {
       }
       card.append(links);
     }
-    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_read_implemented" ? "MediaForge：账号 OAuth 与基础资料读取已实现；发布和数据分析仍未接通" : "MediaForge 适配器：尚未实现"; card.append(footer);
+    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "MediaForge：账号 OAuth、基础资料读取与图文投稿已实现；视频发布和数据分析仍未接通" : "MediaForge 适配器：尚未实现"; card.append(footer);
     return card;
   });
   root.replaceChildren(...cards);
