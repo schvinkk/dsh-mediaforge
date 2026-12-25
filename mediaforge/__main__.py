@@ -232,12 +232,12 @@ class Handler(BaseHTTPRequestHandler):
                 "accounts": repository.list_accounts(),
                 "token_encryption_configured": vault is not None,
                 "douyin_app_configured": all(os.environ.get(name) for name in ("MEDIAFORGE_DOUYIN_CLIENT_KEY", "MEDIAFORGE_DOUYIN_CLIENT_SECRET", "MEDIAFORGE_DOUYIN_REDIRECT_URI")),
-                "notice": "账号列表不包含访问令牌；当前平台授权连接器仍需逐个平台实现。",
+                "notice": "账号列表不包含访问令牌；抖音已支持 OAuth 与基础资料读取，其他平台连接器仍按平台实现。",
             })
         if path == "/api/integrations":
             return self._json(200, {
                 "integrations": list_platform_integrations(),
-                "notice": "能力目录是官方接口调研结果，不代表账号已连接或 MediaForge 已实现平台适配器。",
+                "notice": "能力目录展示各平台官方能力与 MediaForge 实现状态；不代表任何账号已经授权，具体以 connector_status 和账号列表为准。",
             })
 
         if path == "/api/drafts":
