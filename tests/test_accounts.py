@@ -80,10 +80,10 @@ class AccountRepositoryTests(unittest.TestCase):
             now=1000,
         )
         self.repo.save_oauth_transaction("sample", tx)
-        consumed = self.repo.consume_oauth_transaction(tx["state"], "sample", now=1001)
+        consumed = self.repo.consume_oauth_transaction(tx["state"], "sample")
         self.assertEqual(consumed["code_verifier"], tx["code_verifier"])
         self.assertIsNone(self.repo.consume_oauth_transaction(tx["state"], "sample", now=1001))
-        self.assertIsNone(self.repo.consume_oauth_transaction("bad-state", "sample", now=1001))
+        self.assertIsNone(self.repo.consume_oauth_transaction("bad-state", "sample"))
 
 
 if __name__ == "__main__":
