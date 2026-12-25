@@ -112,6 +112,14 @@ class APIServerTests(unittest.TestCase):
         )
         self.assertTrue(analysis["claims"][0]["needs_manual_verification"])
         self.assertIn("逐字匹配", result["notice"])
+        self.assertIn("record", result)
+        self.assertEqual(result["record"]["topic_id"], topic_id)
+        self.assertEqual(result["record"]["claim_count"], 1)
+        _, history = self.request_json(f"/api/topics/{topic_id}/brief/analyses")
+        self.assertEqual(history["count"], 1)
+        self.assertEqual(history["analyses"][0]["id"], result["record"]["id"])
+        _, stored = self.request_json(f"/api/research-analyses/{result['record']['id']}")
+        self.assertEqual(stored["record"]["analysis"]["claims"][0]["claim"], analysis["claims"][0]["claim"])
 
     def test_editorial_calendar_create_filter_update_and_delete(self):
         status, created = self.request_json("/api/calendar", {
