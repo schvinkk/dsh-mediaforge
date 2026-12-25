@@ -18,7 +18,7 @@ from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_arti
 from .platforms import get_platform_profile, list_platform_profiles
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
-from .accounts import AccountRepository, TokenVault
+from .accounts import AccountRepository, TokenVault, TokenVaultError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -218,7 +218,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/api/accounts":
-            vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
+            try:
+                vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
+            except TokenVaultError:
+                return self._json(503, {"error": "Account token encryption is misconfigured; account operations are unavailable"})
             repository = AccountRepository(self.server.service.db, vault)
             return self._json(200, {
                 "accounts": repository.list_accounts(),
