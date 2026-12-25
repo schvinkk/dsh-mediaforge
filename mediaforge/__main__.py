@@ -494,6 +494,8 @@ class Handler(BaseHTTPRequestHandler):
                 account_id = int(path[len("/api/accounts/"):-len("/douyin/publish-image-text")].strip("/"))
                 if body.get("confirm_publish") is not True:
                     return self._json(400, {"error": "Explicit publish confirmation is required"})
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
                 config = DouyinConfig.from_env()
                 repository = AccountRepository(self.server.service.db, TokenVault())
                 account = repository.get_account(account_id)
