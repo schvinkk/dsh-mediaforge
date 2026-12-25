@@ -210,17 +210,67 @@ $("#analyze-profile")?.addEventListener("click", async event => {
 });
 $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
-  if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown 或 HTML 文件。"; return; }
-  if (files.length > 20) { $("#article-analysis").textContent = "一次最多导入 20 篇文章。"; return; }
-  if (files.reduce((sum, file) => sum + file.size, 0) > 3500000) { $("#article-analysis").textContent = "单次导入文件总大小不能超过 3.5 MB。"; return; }
+  if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown、HTML 或 JSON 备份文件。"; return; }
+  if (files.length > 20) { $("#article-analysis").textContent = "一次最多选择 20 个文件；JSON 备份文件可包含最多 100 篇文章。"; return; }
+  if (files.reduce((sum, file) => sum + file.size, 0) > 3500000) { $("#article-analysis").textContent = "单次选择文件总大小不能超过 3.5 MB。"; return; }
   button.disabled = true;
   try {
-    const articles = await Promise.all(files.map(async file => {
-      if (file.size > 300000) throw new Error(file.name + " 超过 300 KB 限制。");
-      return { title: file.name.replace(/\.[^.]+$/, ""), content: await file.text() };
-    }));
-    const result = await api("/api/articles/import", { method: "POST", body: JSON.stringify({ articles }) });
-    $("#article-analysis").textContent = `收到 ${result.received} 篇，新增 ${result.inserted} 篇，重复 ${result.duplicates} 篇。`;
+    const articles = [];
+    for (const file of files) {
+      const isJson = /\.json$/i.test(file.name) || file.type === "application/json";
+      if (isJson) {
+        const parsed = JSON.parse(await file.text());
+        const records = Array.isArray(parsed) ? parsed : parsed?.articles;
+        if (!Array.isArray(records) || !records.length) throw new Error(file.name + " 不是有效的文章 JSON 备份。");
+        for (const record of records) {
+          if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error(file.name + " 中包含无效文章记录。");
+          const content = typeof record.content === "string" ? record.content : record.content_text;
+          if (typeof content !== "string") throw new Error(file.name + " 中有文章缺少 content/content_text。");
+          articles.push({
+            title: String(record.title ?? ""),
+            content,
+            source_url: String(record.source_url ?? ""),
+            platform: String(record.platform ?? "")
+          });
+        }
+      } else {
+        if (file.size > 300000) throw new Error(file.name + " 超过 300 KB 限制。");
+        articles.push({ title: file.name.replace(/\.[^.]+$/, ""), content: await file.text() });
+      }
+    }
+    if (!articles.length || articles.length > 100) throw new Error("一次最多导入 100 篇文章。");
+    for (const [index, article] of articles.entries()) {
+      if (!article.title.trim() || !article.content.trim()) throw new Error(`第 ${index + 1} 篇文章缺少标题或正文。`);
+      if (article.content.length > 300000) throw new Error(`第 ${index + 1} 篇文章超过 300,000 字符限制。`);
+      if (article.source_url) {
+        let source;
+        try { source = new URL(article.source_url); } catch { throw new Error(`第 ${index + 1} 篇文章的来源链接无效。`); }
+        if (!["http:", "https:"].includes(source.protocol) || source.username || source.password) {
+          throw new Error(`第 ${index + 1} 篇文章的来源链接必须是无凭据的 HTTP(S) 地址。`);
+        }
+      }
+    }
+    const payloads = [];
+    for (let index = 0; index < articles.length; index += 20) {
+      const batch = articles.slice(index, index + 20);
+      if (batch.reduce((sum, article) => sum + article.content.length, 0) > 1000000) {
+        throw new Error("每批文章正文总长度不能超过 1,000,000 字符。");
+      }
+      const payload = JSON.stringify({ articles: batch });
+      if (new TextEncoder().encode(payload).length > 4 * 1024 * 1024) {
+        throw new Error("文章批次 JSON 超过 4 MiB 请求限制。");
+      }
+      payloads.push(payload);
+    }
+    const totals = { received: 0, inserted: 0, duplicates: 0 };
+    for (const payload of payloads) {
+      const result = await api("/api/articles/import", { method: "POST", body: payload });
+      totals.received += result.received;
+      totals.inserted += result.inserted;
+      totals.duplicates += result.duplicates;
+    }
+    $("#article-analysis").textContent = `收到 ${totals.received} 篇，新增 ${totals.inserted} 篇，重复 ${totals.duplicates} 篇。`;
+    $("#article-files").value = "";
     await loadArticleAnalysis();
   } catch (error) { $("#article-analysis").textContent = error.message; }
   finally { button.disabled = false; }
