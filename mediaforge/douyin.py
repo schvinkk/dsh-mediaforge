@@ -144,8 +144,8 @@ class DouyinConnector:
         if not isinstance(image_bytes, bytes) or not image_bytes or len(image_bytes) > self.MAX_IMAGE_BYTES:
             raise ValueError("Each image must be between 1 byte and 20 MiB")
         signatures = {
-            "image/jpeg": image_bytes.startswith(b"\\xff\\xd8\\xff"),
-            "image/png": image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+            "image/jpeg": image_bytes.startswith(b"\xff\xd8\xff"),
+            "image/png": image_bytes.startswith(b"\x89PNG\r\n\x1a\n"),
             "image/webp": len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP",
         }
         if content_type not in signatures or not signatures[content_type]:
@@ -157,10 +157,10 @@ class DouyinConnector:
             raise DouyinError("Douyin account token is unavailable; reconnect the account")
         boundary = "mediaforge-" + hashlib.sha256(os.urandom(32)).hexdigest()
         body = (
-            ("--" + boundary + "\\r\\n").encode()
+            ("--" + boundary + "\r\n").encode()
             + ('Content-Disposition: form-data; name="image"; filename="' + safe_filename + '"\\r\\n').encode()
-            + ("Content-Type: " + content_type + "\\r\\n\\r\\n").encode()
-            + image_bytes + ("\\r\\n--" + boundary + "--\\r\\n").encode()
+            + ("Content-Type: " + content_type + "\r\n\r\n").encode()
+            + image_bytes + ("\r\n--" + boundary + "--\\r\\n").encode()
         )
         request = Request(
             self.IMAGE_UPLOAD_URL + "?" + urlencode({"open_id": account["platform_account_id"]}),
@@ -203,7 +203,7 @@ class DouyinConnector:
                 or any(not isinstance(item, str) or not item or len(item) > 4096 for item in image_ids)
                 or len(set(image_ids)) != len(image_ids)):
             raise ValueError("Choose 1–30 unique images uploaded for this Douyin account")
-        if private_status not in {0, 1, 2}:
+        if type(private_status) is not int or private_status not in {0, 1, 2}:
             raise ValueError("private_status must be 0 (public), 1 (private) or 2 (friends)")
         tokens = self.accounts.get_tokens(account_id)
         if not tokens:
