@@ -48,7 +48,7 @@ class ResearchExportTests(unittest.TestCase):
         self.assertNotIn("<script>", markdown)
         self.assertNotIn("<img", markdown)
         self.assertIn("&lt;script&gt;", markdown)
-        self.assertIn("\\*Untrusted claim\\*", markdown)
+        self.assertIn("\\*\\*Untrusted claim\\*\\*", markdown)
         self.assertIn("https://example.org/article%281%29.html", markdown)
         self.assertNotIn("](javascript:", markdown)
         self.assertIn("\\*quoted text\\*", markdown)
