@@ -101,7 +101,7 @@ mediaforge
 - `POST /api/accounts/{id}/wechat/drafts` / `GET /api/accounts/{id}/wechat/drafts`
 - `POST /api/accounts/{id}/wechat/publish` / `POST /api/accounts/{id}/wechat/publish-status`
 - `GET /api/accounts/{id}/wechat/analytics`（新版官方统计接口；认证企业账号权限受限，支持阅读、分享、账号概况与单篇详情）
-- `POST /api/analytics/import` / `GET /api/analytics`（跨平台统一指标归档；支持创作者中心导出的 JSON 数据）
+- `POST /api/analytics/import` / `GET /api/analytics` / `GET /api/analytics/performance`（跨平台统一指标归档与同口径表现分析；支持创作者中心导出的 JSON 数据，不跨平台混算，也不把账号级指标错误归因到作品）
 - `POST /api/accounts/{id}/douyin/images` / `POST /api/accounts/{id}/douyin/publish-image-text`
 - `GET /api/accounts/{id}/publications` / `POST /api/accounts/{id}/publications/{submission_id}/resolve`（仅在人工确认平台中不存在该投稿后解锁重试）
 - `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
