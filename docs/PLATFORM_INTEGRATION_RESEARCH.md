@@ -90,4 +90,6 @@ The current code implements the official website-app authorization-code path for
 
 Provider configuration uses environment variables documented in [.env.example](../.env.example). The exact callback URI must be registered in the Douyin developer console and match MEDIAFORGE_DOUYIN_REDIRECT_URI. The default scope is user_info; add video.create.bind only after the application has been approved for the corresponding publish capability. Douyin's reviewed website-app authorization documentation describes state but does not document PKCE parameters, so the adapter does not send PKCE parameters to the provider.
 
-**Not implemented in this slice:** token refresh, remote disconnect/revoke, content listing, analytics, media upload, image-text submission or video publishing. Clearing a connection in MediaForge erases local token material only; users must separately revoke provider-side authorization in Douyin's authorization management until a remote revoke endpoint is implemented.
+**Implemented after account authorization:** an explicit user-triggered access-token refresh operation. Automatic background refresh and refresh-token renewal are not implemented.
+
+**Not implemented in this slice:** remote disconnect/revoke, content listing, analytics, media upload, image-text submission or video publishing. Clearing a connection in MediaForge erases local token material only; users must separately revoke provider-side authorization in Douyin's authorization management until a remote revoke endpoint is implemented.
