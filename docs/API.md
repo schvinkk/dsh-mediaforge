@@ -97,7 +97,8 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | POST | /api/accounts/{id}/wechat/covers | Upload a JPEG permanent thumbnail cover (64 KiB maximum) |
 | POST | /api/accounts/{id}/wechat/images | Upload a JPEG/PNG inline article image (less than 1 MiB) |
 | POST | /api/accounts/{id}/wechat/drafts | Create a sanitized WeChat draft |
-| GET | /api/accounts/{id}/wechat/drafts | List locally tracked drafts (not a remote WeChat draft-box listing) |\n| GET | /api/accounts/{id}/wechat/analytics?report_type=account_summary&begin_date=YYYY-MM-DD&end_date=YYYY-MM-DD | Read current WeChat published-content analytics for the connected account |
+| GET | /api/accounts/{id}/wechat/drafts | List locally tracked drafts (not a remote WeChat draft-box listing) |
+| GET | /api/accounts/{id}/wechat/analytics?report_type=account_summary&begin_date=YYYY-MM-DD&end_date=YYYY-MM-DD | Read current WeChat published-content analytics for the connected account |
 | POST | /api/accounts/{id}/wechat/publish | Explicitly submit a tracked draft with local idempotency protection |
 | POST | /api/accounts/{id}/wechat/publish-status | Query the provider-side publish task status |
 | POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
