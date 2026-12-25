@@ -124,6 +124,34 @@ class AccountRepository:
                 );
                 CREATE INDEX IF NOT EXISTS idx_oauth_transactions_expiry
                     ON oauth_transactions(expires_at);
+                CREATE TABLE IF NOT EXISTS uploaded_media (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    provider_image_id TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    content_type TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    uploaded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, provider_image_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_uploaded_media_account
+                    ON uploaded_media(account_id, uploaded_at);
+                CREATE TABLE IF NOT EXISTS publication_submissions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    provider TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    content_hash TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('submitting','submitted_for_review','unknown','failed')),
+                    provider_item_id TEXT,
+                    provider_video_id TEXT,
+                    error_code INTEGER,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, idempotency_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_publication_submissions_account
+                    ON publication_submissions(account_id, created_at);
             """)
 
     def save_oauth_transaction(self, provider: str, transaction: dict) -> None:
@@ -292,6 +320,97 @@ class AccountRepository:
                 (status, account_id),
             )
             return cur.rowcount == 1
+
+    def save_uploaded_media(self, account_id: int, provider_image_id: str,
+                            filename: str, content_type: str, sha256: str) -> dict:
+        if not provider_image_id or len(provider_image_id) > 4096:
+            raise ValueError("Invalid provider image id")
+        with self.db.connection() as conn:
+            conn.execute(
+                """INSERT OR IGNORE INTO uploaded_media
+                   (account_id,provider_image_id,filename,content_type,sha256)
+                   VALUES(?,?,?,?,?)""",
+                (account_id, provider_image_id, filename[:255], content_type[:100], sha256),
+            )
+            row = conn.execute(
+                """SELECT id,account_id,provider_image_id,filename,content_type,sha256,uploaded_at
+                   FROM uploaded_media WHERE account_id=? AND provider_image_id=?""",
+                (account_id, provider_image_id),
+            ).fetchone()
+            return dict(row)
+
+    def owns_uploaded_media(self, account_id: int, provider_image_ids: list[str]) -> bool:
+        if not provider_image_ids or len(set(provider_image_ids)) != len(provider_image_ids):
+            return False
+        placeholders = ",".join("?" for _ in provider_image_ids)
+        with self.db.connection() as conn:
+            count = conn.execute(
+                f"SELECT COUNT(*) AS n FROM uploaded_media WHERE account_id=? AND provider_image_id IN ({placeholders})",
+                [account_id, *provider_image_ids],
+            ).fetchone()["n"]
+            return count == len(provider_image_ids)
+
+    def begin_submission(self, account_id: int, provider: str, idempotency_key: str,
+                         content_hash: str) -> tuple[dict, bool]:
+        if not isinstance(idempotency_key, str) or not idempotency_key or len(idempotency_key) > 128:
+            raise ValueError("A valid idempotency key is required")
+        if not isinstance(content_hash, str) or len(content_hash) != 64:
+            raise ValueError("Invalid publication content hash")
+        with self.db.connection() as conn:
+            existing = conn.execute(
+                """SELECT * FROM publication_submissions
+                   WHERE account_id=? AND idempotency_key=?""",
+                (account_id, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                if existing["content_hash"] != content_hash or existing["provider"] != provider:
+                    raise ValueError("Idempotency key was already used for different content")
+                return dict(existing), False
+            cur = conn.execute(
+                """INSERT INTO publication_submissions
+                   (account_id,provider,idempotency_key,content_hash,status)
+                   VALUES(?,?,?,?,'submitting')""",
+                (account_id, provider, idempotency_key, content_hash),
+            )
+            row = conn.execute(
+                "SELECT * FROM publication_submissions WHERE id=?",
+                (cur.lastrowid,),
+            ).fetchone()
+            return dict(row), True
+
+    def update_submission(self, submission_id: int, status: str, *,
+                          provider_item_id: str | None = None,
+                          provider_video_id: str | None = None,
+                          error_code: int | None = None) -> dict | None:
+        if status not in {"submitted_for_review", "unknown", "failed"}:
+            raise ValueError("Unsupported publication submission status")
+        with self.db.connection() as conn:
+            conn.execute(
+                """UPDATE publication_submissions SET status=?,provider_item_id=?,
+                   provider_video_id=?,error_code=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                   WHERE id=?""",
+                (status, provider_item_id, provider_video_id, error_code, submission_id),
+            )
+            row = conn.execute(
+                "SELECT * FROM publication_submissions WHERE id=?", (submission_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def get_submission(self, submission_id: int) -> dict | None:
+        with self.db.connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM publication_submissions WHERE id=?", (submission_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def list_submissions(self, account_id: int, limit: int = 20) -> list[dict]:
+        limit = max(1, min(int(limit), 100))
+        with self.db.connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM publication_submissions WHERE account_id=? ORDER BY id DESC LIMIT ?",
+                (account_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def revoke_local(self, account_id: int) -> bool:
         with self.db.connection() as conn:
