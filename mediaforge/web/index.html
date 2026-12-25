@@ -36,10 +36,30 @@
       <article class="panel" id="radar"><div class="panel-head"><div><span class="eyebrow">01 / DISCOVERY</span><h3>热点雷达</h3></div><span class="tag">RSS 已可用</span></div><p>公开 RSS / Atom 来源采集已可用；多平台热榜、媒体报道和跨源趋势分析仍在开发。</p><ul><li>多源聚合与去重</li><li>来源可信度与时间戳</li><li>趋势变化，而非单次排名</li></ul></article>
       <article class="panel" id="profile"><div class="panel-head"><div><span class="eyebrow">02 / AUDIENCE</span><h3>账号画像</h3></div><span class="tag">基础画像可用</span></div><p>先手动建立可编辑的赛道画像；历史文章导入与自动风格分析后续接入。</p><form id="profile-form" class="profile-form"><label>账号赛道<input id="profile-niche" maxlength="500" placeholder="例如：AI 工具与效率"></label><label>目标读者<input id="profile-audience" maxlength="500" placeholder="例如：想用 AI 提效的大学生和职场人"></label><label>表达风格<input id="profile-tone" maxlength="500" placeholder="例如：直接、实用、有判断"></label><label>重点关键词<input id="profile-keywords" placeholder="用逗号分隔，例如：Agent，大模型，AI 工具"></label><label>排除关键词<input id="profile-excluded" placeholder="不希望涉及的主题，用逗号分隔"></label><button type="submit">保存账号画像</button><span id="profile-message" class="message" role="status"></span></form><div class="article-import"><b>导入历史文章</b><label>选择 TXT / Markdown / HTML 或 JSON 备份文件<input id="article-files" type="file" accept=".txt,.md,.markdown,.html,.htm,.json,text/plain,text/markdown,text/html,application/json" multiple></label><button id="import-articles" type="button">导入并分析文章</button><button id="analyze-profile" type="button">AI 分析账号画像建议</button><div id="profile-suggestions" class="profile-suggestions muted">AI 分析只在你主动点击时，把导入文章样本发送到已配置的模型服务；建议需人工确认。</div><div class="article-export-links"><a href="/api/articles/export?format=json" download="mediaforge-articles.json">导出 JSON 备份</a><a href="/api/articles/export?format=markdown" download="mediaforge-articles.md">导出 Markdown 合集</a></div><div id="article-analysis" class="muted">尚未导入历史文章。</div></div></article>
       <article class="panel" id="topics"><div class="panel-head"><div><span class="eyebrow">03 / INTELLIGENCE</span><h3>选题研究</h3></div><span class="tag">规则引擎 v1</span></div><p>基于采集文章、账号关键词和发布时间生成可解释的候选选题。不是 AI 结论，也不是流量预测。</p><div class="topic-toolbar"><button id="generate-topics" type="button">根据最新内容生成选题</button><select id="topic-filter"><option value="">全部选题</option><option value="suggested">待处理</option><option value="saved">已收藏</option><option value="in_progress">创作中</option><option value="done">已完成</option><option value="dismissed">已忽略</option></select></div><div id="topic-message" class="message" role="status"></div><div id="topic-list" class="topic-list"><span class="muted">暂无选题。先采集内容并保存账号画像。</span></div></article>
-      <article class="panel" id="editor"><div class="panel-head"><div><span class="eyebrow">04 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div><p>通过 OpenAI-compatible 接口调用你配置的模型。API Key 只从本地环境变量读取，不保存到数据库。</p><ul><li>兼容实现该接口的云端和本地模型</li><li>研究简报作为写作依据</li><li>生成草稿，不会自动发布</li></ul><div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」。</div></article>
-      <article class="panel" id="format"><div class="panel-head"><div><span class="eyebrow">05 / FORMATTING</span><h3>多平台排版</h3></div><span class="tag">开发中</span></div><p>一份核心内容，按平台阅读习惯和格式约束生成独立版本。</p><ul><li>微信公众号、小红书、抖音图文</li><li>微博、百家号、知乎、头条</li><li>Markdown、HTML 与图文素材导出</li></ul></article>
+      <article class="panel" id="calendar">
+        <div class="panel-head"><div><span class="eyebrow">04 / PLANNING</span><h3>内容日历</h3></div><span class="tag">本地计划管理</span></div>
+        <p>把选题、平台和预计发布时间放到同一张计划表。日历记录保存在本地数据库；标记为已发布仅代表你的人工记录，不会触发平台发布。</p>
+        <form id="calendar-form" class="profile-form">
+          <label>计划标题<input id="calendar-title" maxlength="300" required placeholder="例如：本周 AI 工具盘点"></label>
+          <label>预计发布时间<input id="calendar-scheduled-at" type="datetime-local" required></label>
+          <label>目标平台<select id="calendar-platform"><option value="">暂不指定</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
+          <label>关联选题 ID（可选）<input id="calendar-topic-id" type="number" min="1" step="1" placeholder="从选题卡片加入时自动填写"></label>
+          <label>备注<textarea id="calendar-notes" rows="2" maxlength="3000" placeholder="素材准备、审核节点或发布提醒"></textarea></label>
+          <button type="submit">加入内容日历</button>
+          <span id="calendar-message" class="message" role="status"></span>
+        </form>
+        <div class="calendar-filters">
+          <label>开始日期<input id="calendar-start" type="date"></label>
+          <label>结束日期<input id="calendar-end" type="date"></label>
+          <label>状态<select id="calendar-status"><option value="">全部状态</option><option value="planned">计划中</option><option value="ready">准备完成</option><option value="published">已发布（人工记录）</option><option value="cancelled">已取消</option></select></label>
+          <button id="calendar-filter-apply" type="button">筛选计划</button>
+        </div>
+        <div id="calendar-list" class="calendar-list" aria-live="polite"><span class="muted">正在读取内容计划…</span></div>
+      </article>
+      <article class="panel" id="editor"><div class="panel-head"><div><span class="eyebrow">05 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div><p>通过 OpenAI-compatible 接口调用你配置的模型。API Key 只从本地环境变量读取，不保存到数据库。</p><ul><li>兼容实现该接口的云端和本地模型</li><li>研究简报作为写作依据</li><li>生成草稿，不会自动发布</li></ul><div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」。</div></article>
+      <article class="panel" id="format"><div class="panel-head"><div><span class="eyebrow">06 / FORMATTING</span><h3>多平台排版</h3></div><span class="tag">开发中</span></div><p>一份核心内容，按平台阅读习惯和格式约束生成独立版本。</p><ul><li>微信公众号、小红书、抖音图文</li><li>微博、百家号、知乎、头条</li><li>Markdown、HTML 与图文素材导出</li></ul></article>
       <article class="panel" id="review">
-        <div class="panel-head"><div><span class="eyebrow">06 / EDITORIAL QUALITY</span><h3>内容诊断与优化</h3></div><span class="tag">基础检查已可用</span></div>
+        <div class="panel-head"><div><span class="eyebrow">07 / EDITORIAL QUALITY</span><h3>内容诊断与优化</h3></div><span class="tag">基础检查已可用</span></div>
         <p>粘贴准备发布的标题和正文，选择目标平台，先检查结构、夸大表达、需要来源核验的数字/结论和可读性。结果是编辑建议，不是平台官方审核或事实核验。</p>
         <form id="content-review-form" class="profile-form">
           <label>目标平台<select id="review-platform"><option value="">通用检查</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
@@ -51,7 +71,7 @@
         <div id="content-review-result" class="profile-suggestions muted" role="status">诊断会明确区分警告、需要人工核验的项目和一般优化建议。</div>
       </article>
             <article class="panel" id="publish">
-        <div class="panel-head"><div><span class="eyebrow">07 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方能力调研中</span></div>
+        <div class="panel-head"><div><span class="eyebrow">08 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方能力调研中</span></div>
         <p>这里展示各平台已核实的官方接口能力。抖音 OAuth、基础资料读取和图文投稿已接通，是否已授权以账号列表为准；视频发布及其他平台授权仍在开发。不会要求你提供平台密码，也不会把审核中的投稿说成已经公开发布。</p>
         <div id="integration-list" class="integration-list"><span class="muted">正在读取平台能力目录…</span></div>
         <div class="account-connect-panel"><div class="account-connect-actions"><button id="douyin-connect" type="button" disabled>连接抖音账号</button><span id="account-message" class="message" role="status">正在检查账号授权配置…</span></div><div id="connected-account-list" class="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
