@@ -171,6 +171,31 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sources/export-opml":
             xml = render_opml(self.server.service.db.list_sources()).encode("utf-8")
             return self._send(200, xml, "text/x-opml; charset=utf-8")
+        if path == "/api/calendar":
+            params = parse_qs(parsed.query)
+            start_date = params.get("start_date", [None])[0]
+            end_date = params.get("end_date", [None])[0]
+            platform = params.get("platform", [None])[0]
+            status = params.get("status", [None])[0]
+            try:
+                for value in (start_date, end_date):
+                    if value is not None:
+                        if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+                            raise ValueError("Dates must use YYYY-MM-DD")
+                        date.fromisoformat(value)
+                if start_date and end_date and start_date > end_date:
+                    raise ValueError("start_date cannot be later than end_date")
+                if platform is not None:
+                    get_platform_profile(platform)
+                if status is not None and status not in {"planned", "ready", "published", "cancelled"}:
+                    raise ValueError("Unsupported calendar status")
+                entries = self.server.service.db.list_calendar_entries(
+                    start_date=start_date, end_date=end_date,
+                    platform=platform, status=status,
+                )
+                return self._json(200, {"entries": entries, "count": len(entries)})
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path == "/api/profile":
             return self._json(200, {"profile": self.server.service.db.get_profile()})
         if path == "/api/topics":
