@@ -483,6 +483,16 @@ async function loadTopics() {
         const summary = document.createElement("p");
         summary.textContent = `整理了 ${analysis.claims.length} 条主张，使用 ${analysis.source_observation_count} 条来源观测。`;
         researchOutput.append(summary);
+        if (result.record?.id) {
+          const saved = document.createElement("small");
+          saved.textContent = `已保存到本地分析历史 · #${result.record.id} · ${result.record.created_at}`;
+          const savedLink = document.createElement("a");
+          savedLink.href = `/api/research-analyses/${result.record.id}`;
+          savedLink.target = "_blank";
+          savedLink.rel = "noopener noreferrer";
+          savedLink.textContent = "查看已保存的完整分析 JSON";
+          researchOutput.append(saved, savedLink);
+        }
         const labels = {
           excerpt_supports_multiple_sources: "多个来源摘要有摘录支持（仍需核验）",
           excerpt_supports_single_source: "单一来源摘要有摘录支持",
