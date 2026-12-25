@@ -158,9 +158,9 @@ class DouyinConnector:
         boundary = "mediaforge-" + hashlib.sha256(os.urandom(32)).hexdigest()
         body = (
             ("--" + boundary + "\r\n").encode()
-            + ('Content-Disposition: form-data; name="image"; filename="' + safe_filename + '"\\r\\n').encode()
+            + ('Content-Disposition: form-data; name="image"; filename="' + safe_filename + '"\r\n').encode()
             + ("Content-Type: " + content_type + "\r\n\r\n").encode()
-            + image_bytes + ("\r\n--" + boundary + "--\\r\\n").encode()
+            + image_bytes + ("\r\n--" + boundary + "--\r\n").encode()
         )
         request = Request(
             self.IMAGE_UPLOAD_URL + "?" + urlencode({"open_id": account["platform_account_id"]}),
