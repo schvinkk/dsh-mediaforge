@@ -77,6 +77,7 @@ A calendar entry requires a title and an ISO 8601 scheduled_at value with an exp
 | POST | /api/topics/{id}/brief/analyze | Opt-in AI claim/evidence organization over stored titles and RSS excerpts; every quote is checked locally against its source excerpt |
 | GET | /api/topics/{id}/brief/analyses | List saved analysis metadata for a topic |
 | GET | /api/research-analyses/{id} | Read a saved full research analysis record |
+| GET | /api/research-analyses/{id}/export.md | Download a saved research analysis as Markdown |
 
 Allowed topic statuses: suggested, saved, in_progress, done, dismissed.
 
