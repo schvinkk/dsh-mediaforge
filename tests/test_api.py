@@ -88,7 +88,7 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("SUMMARY:AI 工具周报", calendar_text)
         self.assertIn("核对素材和来源", calendar_text)
         self.assertTrue(all(len(line.encode("utf-8")) <= 75
-                            for line in calendar_text.split("\\r\\n") if line))
+                            for line in calendar_text.split("\r\n") if line))
         _, filtered = self.request_json(
             "/api/calendar?start_date=2026-12-27&end_date=2026-12-27&platform=douyin"
         )
