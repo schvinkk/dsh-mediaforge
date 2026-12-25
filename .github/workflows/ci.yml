@@ -55,7 +55,7 @@ jobs:
         run: docker build --pull -t dsh-mediaforge:ci .
       - name: Verify network bind safety
         run: |
-          if docker run --rm --entrypoint python dsh-mediaforge:ci -c "from mediaforge.__main__ import ensure_safe_bind; ensure_safe_bind('0.0.0.0', '')"; then
+          if docker run --rm --entrypoint python dsh-mediaforge:ci -c "from mediaforge.__main__ import ALLOW_LOCAL_CONTAINER_BIND, ensure_safe_bind; assert not ALLOW_LOCAL_CONTAINER_BIND, 'Dockerfile must not enable the local-container exception'; ensure_safe_bind('0.0.0.0', '')"; then
             echo "Expected non-loopback bind without a token to fail"
             exit 1
           fi
