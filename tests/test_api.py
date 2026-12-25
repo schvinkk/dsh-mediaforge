@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 from mediaforge.__main__ import Handler, ensure_safe_bind
 from mediaforge.ingestion import IngestionService
 from mediaforge.storage import Database
+from mediaforge.accounts import AccountRepository, TokenVault
 
 
 class APIServerTests(unittest.TestCase):
@@ -32,7 +33,8 @@ class APIServerTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def setUp(self):
-        self.server.service = IngestionService(Database(":memory:"))
+        self.db = Database(":memory:")
+        self.server.service = IngestionService(self.db)
 
     def request_json(self, path, payload=None):
         data = json.dumps(payload).encode() if payload is not None else None
@@ -69,6 +71,29 @@ class APIServerTests(unittest.TestCase):
         self.assertTrue(all(item["connector_status"] == "not_implemented" for item in integrations.values()))
         self.assertIn("不代表账号已连接", result["notice"])
         self.assertEqual(integrations["toutiao"]["publish"], "video_only_documented")
+    def test_account_inventory_never_exposes_tokens_and_local_revoke_erases_them(self):
+        with patch.dict(os.environ, {}, clear=True):
+            status, listed = self.request_json("/api/accounts")
+        self.assertEqual(status, 200)
+        self.assertEqual(listed["accounts"], [])
+        self.assertFalse(listed["token_encryption_configured"])
+
+        repository = AccountRepository(self.db, TokenVault(TokenVault.generate_key()))
+        account = repository.upsert_account(
+            provider="test", platform_account_id="acct-1", display_name="Creator",
+            scopes=["profile.read"], access_token="private-token",
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            _, inventory = self.request_json("/api/accounts")
+        self.assertNotIn("private-token", json.dumps(inventory))
+        self.assertNotIn("access_token", inventory["accounts"][0])
+
+        req = Request(self.base + f"/api/accounts/{account['id']}", method="DELETE")
+        with urlopen(req, timeout=3) as response:
+            result = json.loads(response.read().decode())
+        self.assertTrue(result["revoked"])
+        self.assertIsNone(repository.get_tokens(account["id"]))
+
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"

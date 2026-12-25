@@ -18,6 +18,7 @@ from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_arti
 from .platforms import get_platform_profile, list_platform_profiles
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
+from .accounts import AccountRepository, TokenVault, TokenVaultError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -216,6 +217,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"configured": False, "error": str(exc)})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/api/accounts":
+            try:
+                vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
+            except TokenVaultError:
+                return self._json(503, {"error": "Account token encryption is misconfigured; account operations are unavailable"})
+            repository = AccountRepository(self.server.service.db, vault)
+            return self._json(200, {
+                "accounts": repository.list_accounts(),
+                "token_encryption_configured": vault is not None,
+                "notice": "账号列表不包含访问令牌；当前平台授权连接器仍需逐个平台实现。",
+            })
         if path == "/api/integrations":
             return self._json(200, {
                 "integrations": list_platform_integrations(),
@@ -297,6 +309,24 @@ class Handler(BaseHTTPRequestHandler):
                         else "application/javascript; charset=utf-8" if target.suffix == ".js"
                         else "text/html; charset=utf-8")
         return self._send(200, target.read_bytes(), content_type)
+
+    def do_DELETE(self) -> None:
+        path = urlparse(self.path).path
+        if not self._guard_api_request():
+            return
+        if path.startswith("/api/accounts/"):
+            try:
+                account_id = int(path[len("/api/accounts/"):])
+                repository = AccountRepository(self.server.service.db)
+                if not repository.revoke_local(account_id):
+                    return self._json(404, {"error": "Connected account not found or already revoked"})
+                return self._json(200, {
+                    "revoked": True,
+                    "account_id": account_id,
+                    "notice": "本地令牌已清除；如平台提供撤销接口，仍需由对应平台连接器执行远端授权撤销。",
+                })
+            except ValueError:
+                return self._json(400, {"error": "Account id must be an integer"})
 
     def do_PUT(self) -> None:
         path = urlparse(self.path).path

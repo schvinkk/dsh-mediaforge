@@ -57,10 +57,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 4 — Publishing and analytics
 
-- [x] Initial explainable content preflight API: title/body structure, potentially exaggerated language, claims needing source review and source-link validation (heuristics only; not official moderation or fact verification).
-## Phase 4 — Publishing and analytics
-
 - [x] Initial official API capability review and platform-by-platform authorization/publishing boundary catalog; provider-specific eligibility still requires revalidation at integration time.
+- [x] Encrypted account-token vault, account metadata repository, OAuth state/PKCE primitives, safe account inventory and local token revocation; no provider OAuth connector is implied.
 - [ ] Draft submission only where official, authorized interfaces permit it.
 - [ ] Manual publishing checklist and clipboard/export fallback.
 - [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
