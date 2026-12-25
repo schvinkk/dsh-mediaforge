@@ -53,6 +53,17 @@ Article import body:
 
 Supported input content: plain text, Markdown and HTML. The importer accepts either `content` or `content_text`, so a JSON response from `/api/articles/export?format=json` can be posted back to `/api/articles/import` without manually reshaping records. Each API request accepts up to 20 articles; the Web workspace can select a JSON archive containing up to 100 articles and submits it in validated batches. Import is local; the full article body is not included in the article-list response. The heuristic analysis reports article/paragraph/sentence length distributions, paragraph structure, first-/second-person mention rates, question/CTA patterns, platform distribution and frequent terms. These are descriptive local text signals, not semantic account understanding, quality scores or audience demographics. The opt-in AI profile suggestion receives up to ten article excerpts plus the aggregate style signature; it never saves suggestions automatically.
 
+## Editorial calendar
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/calendar?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&platform=douyin&status=planned | List and filter local content plans |
+| POST | /api/calendar | Create a scheduled content plan |
+| PUT | /api/calendar/{id} | Update title, scheduled time, platform, status, notes or linked topic/draft |
+| DELETE | /api/calendar/{id} | Delete a plan without deleting its topic or draft |
+
+A calendar entry requires a title and an ISO 8601 scheduled_at value with an explicit timezone offset. Stored times are normalized to UTC. Platform is optional and must be one of the seven supported output profiles. Status values are planned, ready, published and cancelled. The published value is a creator-maintained record only; it does not trigger or verify platform publication. Optional topic_id and draft_id links are checked against local records and are cleared if the linked record is later deleted.
+
 ## Topics and research briefs
 
 | Method | Path | Purpose |
