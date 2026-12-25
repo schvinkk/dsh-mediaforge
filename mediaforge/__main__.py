@@ -1,6 +1,7 @@
 """Run the MediaForge local-first MVP with: python -m mediaforge."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import hmac
