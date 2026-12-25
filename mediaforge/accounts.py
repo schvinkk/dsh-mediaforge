@@ -204,10 +204,12 @@ class AccountRepository:
                  token_type[:40], expires_at),
             )
             row = conn.execute(
-                "SELECT id FROM connected_accounts WHERE provider=? AND platform_account_id=?",
+                """SELECT id,provider,platform_account_id,display_name,scopes_json,
+                          token_type,expires_at,connected_at,last_checked_at,revoked_at,status
+                   FROM connected_accounts WHERE provider=? AND platform_account_id=?""",
                 (provider, platform_account_id),
             ).fetchone()
-            return self.get_account(row["id"])
+            return self._public_row(row)
 
     def list_accounts(self) -> list[dict]:
         with self.db.connection() as conn:
