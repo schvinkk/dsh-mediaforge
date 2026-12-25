@@ -223,3 +223,13 @@ Supported report_type values and upstream interfaces:
 | article_detail | POST /datacube/getarticletotaldetail | Exactly one publication date |
 
 The current published-content analytics data starts on 2025-11-01. end_date cannot be later than yesterday in China Standard Time (UTC+08:00). The connector validates dates and per-endpoint ranges before calling WeChat. The returned list and is_delay value are preserved instead of being converted into synthetic totals. An empty list can indicate no metric change, delayed/not-yet-available data, or no records; it does not prove zero readership or missing permission. Error codes 48001 and 61007 are surfaced as HTTP 403 with a permission-specific explanation. Under the currently reviewed API documentation, these statistics require an eligible certified enterprise-subject account; a valid AppID/access_token alone does not grant analytics access. No reader-level personal data is fetched by this feature.
+
+
+## Normalized creator analytics
+
+- `POST /api/analytics/import` accepts `{"records":[...]}` with at most 500 observations per request.
+- `GET /api/analytics?platform=wechat&start_date=2026-12-01&end_date=2026-12-31` filters the normalized archive.
+
+Each record requires a supported platform, ISO date, canonical metric (or supported Chinese alias), and a finite non-negative numeric value. Optional fields include account_label, post_id, post_title, unit, source and notes. Supported metrics: impressions, views, reads, likes, comments, shares, saves, followers, profile_visits and clicks. Duplicate observations are skipped using a stable content hash.
+
+This is an import path for creator-provided exports and manually prepared JSON. It is not a live synchronization claim. Imported observations preserve their source label and metric unit; different platform definitions must not be compared as if they were identical. Raw source exports should be retained by the operator for audit and correction.
