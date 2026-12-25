@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .ingestion import IngestionService
 from .analytics import normalize_analytics_records, PLATFORMS
+from .performance import build_performance_report
 from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
@@ -190,6 +191,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": str(exc)})
             except KeyError as exc:
                 return self._json(404, {"error": str(exc)})
+        if path == "/api/analytics/performance":
+            params = parse_qs(parsed.query)
+            platform = params.get("platform", [None])[0]
+            account_label = params.get("account_label", [None])[0]
+            start_date = params.get("start_date", [None])[0]
+            end_date = params.get("end_date", [None])[0]
+            try:
+                if platform is not None and platform not in PLATFORMS:
+                    raise ValueError("Unsupported analytics platform")
+                for value in (start_date, end_date):
+                    if value is not None:
+                        if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+                            raise ValueError("Dates must use YYYY-MM-DD")
+                        date.fromisoformat(value)
+                if start_date and end_date and start_date > end_date:
+                    raise ValueError("start_date cannot be later than end_date")
+                records = self.server.service.db.list_creator_analytics(
+                    platform=platform, account_label=account_label,
+                    start_date=start_date, end_date=end_date, limit=1000,
+                )
+                report = build_performance_report(records)
+                report["filters"] = {
+                    "platform": platform, "account_label": account_label,
+                    "start_date": start_date, "end_date": end_date,
+                }
+                report["notice"] = "分析仅基于已导入观测数据；不会跨平台、跨指标或跨单位混算，也不会将账号级数据归因到具体作品。"
+                return self._json(200, report)
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path == "/api/analytics":
             params = parse_qs(parsed.query)
             platform = params.get("platform", [None])[0]
