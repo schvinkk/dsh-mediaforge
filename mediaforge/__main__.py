@@ -222,6 +222,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/oauth/douyin/callback":
             return self._handle_douyin_callback(parsed)
+        if path.startswith("/api/accounts/") and path.endswith("/publications"):
+            try:
+                account_id = int(path[len("/api/accounts/"):-len("/publications")].strip("/"))
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None:
+                    return self._json(404, {"error": "Connected account not found"})
+                return self._json(200, {"submissions": repository.list_submissions(account_id)})
+            except ValueError:
+                return self._json(400, {"error": "Account id must be an integer"})
         if path == "/api/accounts":
             try:
                 vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
