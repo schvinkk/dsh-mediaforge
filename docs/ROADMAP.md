@@ -64,7 +64,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Draft submission where official, authorized interfaces permit it (WeChat connector); other platforms remain unavailable until their APIs are verified.
 - [ ] Manual publishing checklist and clipboard/export fallback.
 - [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
-- [ ] Import creator-provided analytics and map metrics to a normalized schema.
+- [x] Import creator-provided analytics and map metrics to a normalized schema (JSON import, deduplication, platform/account/date/post/metric/source fields, filterable archive).
 - [ ] Feedback loop for topic and format performance.
 
 **Acceptance:** no login bypass or unauthorized automation; each platform integration has documented scopes, limitations and user consent.
