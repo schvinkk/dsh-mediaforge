@@ -632,7 +632,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "Douyin callback has invalid OAuth state"})
         try:
             config = DouyinConfig.from_env()
-            supplied_host = self.headers.get("Host", "").lower()
+            supplied_host = (
+                self.headers.get("X-Forwarded-Host", "").split(",", 1)[0].strip()
+                or self.headers.get("Host", "")
+            ).lower()
             expected_host = urlparse(config.redirect_uri).netloc.lower()
             if supplied_host != expected_host:
                 return self._json(403, {"error": "OAuth callback host does not match the configured redirect URI"})
