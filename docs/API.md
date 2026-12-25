@@ -93,7 +93,13 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | GET | /api/accounts | List connected-account metadata without returning credentials |
 | DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
 | POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |
-| POST | /api/accounts/wechat/connect | Validate WeChat Official Account AppID/AppSecret and store AppSecret encrypted |\n| POST | /api/accounts/{id}/wechat/covers | Upload a JPEG permanent thumbnail cover (64 KiB maximum) |\n| POST | /api/accounts/{id}/wechat/images | Upload a JPEG/PNG inline article image (less than 1 MiB) |\n| POST / GET | /api/accounts/{id}/wechat/drafts | Create a sanitized WeChat draft / list locally tracked drafts |\n| POST | /api/accounts/{id}/wechat/publish | Explicitly submit a tracked draft with local idempotency protection |\n| POST | /api/accounts/{id}/wechat/publish-status | Query the provider-side publish task status |
+| POST | /api/accounts/wechat/connect | Validate WeChat Official Account AppID/AppSecret and store AppSecret encrypted |
+| POST | /api/accounts/{id}/wechat/covers | Upload a JPEG permanent thumbnail cover (64 KiB maximum) |
+| POST | /api/accounts/{id}/wechat/images | Upload a JPEG/PNG inline article image (less than 1 MiB) |
+| POST | /api/accounts/{id}/wechat/drafts | Create a sanitized WeChat draft |
+| GET | /api/accounts/{id}/wechat/drafts | List locally tracked drafts |
+| POST | /api/accounts/{id}/wechat/publish | Explicitly submit a tracked draft with local idempotency protection |
+| POST | /api/accounts/{id}/wechat/publish-status | Query the provider-side publish task status |
 | POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
 | POST | /api/accounts/{id}/douyin/images | Upload one JPEG/PNG/WebP image to Douyin; raw binary request body |
 | POST | /api/accounts/{id}/douyin/publish-image-text | Submit an image-text post after explicit confirmation and local idempotency reservation |
