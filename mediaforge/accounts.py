@@ -416,6 +416,22 @@ class AccountRepository:
             ).fetchone()
             return dict(row)
 
+    def list_uploaded_media(self, account_id: int, content_type: str | None = None) -> list[dict]:
+        with self.db.connection() as conn:
+            if content_type is None:
+                rows = conn.execute(
+                    """SELECT provider_image_id,filename,content_type,sha256,uploaded_at
+                       FROM uploaded_media WHERE account_id=? ORDER BY id""",
+                    (account_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT provider_image_id,filename,content_type,sha256,uploaded_at
+                       FROM uploaded_media WHERE account_id=? AND content_type=? ORDER BY id""",
+                    (account_id, content_type),
+                ).fetchall()
+            return [dict(row) for row in rows]
+
     def owns_uploaded_media(self, account_id: int, provider_image_ids: list[str]) -> bool:
         if not provider_image_ids or len(set(provider_image_ids)) != len(provider_image_ids):
             return False
