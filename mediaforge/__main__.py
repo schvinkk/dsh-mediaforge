@@ -152,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
                 "stage": "creator-workflow-mvp",
-                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions"],
+                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
