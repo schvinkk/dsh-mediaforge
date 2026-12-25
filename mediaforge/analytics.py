@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from datetime import date
 
 PLATFORMS = {
@@ -39,6 +40,8 @@ def normalize_analytics_records(records: object) -> list[dict]:
             raise ValueError(f"records[{index}].platform is unsupported")
         published_date = str(raw.get("date", raw.get("published_date", ""))).strip()
         try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", published_date):
+                raise ValueError("date format")
             date.fromisoformat(published_date)
         except ValueError as exc:
             raise ValueError(f"records[{index}].date must use YYYY-MM-DD") from exc
