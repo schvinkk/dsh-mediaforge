@@ -32,3 +32,14 @@
 #analytics-import-json{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.82rem}
 @media(max-width:760px){.analytics-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.analytics-filter-row{grid-template-columns:1fr}}
+
+
+.performance-report {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+.performance-report h4, .performance-report h5 { margin: 0; }
+.performance-report .panel-head { align-items: center; }
+.performance-report .analytics-results { margin-top: 12px; }
+.performance-report .hint { margin-top: 10px; }
