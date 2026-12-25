@@ -5,6 +5,7 @@ import sqlite3
 import json
 import threading
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
@@ -140,6 +141,20 @@ CREATE INDEX IF NOT EXISTS idx_creator_analytics_date
     ON creator_analytics(platform, published_date DESC, metric_name);
 CREATE INDEX IF NOT EXISTS idx_creator_analytics_account
     ON creator_analytics(platform, account_label, published_date DESC);
+CREATE TABLE IF NOT EXISTS calendar_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    scheduled_at TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK (status IN ('planned','ready','published','cancelled')),
+    notes TEXT NOT NULL DEFAULT '',
+    topic_id INTEGER REFERENCES topic_candidates(id) ON DELETE SET NULL,
+    draft_id INTEGER REFERENCES drafts(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_schedule ON calendar_entries(scheduled_at,status);
 """
 
 
@@ -623,6 +638,129 @@ class Database:
         params.append(limit)
         with self.connection() as conn:
             return [dict(row) for row in conn.execute(query, params)]
+
+    @staticmethod
+    def _normalize_calendar_entry(values: dict) -> dict:
+        title = values.get("title", "")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("title is required")
+        title = title.strip()[:300]
+
+        scheduled_at = values.get("scheduled_at", "")
+        if not isinstance(scheduled_at, str) or not scheduled_at.strip():
+            raise ValueError("scheduled_at is required")
+        try:
+            parsed = datetime.fromisoformat(scheduled_at.strip().replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("scheduled_at must be a valid ISO 8601 datetime") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("scheduled_at must include a timezone offset")
+        scheduled_at = parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+        platform = values.get("platform", "")
+        if not isinstance(platform, str):
+            raise ValueError("platform must be a string")
+        platform = platform.strip().lower()
+        if platform not in {"", "wechat", "xiaohongshu", "douyin", "weibo", "baijiahao", "zhihu", "toutiao"}:
+            raise ValueError("Unsupported calendar platform")
+
+        status = values.get("status", "planned")
+        if status not in {"planned", "ready", "published", "cancelled"}:
+            raise ValueError("status must be planned, ready, published or cancelled")
+
+        notes = values.get("notes", "")
+        if not isinstance(notes, str):
+            raise ValueError("notes must be a string")
+        notes = notes.strip()[:3000]
+
+        related = {}
+        for field in ("topic_id", "draft_id"):
+            value = values.get(field)
+            if value in (None, ""):
+                related[field] = None
+            else:
+                try:
+                    related[field] = int(value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(field + " must be an integer") from exc
+                if related[field] <= 0:
+                    raise ValueError(field + " must be a positive integer")
+        return {
+            "title": title, "scheduled_at": scheduled_at, "platform": platform,
+            "status": status, "notes": notes,
+            "topic_id": related["topic_id"], "draft_id": related["draft_id"],
+        }
+
+    def create_calendar_entry(self, values: dict) -> dict:
+        normalized = self._normalize_calendar_entry(values)
+        with self.connection() as conn:
+            try:
+                cur = conn.execute(
+                    """INSERT INTO calendar_entries
+                       (title,scheduled_at,platform,status,notes,topic_id,draft_id)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    tuple(normalized[field] for field in (
+                        "title", "scheduled_at", "platform", "status", "notes", "topic_id", "draft_id"
+                    )),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("Linked topic_id or draft_id does not exist") from exc
+            row = conn.execute("SELECT * FROM calendar_entries WHERE id=?", (cur.lastrowid,)).fetchone()
+            return dict(row)
+
+    def list_calendar_entries(self, *, start_date: str | None = None,
+                              end_date: str | None = None,
+                              platform: str | None = None,
+                              status: str | None = None,
+                              limit: int = 300) -> list[dict]:
+        limit = max(1, min(int(limit), 1000))
+        clauses, params = [], []
+        for field, value in (("start_date", start_date), ("end_date", end_date),
+                             ("platform", platform), ("status", status)):
+            if value is None:
+                continue
+            if field == "start_date":
+                clauses.append("substr(scheduled_at,1,10)>=?")
+            elif field == "end_date":
+                clauses.append("substr(scheduled_at,1,10)<=?")
+            else:
+                clauses.append(field + "=?")
+            params.append(value)
+        query = "SELECT * FROM calendar_entries"
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        query += " ORDER BY scheduled_at ASC,id ASC LIMIT ?"
+        params.append(limit)
+        with self.connection() as conn:
+            return [dict(row) for row in conn.execute(query, params)]
+
+    def update_calendar_entry(self, entry_id: int, values: dict) -> dict | None:
+        allowed = {"title", "scheduled_at", "platform", "status", "notes", "topic_id", "draft_id"}
+        if not isinstance(values, dict) or not values or set(values) - allowed:
+            raise ValueError("Provide one or more supported calendar fields")
+        with self.connection() as conn:
+            row = conn.execute("SELECT * FROM calendar_entries WHERE id=?", (entry_id,)).fetchone()
+            if row is None:
+                return None
+            merged = {**dict(row), **values}
+            normalized = self._normalize_calendar_entry(merged)
+            try:
+                conn.execute(
+                    """UPDATE calendar_entries SET title=?,scheduled_at=?,platform=?,status=?,
+                       notes=?,topic_id=?,draft_id=?,updated_at=? WHERE id=?""",
+                    tuple(normalized[field] for field in (
+                        "title", "scheduled_at", "platform", "status", "notes", "topic_id", "draft_id"
+                    )) + (datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), entry_id),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("Linked topic_id or draft_id does not exist") from exc
+            updated = conn.execute("SELECT * FROM calendar_entries WHERE id=?", (entry_id,)).fetchone()
+            return dict(updated)
+
+    def delete_calendar_entry(self, entry_id: int) -> bool:
+        with self.connection() as conn:
+            cur = conn.execute("DELETE FROM calendar_entries WHERE id=?", (entry_id,))
+            return cur.rowcount > 0
 
     def export_creator_articles(self, limit: int = 500) -> list[dict]:
         limit = max(1, min(int(limit), 100))
