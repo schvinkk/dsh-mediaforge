@@ -7,7 +7,7 @@ services:
     plan: starter
     region: oregon
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/health
+    healthCheckPath: /healthz
     disk:
       name: mediaforge-data
       mountPath: /data
