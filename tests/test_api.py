@@ -62,6 +62,13 @@ class APIServerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as ctx:
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 400)
+    def test_platform_integrations_endpoint_discloses_unimplemented_connectors(self):
+        _, result = self.request_json("/api/integrations")
+        integrations = {item["id"]: item for item in result["integrations"]}
+        self.assertEqual(len(integrations), 7)
+        self.assertTrue(all(item["connector_status"] == "not_implemented" for item in integrations.values()))
+        self.assertIn("不代表账号已连接", result["notice"])
+        self.assertEqual(integrations["toutiao"]["publish"], "video_only_documented")
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"
