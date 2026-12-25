@@ -358,6 +358,48 @@ $("#sync-all")?.addEventListener("click", async event => {
   } catch (error) { message(error.message, true); }
   finally { button.disabled = false; }
 });
+$("#content-review-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const output = $("#content-review-result");
+  button.disabled = true;
+  output.textContent = "正在检查内容…";
+  try {
+    const result = await api("/api/content/diagnose", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("#review-title").value,
+        body: $("#review-body").value,
+        platform: $("#review-platform").value,
+        source_urls: $("#review-sources").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+      })
+    });
+    const heading = document.createElement("b");
+    heading.textContent = `检查完成：${result.summary.issue_count} 项提示（${result.summary.warnings} 项警告，${result.summary.review_items} 项待核验，${result.summary.info} 项建议）`;
+    const list = document.createElement("div");
+    list.className = "review-issues";
+    if (!result.issues.length) {
+      const clean = document.createElement("p");
+      clean.textContent = "没有触发当前规则检查项。仍建议人工核对事实、版权和平台要求。";
+      list.append(clean);
+    }
+    for (const issue of result.issues) {
+      const item = document.createElement("section");
+      item.className = "review-issue " + issue.severity;
+      const title = document.createElement("strong"); title.textContent = `${issue.severity.toUpperCase()} · ${issue.message}`;
+      item.append(title);
+      if (issue.evidence) { const evidence = document.createElement("p"); evidence.textContent = "命中内容：" + issue.evidence; item.append(evidence); }
+      if (issue.recommendation) { const advice = document.createElement("p"); advice.textContent = "建议：" + issue.recommendation; item.append(advice); }
+      list.append(item);
+    }
+    const limits = document.createElement("small");
+    limits.textContent = result.limitations.join(" ");
+    output.replaceChildren(heading, list, limits);
+    output.classList.remove("muted");
+  } catch (error) { output.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 api("/api/health").then(data => {
   const el = $("#health");
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";
