@@ -48,6 +48,27 @@ class ArticleLibraryTests(unittest.TestCase):
         self.assertIn("frequent_terms", result)
         self.assertIn("notice", result)
 
+    def test_json_export_can_be_imported_without_losing_article_fields(self):
+        self.library.import_articles([{
+            "title": "Archive article",
+            "content": "# 标题\\n\\n保留正文与段落。",
+            "source_url": "https://example.org/archive",
+            "platform": "wechat",
+        }])
+        exported = self.db.export_creator_articles()
+        target_db = Database(":memory:")
+        target_library = ArticleLibrary(target_db)
+
+        result = target_library.import_articles(exported)
+        imported = target_db.export_creator_articles()
+
+        self.assertEqual(result["inserted"], 1)
+        self.assertEqual(imported[0]["title"], "Archive article")
+        self.assertEqual(imported[0]["content_text"], "标题\\n\\n保留正文与段落。")
+        self.assertEqual(imported[0]["source_url"], "https://example.org/archive")
+        self.assertEqual(imported[0]["platform"], "wechat")
+        self.assertEqual(target_library.import_articles(exported)["duplicates"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
