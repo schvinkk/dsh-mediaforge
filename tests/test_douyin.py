@@ -130,7 +130,7 @@ class DouyinConnectorTests(unittest.TestCase):
             scopes=["user_info", "video.create.bind"],
             access_token="image-access-token", refresh_token="refresh",
         )
-        png = b"\\x89PNG\\r\\n\\x1a\\n" + b"valid-image-payload"
+        png = b"\x89PNG\r\n\x1a\n" + b"valid-image-payload"
         opener = FakeOpener([{
             "data": {"error_code": 0, "image": {"image_id": "uploaded-image-id", "width": 640, "height": 480}},
             "extra": {"error_code": 0},
