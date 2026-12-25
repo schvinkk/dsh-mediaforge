@@ -519,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
                         account_id, text_value, image_ids, private_status,
                     )
                 except DouyinError as exc:
-                    status = "unknown" if exc.error_code is None else "failed"
+                    status = "unknown" if exc.outcome_unknown else "failed"
                     repository.update_submission(
                         submission["id"], status, error_code=exc.error_code,
                     )
