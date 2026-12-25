@@ -1,6 +1,9 @@
 const $ = (selector) => document.querySelector(selector);
 let platformProfiles = [];
 let itemQuery = "";
+let douyinUploadedImages = new Map();
+let douyinPendingIdempotencyKey = null;
+let douyinPublishOutcomeUnknown = false;
 const message = (text, isError = false) => {
   const el = $("#source-message");
   if (el) { el.textContent = text; el.className = isError ? "message error" : "message"; }
@@ -8,7 +11,7 @@ const message = (text, isError = false) => {
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok) { const error = new Error(data.error || `HTTP ${response.status}`); error.status = response.status; error.data = data; throw error; }
   return data;
 }
 function safeText(value) { return String(value ?? ""); }
@@ -226,6 +229,37 @@ async function loadIntegrations() {
   });
   root.replaceChildren(...cards);
 }
+async function loadDouyinPublicationHistory(accountId) {
+  const root = $("#douyin-publication-history");
+  const form = $("#douyin-publish-form");
+  if (!root || !accountId) return;
+  try {
+    const data = await api("/api/accounts/" + accountId + "/publications");
+    const rows = data.submissions || [];
+    douyinPublishOutcomeUnknown = rows.some(item => item.status === "unknown" || item.status === "submitting");
+    const controls = ["#douyin-publish-account", "#douyin-publish-text", "#douyin-image-files", "#douyin-upload-images", "#douyin-private-status", "#douyin-publish-submit"];
+    for (const selector of controls) {
+      const element = $(selector); if (element) element.disabled = douyinPublishOutcomeUnknown;
+    }
+    if (douyinPublishOutcomeUnknown) {
+      $("#douyin-publication-message").textContent = "存在结果未确定的投稿请求。请先到抖音创作中心核对，不要重复提交或创建新的发布请求。";
+    }
+    if (!rows.length) {
+      root.innerHTML = '<span class="muted">暂无投稿记录。</span>';
+      return;
+    }
+    const labels = { submitting: "提交处理中", submitted_for_review: "已提交，待平台审核", unknown: "结果待核对", failed: "提交失败" };
+    root.replaceChildren(...rows.map(item => {
+      const row = document.createElement("div"); row.className = "publication-history-row";
+      const title = document.createElement("b"); title.textContent = "投稿 #" + item.id + " · " + (labels[item.status] || item.status);
+      const meta = document.createElement("small");
+      meta.textContent = [item.provider_item_id ? "item_id: " + item.provider_item_id : "", item.provider_video_id ? "video_id: " + item.provider_video_id : "", item.created_at].filter(Boolean).join(" · ");
+      row.append(title, meta); return row;
+    }));
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
 async function loadAccounts() {
   const button = $("#douyin-connect");
   const messageEl = $("#account-message");
@@ -244,8 +278,24 @@ async function loadAccounts() {
     } else {
       messageEl.textContent = "抖音授权会跳转至官方页面；当前仅请求配置的最小权限。";
     }
+    const publishAccounts = data.accounts.filter(account => account.provider === "douyin" && account.status === "connected" && (account.scopes || []).includes("video.create.bind"));
+    const publishForm = $("#douyin-publish-form");
+    const accountSelect = $("#douyin-publish-account");
+    if (publishForm) publishForm.hidden = publishAccounts.length === 0;
+    if (accountSelect) {
+      const previous = accountSelect.value;
+      accountSelect.replaceChildren(...publishAccounts.map(account => {
+        const option = document.createElement("option"); option.value = String(account.id);
+        option.textContent = safeText(account.display_name || account.platform_account_id); return option;
+      }));
+      if (publishAccounts.some(account => String(account.id) === previous)) accountSelect.value = previous;
+    }
+    if (!publishAccounts.length && data.accounts.some(account => account.provider === "douyin")) {
+      messageEl.textContent = "抖音账号已连接，但未授予 video.create.bind。需先在开放平台申请该能力，并将 MEDIAFORGE_DOUYIN_SCOPES 加入 video.create.bind 后重新授权。";
+    }
     if (!data.accounts.length) {
       root.innerHTML = '<span class="muted">暂无已连接账号。</span>';
+      const publishForm = $("#douyin-publish-form"); if (publishForm) publishForm.hidden = true;
       return;
     }
     root.replaceChildren(...data.accounts.map(account => {
@@ -282,6 +332,12 @@ async function loadAccounts() {
       actions.append(disconnect);
       row.append(info, actions); return row;
     }));
+    if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+    else {
+      douyinPublishOutcomeUnknown = false;
+      douyinUploadedImages.clear();
+      const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
+    }
   } catch (error) {
     if (button) button.disabled = true;
     messageEl.textContent = error.message;
@@ -526,6 +582,130 @@ const douyinResult = new URLSearchParams(window.location.search).get("douyin");
 if (douyinResult === "connected") $("#account-message").textContent = "抖音账号授权完成，正在同步账号信息…";
 if (douyinResult === "cancelled") $("#account-message").textContent = "你已取消抖音授权。";
 if (douyinResult) window.history.replaceState({}, "", window.location.pathname);
+function renderDouyinUploadedImages() {
+  const root = $("#douyin-uploaded-images");
+  if (!root) return;
+  if (!douyinUploadedImages.size) {
+    root.textContent = "尚未上传图片。";
+    return;
+  }
+  root.replaceChildren(...Array.from(douyinUploadedImages.entries()).map(([fileKey, imageId]) => {
+    const row = document.createElement("small");
+    row.textContent = fileKey.split("|")[0] + " · 已上传";
+    return row;
+  }));
+  const submit = $("#douyin-publish-submit");
+  if (submit) submit.disabled = douyinPublishOutcomeUnknown || douyinUploadedImages.size < 1;
+}
+$("#douyin-publish-account")?.addEventListener("change", async () => {
+  if (douyinPublishOutcomeUnknown) return;
+  douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
+  renderDouyinUploadedImages();
+  await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
+});
+$("#douyin-image-files")?.addEventListener("change", () => {
+  if (douyinPublishOutcomeUnknown) return;
+  douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
+  renderDouyinUploadedImages();
+  $("#douyin-upload-status").textContent = "文件已更换，请上传图片。";
+});
+$("#douyin-upload-images")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const accountId = $("#douyin-publish-account").value;
+  const files = Array.from($("#douyin-image-files").files || []);
+  if (douyinPublishOutcomeUnknown) return;
+  if (!accountId || files.length < 1 || files.length > 30) {
+    $("#douyin-upload-status").textContent = "请选择 1–30 张图片和一个已授权账号。";
+    return;
+  }
+  if (files.some(file => file.size <= 0 || file.size > 20 * 1024 * 1024)
+      || files.reduce((total, file) => total + file.size, 0) > 100 * 1024 * 1024
+      || files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
+    $("#douyin-upload-status").textContent = "仅支持 JPEG/PNG/WebP；单张不超过 20 MiB，本批总量不超过 100 MiB。";
+    return;
+  }
+  button.disabled = true;
+  try {
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      const key = file.name + "|" + file.size + "|" + file.lastModified;
+      if (douyinUploadedImages.has(key)) continue;
+      $("#douyin-upload-status").textContent = "正在上传第 " + (index + 1) + "/" + files.length + " 张图片…";
+      const response = await fetch("/api/accounts/" + accountId + "/douyin/images", {
+        method: "POST",
+        headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+        body: file
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || ("图片上传失败：HTTP " + response.status));
+      douyinUploadedImages.set(key, result.media.provider_image_id);
+      renderDouyinUploadedImages();
+    }
+    $("#douyin-upload-status").textContent = "已上传 " + douyinUploadedImages.size + " 张图片；现在可以预览并确认投稿。";
+  } catch (error) {
+    $("#douyin-upload-status").textContent = error.message + "；已成功上传的图片已保留，可再次点击继续。";
+  } finally {
+    button.disabled = douyinPublishOutcomeUnknown;
+    const submit = $("#douyin-publish-submit");
+    if (submit) submit.disabled = douyinPublishOutcomeUnknown || douyinUploadedImages.size < 1;
+  }
+});
+$("#douyin-publish-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (douyinPublishOutcomeUnknown) return;
+  const accountId = $("#douyin-publish-account").value;
+  const textValue = $("#douyin-publish-text").value.trim();
+  const imageIds = Array.from(douyinUploadedImages.values());
+  const privateStatus = Number($("#douyin-private-status").value);
+  if (!accountId || !textValue || textValue.length > 1000 || imageIds.length < 1 || imageIds.length > 30) {
+    $("#douyin-publication-message").textContent = "请填写 1–1000 字正文，并上传 1–30 张图片。";
+    return;
+  }
+  const visibility = privateStatus === 0 ? "公开可见" : privateStatus === 2 ? "好友可见" : "仅自己可见";
+  const fileNames = Array.from(douyinUploadedImages.keys()).map(key => key.split("|")[0]).join("、");
+  const preview = "即将向抖音提交图文：\n\n账号：" + $("#douyin-publish-account").selectedOptions[0].textContent
+    + "\n可见范围：" + visibility + "\n图片：" + imageIds.length + " 张（" + fileNames + "）\n\n正文：\n" + textValue
+    + "\n\n提交后将进入抖音审核；审核期间通常仅自己可见，不代表已公开发布。确认继续？";
+  if (!window.confirm(preview)) return;
+  if (!douyinPendingIdempotencyKey) douyinPendingIdempotencyKey = window.crypto.randomUUID();
+  const button = $("#douyin-publish-submit");
+  button.disabled = true;
+  $("#douyin-publication-message").textContent = "正在提交抖音审核…";
+  try {
+    const result = await api("/api/accounts/" + accountId + "/douyin/publish-image-text", {
+      method: "POST",
+      body: JSON.stringify({
+        confirm_publish: true,
+        idempotency_key: douyinPendingIdempotencyKey,
+        text: textValue,
+        image_ids: imageIds,
+        private_status: privateStatus
+      })
+    });
+    douyinPendingIdempotencyKey = null;
+    douyinPublishOutcomeUnknown = false;
+    $("#douyin-publication-message").textContent = result.notice
+      + (result.submission?.provider_item_id ? " 投稿编号：" + result.submission.provider_item_id : "");
+    await loadDouyinPublicationHistory(Number(accountId));
+  } catch (error) {
+    if (error.data?.status === "failed") {
+      douyinPendingIdempotencyKey = null;
+      douyinPublishOutcomeUnknown = false;
+    } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
+      douyinPublishOutcomeUnknown = true;
+      $("#douyin-publication-message").textContent = "提交结果暂不确定。请先核对抖音创作中心，系统已锁定本次请求，避免重复投稿。";
+      await loadDouyinPublicationHistory(Number(accountId));
+    } else {
+      douyinPendingIdempotencyKey = null;
+      $("#douyin-publication-message").textContent = error.message;
+    }
+  } finally {
+    button.disabled = douyinPublishOutcomeUnknown || douyinUploadedImages.size < 1;
+  }
+});
+$("#douyin-refresh-history")?.addEventListener("click", async () => {
+  await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
+});
 api("/api/health").then(data => {
   const el = $("#health");
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";
