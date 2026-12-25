@@ -11,10 +11,9 @@ def _plain(value: object) -> str:
 
 def _markdown(value: object) -> str:
     text = escape(_plain(value), quote=False)
-    for char in ("\\\\", "|", "[", "]", "*", "_", "`", "#"):
-        text = text.replace(char, "\\\\" + char)
+    for char in (chr(92), '|', '[', ']', '*', '_', chr(96), '#'):
+        text = text.replace(char, chr(92) + char)
     return text
-
 
 def _source_link(evidence: dict) -> str:
     title = _markdown(evidence.get("title") or evidence.get("source_name") or "来源")
@@ -29,9 +28,8 @@ def _source_link(evidence: dict) -> str:
 
 
 def _quote_block(quote: object) -> list[str]:
-    text = str(quote or "").replace("\\r\\n", "\\n").replace("\\r", "\\n")
-    return ["> " + _markdown(line) for line in text.split("\\n")]
-
+    text = str(quote or '').replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
+    return ['> ' + _markdown(line) for line in text.split(chr(10))]
 
 def research_analysis_to_markdown(record: dict) -> str:
     analysis = record.get("analysis") or {}
