@@ -44,7 +44,7 @@ class APIServerTests(unittest.TestCase):
     def test_content_diagnosis_endpoint_returns_explainable_issues(self):
         status, result = self.request_json("/api/content/diagnose", {
             "title": "史上最强 AI 工具",
-            "body": "2026年12月发布，效率提升 300%。\\n\\n来源：https://example.org/report",
+            "body": "2026年12月发布，效率提升 300%。\n\n来源：https://example.org/report",
             "platform": "wechat",
             "source_urls": ["https://example.org/report"],
         })
@@ -264,7 +264,7 @@ class APIServerTests(unittest.TestCase):
         topic_id = db.list_topics()[0]["id"]
         fake_client = SimpleNamespace(config=SimpleNamespace(model="mock-model"))
         with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
-             patch("mediaforge.__main__.generate_article_draft", return_value="# Draft title\\n\\nDraft body"):
+             patch("mediaforge.__main__.generate_article_draft", return_value="# Draft title\n\nDraft body"):
             status, result = self.request_json("/api/drafts/generate", {"topic_id": topic_id})
         self.assertEqual(status, 201)
         self.assertEqual(result["draft"]["model"], "mock-model")
@@ -285,7 +285,7 @@ class APIServerTests(unittest.TestCase):
         with urlopen(self.base + f"/api/draft-variants/{variant_id}/export", timeout=3) as response:
             self.assertIn("Xiaohongshu card copy", response.read().decode())
         with patch("mediaforge.__main__.OpenAICompatibleClient", return_value=fake_client), \
-             patch("mediaforge.__main__.generate_platform_variant", return_value="## WeChat heading\\n\\nBody"):
+             patch("mediaforge.__main__.generate_platform_variant", return_value="## WeChat heading\n\nBody"):
             _, wechat_variant = self.request_json(
                 f"/api/drafts/{result['draft']['id']}/variants", {"platform": "wechat"})
         with urlopen(self.base + f"/api/draft-variants/{wechat_variant['variant']['id']}/export?format=html", timeout=3) as response:
@@ -294,7 +294,7 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("<h2", html_export)
         draft_id = result["draft"]["id"]
         update_req = Request(self.base + f"/api/drafts/{draft_id}",
-            data=json.dumps({"title": "Edited title", "body_markdown": "# Edited\\nUpdated body"}).encode(),
+            data=json.dumps({"title": "Edited title", "body_markdown": "# Edited\nUpdated body"}).encode(),
             headers={"Content-Type": "application/json"}, method="PUT")
         with urlopen(update_req, timeout=3) as response:
             updated = json.loads(response.read().decode())
