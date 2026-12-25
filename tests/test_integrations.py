@@ -4,7 +4,7 @@ from mediaforge.integrations import get_platform_integration, list_platform_inte
 
 
 class PlatformIntegrationCatalogTests(unittest.TestCase):
-    def test_catalog_covers_all_current_output_platforms_without_claiming_live_connectors(self):
+    def test_catalog_distinguishes_implemented_and_unimplemented_connectors(self):
         integrations = list_platform_integrations()
         self.assertEqual(
             {item["id"] for item in integrations},
