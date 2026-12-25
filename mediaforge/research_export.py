@@ -1,6 +1,7 @@
 """Markdown export for saved, source-grounded AI research analyses."""
 from __future__ import annotations
 
+from html import escape
 from urllib.parse import quote, urlsplit
 
 
@@ -9,7 +10,7 @@ def _plain(value: object) -> str:
 
 
 def _markdown(value: object) -> str:
-    text = _plain(value)
+    text = escape(_plain(value), quote=False)
     for char in ("\\\\", "|", "[", "]", "*", "_", "`", "#"):
         text = text.replace(char, "\\\\" + char)
     return text
@@ -28,8 +29,8 @@ def _source_link(evidence: dict) -> str:
 
 
 def _quote_block(quote: object) -> list[str]:
-    text = str(quote or "").replace("\r\n", "\n").replace("\r", "\n")
-    return ["> " + line for line in text.split("\n")]
+    text = str(quote or "").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    return ["> " + _markdown(line) for line in text.split("\\n")]
 
 
 def research_analysis_to_markdown(record: dict) -> str:
