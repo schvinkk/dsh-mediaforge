@@ -466,14 +466,14 @@ class Handler(BaseHTTPRequestHandler):
                 submission_id = int(parts[4])
                 repository = AccountRepository(self.server.service.db)
                 account = repository.get_account(account_id)
-                if account is None or account.get("provider") != "douyin":
-                    return self._json(404, {"error": "Douyin account not found"})
+                if account is None or account.get("provider") not in {"douyin", "wechat_official_account"}:
+                    return self._json(404, {"error": "Connected publishing account not found"})
                 resolved = repository.resolve_submission_not_published(account_id, submission_id)
                 if resolved is None:
                     return self._json(409, {"error": "Submission is not in an uncertain state or does not belong to this account"})
                 return self._json(200, {
                     "submission": resolved,
-                    "notice": "已记录你确认该投稿未出现在抖音创作中心；现在可以重新发起投稿。",
+                    "notice": "已记录你确认该投稿未出现在平台后台；现在可以重新发起投稿。",
                 })
             if path == "/api/accounts/wechat/connect":
                 if not os.environ.get(TokenVault.ENV_KEY):
