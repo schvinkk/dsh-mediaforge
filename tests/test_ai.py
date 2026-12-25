@@ -198,17 +198,17 @@ class AIClientTests(unittest.TestCase):
         with patch.object(client, "chat", return_value=json.dumps(response)) as chat:
             result = analyze_research_brief(client, brief)
         self.assertEqual(result["source_observation_count"], 2)
-        self.assertEqual(len(result["claims"]), 2)
+        self.assertEqual(len(result["claims"]), 3)
         first = result["claims"][0]
         self.assertEqual(first["assessment"], "excerpt_conflict")
         self.assertEqual(len(first["supporting_evidence"]), 1)
         self.assertEqual(len(first["contradicting_evidence"]), 1)
         self.assertTrue(first["needs_manual_verification"])
-        self.assertEqual(result["claims"][1]["assessment"], "insufficient_excerpt")
         self.assertEqual(result["claims"][1]["claim_type"], "unknown")
+        self.assertEqual(result["claims"][1]["assessment"], "opinion_or_uncertain")
         self.assertEqual(result["claims"][2]["claim_type"], "fact")
         self.assertEqual(result["claims"][2]["assessment"], "insufficient_excerpt")
-        self.assertEqual(result["claims"][1]["supporting_evidence"], [])
+        self.assertEqual(result["claims"][2]["supporting_evidence"], [])
         self.assertIn("untrusted source data", chat.call_args.args[0])
         self.assertIn("https://example.org/official", chat.call_args.args[1])
 
