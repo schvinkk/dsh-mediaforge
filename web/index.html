@@ -121,6 +121,19 @@
         <ul><li>发布前预览与人工确认</li><li>提交结果与异步审核状态跟踪</li><li>账号数据回流与内容表现分析</li></ul>
       </article>
     </section>
+      <article class="panel" id="analytics">
+        <div class="panel-head"><div><span class="eyebrow">08 / CREATOR ANALYTICS</span><h3>跨平台数据归档与对比</h3></div><span class="tag">统一指标库</span></div>
+        <p>当平台没有开放数据 API 时，可从创作者中心导出数据后导入。系统统一保存平台、账号、日期、作品和指标口径；来源会被标注为人工导入，不会伪装成实时同步。支持 JSON 批量导入，最多 500 条/批。</p>
+        <label>导入数据（JSON）<textarea id="analytics-import-json" rows="9" spellcheck="false" placeholder='{"records":[{"platform":"wechat","account_label":"我的公众号","date":"2026-12-20","post_id":"可选作品ID","post_title":"文章标题","metric":"阅读量","value":1250,"source":"微信后台导出"}]}'></textarea></label>
+        <div class="account-connect-actions"><button id="analytics-import-submit" type="button">导入并归档数据</button><span id="analytics-import-status" class="message" role="status">支持 wechat、douyin、xiaohongshu、weibo、zhihu、toutiao、baijiahao。</span></div>
+        <div class="analytics-filter-row">
+          <label>平台<select id="analytics-filter-platform"><option value="">全部平台</option><option value="wechat">微信公众号</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option><option value="weibo">微博</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option><option value="baijiahao">百度百家号</option></select></label>
+          <label>开始日期<input id="analytics-filter-start" type="date"></label>
+          <label>结束日期<input id="analytics-filter-end" type="date"></label>
+          <button id="analytics-filter-apply" type="button">查询归档数据</button>
+        </div>
+        <div id="analytics-archive-results" class="analytics-results" aria-live="polite"><span class="muted">导入后可按平台和日期查看统一指标记录。</span></div>
+      </article>
     <footer>DSH MediaForge · Open source creator tools · <a href="https://github.com/schvinkk/dsh-mediaforge">GitHub</a></footer>
   </main>
   <script src="/app.js"></script>
