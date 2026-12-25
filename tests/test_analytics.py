@@ -23,6 +23,13 @@ class NormalizedAnalyticsTests(unittest.TestCase):
         b = normalize_analytics_records([record])[0]
         self.assertEqual(a["record_hash"], b["record_hash"])
 
+    def test_date_requires_extended_iso_calendar_format(self):
+        with self.assertRaises(ValueError):
+            normalize_analytics_records([{
+                "platform": "wechat", "date": "20261220",
+                "metric": "views", "value": 1,
+            }])
+
     def test_import_is_bounded_and_rejects_non_finite_values(self):
         with self.assertRaises(ValueError):
             normalize_analytics_records([])
