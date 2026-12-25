@@ -89,7 +89,7 @@ def create_oauth_transaction(*, redirect_uri: str, allowed_redirect_uris: list[s
 class AccountRepository:
     """SQLite account metadata and encrypted token repository."""
 
-    def __init__(self, database, vault: TokenVault):
+    def __init__(self, database, vault: TokenVault | None = None):
         self.db = database
         self.vault = vault
         with self.db.connection() as conn:
@@ -129,7 +129,9 @@ class AccountRepository:
     def save_oauth_transaction(self, provider: str, transaction: dict) -> None:
         if not provider or len(provider) > 40:
             raise ValueError("Invalid OAuth provider")
-        if self.vault is None:\n            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")\n        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
+        if self.vault is None:\n            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")\n        if self.vault is None:
+            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")
+        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
         with self.db.connection() as conn:
             conn.execute("DELETE FROM oauth_transactions WHERE expires_at < ?", (int(time.time()),))
             conn.execute(
@@ -137,7 +139,7 @@ class AccountRepository:
                    (state_hash,provider,redirect_uri,code_verifier_ciphertext,expires_at,created_at)
                    VALUES(?,?,?,?,?,?)""",
                 (transaction["state_hash"], provider, transaction["redirect_uri"],
-                 encrypted_verifier, transaction["expires_at"], transaction["expires_at"] - 600),
+                 encrypted_verifier, transaction["expires_at"], transaction["created_at"]),
             )
 
     def consume_oauth_transaction(self, state: str, provider: str, *, now: int | None = None) -> dict | None:
@@ -174,6 +176,8 @@ class AccountRepository:
             raise ValueError("Provider and platform account id are required")
         if not isinstance(scopes, list) or any(not isinstance(s, str) for s in scopes):
             raise ValueError("Scopes must be a list of strings")
+        if self.vault is None:
+            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before storing account tokens")
         access = self.vault.encrypt(access_token)
         refresh = self.vault.encrypt(refresh_token) if refresh_token else None
         with self.db.connection() as conn:
@@ -232,6 +236,8 @@ class AccountRepository:
             ).fetchone()
             if row is None:
                 return None
+            if self.vault is None:
+                raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY to access account tokens")
             return {
                 "access_token": self.vault.decrypt(row["access_token_ciphertext"]),
                 "refresh_token": self.vault.decrypt(row["refresh_token_ciphertext"])
