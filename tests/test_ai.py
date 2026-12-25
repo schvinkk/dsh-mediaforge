@@ -104,11 +104,13 @@ class AIClientTests(unittest.TestCase):
             "confidence": "medium", "caveats": ["Small sample"],
         }
         with patch.object(client, "chat", return_value=json.dumps(response)) as chat:
-            suggestion = analyze_creator_profile(client, articles)
+            suggestion = analyze_creator_profile(client, articles, {"voice": {"first_person_mentions_per_1000_chars": 2.5}})
         self.assertEqual(suggestion["niche"], "AI productivity")
         self.assertEqual(suggestion["keywords"], ["AI", "workflow"])
         self.assertIn("AI tools", chat.call_args.args[1])
         self.assertIn("sensitive personal attributes", chat.call_args.args[0])
+        self.assertIn("first_person_mentions_per_1000_chars", chat.call_args.args[1])
+        self.assertIn("2.5", chat.call_args.args[1])
 
     def test_profile_analysis_rejects_invalid_json(self):
         client = OpenAICompatibleClient(AIConfig(
