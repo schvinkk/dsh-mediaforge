@@ -64,6 +64,7 @@ class ArticleLibraryTests(unittest.TestCase):
         result = self.library.analyze()
         signature = result["style_signature"]
         self.assertEqual(signature["sample_count"], 2)
+        self.assertEqual(self.library.analyze(limit=1)["sample_count"], 1)
         self.assertEqual(signature["article_characters"]["count"], 2)
         self.assertGreater(signature["paragraph_characters"]["average"], 0)
         self.assertGreater(signature["sentence_characters"]["average"], 0)
