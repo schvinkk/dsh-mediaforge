@@ -33,6 +33,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 - [x] Initial OpenAI-compatible model interface with environment-only credentials and secret-safe status/errors.
 - [x] Topic-based AI draft generation from source-grounded research briefs.
+- [x] Optional evidence-assisted AI drafts that consume the latest saved analysis for the same topic and retain its research_analysis_id for provenance.
 - [ ] Additional provider-specific adapters for non-compatible APIs.
 - [x] Rule-generated research briefs with source links, evidence status and verification checklist.
 - [x] Initial opt-in AI claim/evidence organizer with locally validated exact quotes, supporting/contradicting excerpts, unresolved questions and manual-verification flags; versioned local history records model/time/source/claim counts and supports Markdown export; not independent fact verification.
