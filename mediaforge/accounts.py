@@ -35,7 +35,7 @@ class TokenVault:
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         except ImportError as exc:
-            raise TokenVaultError("Install the integrations extra to enable encrypted account tokens") from exc
+            raise TokenVaultError("Install the project dependencies to enable encrypted account tokens") from exc
         self._aesgcm = AESGCM(key)
 
     @staticmethod
@@ -53,7 +53,7 @@ class TokenVault:
         if not isinstance(envelope, str) or not envelope.startswith("v1."):
             raise TokenVaultError("Unsupported encrypted token format")
         try:
-            raw = base64.urlsafe_b64decode(envelope[3:].encode("ascii"))
+            raw = base64.b64decode(envelope[3:].encode("ascii"), altchars=b"-_", validate=True)
             return self._aesgcm.decrypt(raw[:12], raw[12:], self.AAD).decode("utf-8")
         except Exception as exc:
             raise TokenVaultError("Token decryption failed; verify the encryption key and database backup") from exc
