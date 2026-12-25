@@ -35,7 +35,7 @@ PLATFORM_INTEGRATIONS = (
         "draft_create": "not_confirmed",
         "publish": "documented_application_permission_and_user_consent",
         "media_upload": "documented_permission_scoped",
-        "notes": "图文发布使用 video.create.bind；发布后可能审核，提交操作必须让用户明确感知。",
+        "notes": "MediaForge 已实现 OAuth 授权与昵称/open_id 基础资料读取；图文发布使用 video.create.bind，仍需应用权限、用户授权和逐次确认，当前发布适配器尚未实现。",
         "docs": [
             "https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management/douyin/create-image-text/create-image-text",
             "https://open.douyin.com/platform/resource/docs/openapi/video-management/douyin/create/create-video/",
