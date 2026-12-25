@@ -393,7 +393,18 @@ function renderDraft(draft, noticeText) {
     } catch (error) { $("#topic-message").textContent = error.message; }
     finally { variantButton.disabled = false; }
   });
-  controls.append(save, download, select, variantButton);
+  const scheduleDraft = document.createElement("button");
+  scheduleDraft.type = "button";
+  scheduleDraft.textContent = "安排草稿发布";
+  scheduleDraft.addEventListener("click", () => {
+    $("#calendar-title").value = title.value.trim() || draft.title;
+    $("#calendar-topic-id").value = draft.topic_id || "";
+    $("#calendar-draft-id").value = draft.id;
+    $("#calendar-platform").value = select.value || "";
+    $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("#calendar-scheduled-at").focus();
+  });
+  controls.append(save, download, select, variantButton, scheduleDraft);
   viewer.append(title, controls, body, note, output);
 }
 async function loadAIStatus() {
@@ -964,6 +975,7 @@ $("#calendar-form")?.addEventListener("submit", async event => {
         scheduled_at: scheduled.toISOString(),
         platform: $("#calendar-platform").value,
         topic_id: topicValue || null,
+        draft_id: $("#calendar-draft-id").value.trim() || null,
         notes: $("#calendar-notes").value
       })
     });
