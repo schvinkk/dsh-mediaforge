@@ -15,6 +15,7 @@ from mediaforge.ingestion import IngestionService
 from mediaforge.storage import Database
 from mediaforge.accounts import AccountRepository, TokenVault
 from mediaforge.wechat import WeChatError
+from mediaforge.topics import TopicEngine
 
 
 class APIServerTests(unittest.TestCase):
@@ -62,6 +63,55 @@ class APIServerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as missing:
             urlopen(self.base + "/api/publishing/checklist", timeout=3)
         self.assertEqual(missing.exception.code, 400)
+
+    def test_opt_in_ai_research_analysis_returns_only_locally_matched_quotes(self):
+        source = self.db.add_source("Official AI News", "https://example.org/feed.xml")
+        self.db.update_profile({"niche": "AI", "keywords": ["Agent"]})
+        self.db.save_items(source["id"], [{
+            "title": "Agent 工具发布更新",
+            "url": "https://example.org/story",
+            "canonical_url": "https://example.org/story",
+            "summary": "Agent 工具更新了任务编排能力。",
+            "author": "Editor",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:05:00Z",
+            "content_hash": "research-brief-api-test",
+        }])
+        TopicEngine(self.db).generate()
+        topic_id = self.db.list_topics()[0]["id"]
+        response = {
+            "claims": [{
+                "claim": "Agent 工具增加了任务编排能力。",
+                "claim_type": "fact",
+                "supporting_evidence": [{
+                    "evidence_key": "1:1",
+                    "quote": "更新了任务编排能力",
+                }],
+                "contradicting_evidence": [],
+                "caveat": "",
+            }],
+            "unresolved_questions": ["哪些用户可以使用？"],
+            "follow_up_checks": ["打开产品官方公告。"],
+        }
+        environment = {
+            "MEDIAFORGE_AI_BASE_URL": "https://ai.example/v1",
+            "MEDIAFORGE_AI_MODEL": "test-model",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            with patch("mediaforge.__main__.OpenAICompatibleClient.chat",
+                       return_value=json.dumps(response)):
+                status, result = self.request_json(
+                    f"/api/topics/{topic_id}/brief/analyze", {}
+                )
+        self.assertEqual(status, 200)
+        analysis = result["analysis"]
+        self.assertEqual(analysis["claims"][0]["assessment"], "excerpt_supports_single_source")
+        self.assertEqual(
+            analysis["claims"][0]["supporting_evidence"][0]["quote"],
+            "更新了任务编排能力",
+        )
+        self.assertTrue(analysis["claims"][0]["needs_manual_verification"])
+        self.assertIn("逐字匹配", result["notice"])
 
     def test_editorial_calendar_create_filter_update_and_delete(self):
         status, created = self.request_json("/api/calendar", {
