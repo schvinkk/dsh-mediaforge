@@ -21,7 +21,11 @@ PLATFORM_INTEGRATIONS = (
         "docs": [
             "https://developers.weixin.qq.com/doc/offiaccount/Draft_Box/Add_draft.html",
             "https://developers.weixin.qq.com/doc/offiaccount/Publish/Publish.html",
-            "https://developers.weixin.qq.com/doc/offiaccount/Analytics/Graphic_Analysis_Data_Interface.html",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleread",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleshare",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getbizsummary",\n            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticletotaldetail",
+            "https://developers.weixin.qq.com/doc/offiaccount/Analytics/Graphic_Analysis_Data_Interface.html",
+            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleread",
+            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleshare",
+            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getbizsummary",
+            "https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticletotaldetail",
         ],
     },
     {
