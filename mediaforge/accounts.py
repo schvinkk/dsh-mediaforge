@@ -153,6 +153,14 @@ class AccountRepository:
                 );
                 CREATE INDEX IF NOT EXISTS idx_publication_submissions_account
                     ON publication_submissions(account_id, created_at);
+                CREATE TABLE IF NOT EXISTS provider_credentials (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    account_id INTEGER NOT NULL,
+                    credential_name TEXT NOT NULL,
+                    encrypted_value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+                    UNIQUE(account_id, credential_name)
+                );
             """)
 
     def save_oauth_transaction(self, provider: str, transaction: dict) -> None:
@@ -321,6 +329,39 @@ class AccountRepository:
                 (status, account_id),
             )
             return cur.rowcount == 1
+
+    def save_provider_credential(self, account_id: int, credential_name: str, value: str) -> None:
+        if self.vault is None:
+            raise TokenVaultError("Token encryption key is required to store provider credentials")
+        if (not isinstance(credential_name, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", credential_name)
+                or not isinstance(value, str) or not value or len(value) > 4096):
+            raise ValueError("Invalid provider credential")
+        encrypted = self.vault.encrypt(value)
+        with self.db.connection() as conn:
+            conn.execute(
+                """INSERT INTO provider_credentials
+                   (account_id,credential_name,encrypted_value,updated_at)
+                   VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                   ON CONFLICT(account_id,credential_name) DO UPDATE SET
+                   encrypted_value=excluded.encrypted_value,
+                   updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')""",
+                (account_id, credential_name, encrypted),
+            )
+
+    def get_provider_credential(self, account_id: int, credential_name: str) -> str | None:
+        if self.vault is None:
+            raise TokenVaultError("Token encryption key is required to read provider credentials")
+        with self.db.connection() as conn:
+            row = conn.execute(
+                """SELECT encrypted_value FROM provider_credentials
+                   WHERE account_id=? AND credential_name=?""",
+                (account_id, credential_name),
+            ).fetchone()
+        return self.vault.decrypt(row["encrypted_value"]) if row else None
+
+    def delete_provider_credentials(self, account_id: int) -> None:
+        with self.db.connection() as conn:
+            conn.execute("DELETE FROM provider_credentials WHERE account_id=?", (account_id,))
 
     def save_uploaded_media(self, account_id: int, provider_image_id: str,
                             filename: str, content_type: str, sha256: str) -> dict:
