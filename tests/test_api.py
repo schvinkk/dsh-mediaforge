@@ -658,6 +658,34 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(result["records"][0]["metric_value"], 1250)
         self.assertEqual(result["records"][0]["metric_unit"], "次")
 
+    def test_creator_analytics_performance_endpoint_groups_like_for_like_records(self):
+        records = [
+            {"platform": "wechat", "account_label": "账号 A", "date": "2026-12-20",
+             "post_id": "wx-1", "post_title": "AI 工具", "metric": "阅读量", "value": 100},
+            {"platform": "wechat", "account_label": "账号 A", "date": "2026-12-21",
+             "post_id": "wx-1", "post_title": "AI 工具", "metric": "阅读量", "value": 150},
+            {"platform": "wechat", "account_label": "账号 A", "date": "2026-12-21",
+             "post_id": "wx-1", "post_title": "AI 工具", "metric": "阅读人数", "value": 80},
+            {"platform": "douyin", "account_label": "账号 A", "date": "2026-12-21",
+             "post_id": "dy-1", "post_title": "AI 工具", "metric": "播放量", "value": 900},
+        ]
+        self.request_json("/api/analytics/import", {"records": records})
+        _, report = self.request_json(
+            "/api/analytics/performance?start_date=2026-12-20&end_date=2026-12-21"
+        )
+        self.assertEqual(report["observation_count"], 4)
+        self.assertEqual(len(report["metric_groups"]), 3)
+        reads = next(item for item in report["metric_groups"]
+                     if item["platform"] == "wechat" and item["metric_name"] == "reads")
+        self.assertEqual(reads["observations"], 2)
+        self.assertEqual(reads["average_value"], 125)
+        self.assertEqual(len(report["post_performance"]), 3)
+        self.assertIn("不会将账号级数据归因", report["notice"])
+
+        with self.assertRaises(HTTPError) as invalid:
+            urlopen(self.base + "/api/analytics/performance?start_date=20261220")
+        self.assertEqual(invalid.exception.code, 400)
+
     def test_normalized_creator_analytics_rejects_bad_platform_dates_and_metric_values(self):
         invalid_records = [
             {"platform": "unknown", "date": "2026-12-20", "metric": "views", "value": 1},
