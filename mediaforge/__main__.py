@@ -198,11 +198,11 @@ class Handler(BaseHTTPRequestHandler):
     def _guard_api_request(self) -> bool:
         """Protect remote API access with a bearer token or same-origin owner session."""
         path = urlparse(self.path).path
-        if not path.startswith("/api/") or path in {"/api/health", "/api/auth/status", "/api/auth/login"}:
+        if not path.startswith("/api/") or path in {"/api/auth/status", "/api/auth/login"}:
             return True
 
         expected_token = getattr(self.server, "auth_token", "")
-        if expected_token:
+        if expected_token and path != "/api/health":
             supplied = self.headers.get("Authorization", "")
             bearer_ok = hmac.compare_digest(supplied, "Bearer " + expected_token)
             session_ok = self._session_authenticated()
