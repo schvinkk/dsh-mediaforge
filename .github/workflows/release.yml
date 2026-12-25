@@ -52,6 +52,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install tagged source and run release checks
+        run: |
+          python -m pip install -e ".[mcp]"
+          python -m compileall -q mediaforge tests
+          python -m unittest discover -v
+          node --check web/app.js
+          node --check mediaforge/web/app.js
+          python - <<'PY'
+          from pathlib import Path
+          for name in ("index.html", "app.js", "style.css"):
+              assert (Path("web") / name).read_bytes() == (Path("mediaforge/web") / name).read_bytes(), name
+          PY
+
       - name: Validate tag matches package version
         env:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
