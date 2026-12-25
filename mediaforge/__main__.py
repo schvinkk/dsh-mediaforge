@@ -853,7 +853,8 @@ class Handler(BaseHTTPRequestHandler):
                 articles = self.server.service.db.get_creator_article_texts(10)
                 if not articles:
                     return self._json(400, {"error": "Import creator-owned articles before profile analysis"})
-                suggestion = analyze_creator_profile(client, articles)
+                style_signature = ArticleLibrary(self.server.service.db).analyze().get("style_signature", {})
+                suggestion = analyze_creator_profile(client, articles, style_signature)
                 return self._json(200, {
                     "suggestion": suggestion,
                     "notice": "这是基于已导入文章的 AI 建议，不会自动覆盖账号画像；请核对后手动应用并保存。",
