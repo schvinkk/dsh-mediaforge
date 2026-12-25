@@ -690,7 +690,7 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
     if (error.data?.status === "failed") {
       douyinPendingIdempotencyKey = null;
       douyinPublishOutcomeUnknown = false;
-    } else if (error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
+    } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
       douyinPublishOutcomeUnknown = true;
       $("#douyin-publication-message").textContent = "提交结果暂不确定。请先核对抖音创作中心，系统已锁定本次请求，避免重复投稿。";
       await loadDouyinPublicationHistory(Number(accountId));
