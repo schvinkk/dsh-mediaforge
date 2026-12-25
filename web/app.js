@@ -183,6 +183,7 @@ async function loadIntegrations() {
   const root = $("#integration-list");
   const labels = {
     not_verified: "尚未核实",
+    account_read_implemented: "OAuth 与基础资料读取已接通",
     not_confirmed: "尚未确认",
     documented: "官方文档已记录",
     official_api_review_required: "需要核对官方权限",
@@ -205,7 +206,7 @@ async function loadIntegrations() {
     const card = document.createElement("section"); card.className = "integration-card";
     const heading = document.createElement("div"); heading.className = "integration-card-head";
     const name = document.createElement("b"); name.textContent = provider.label;
-    const status = document.createElement("span"); status.className = "tag"; status.textContent = "尚未连接";
+    const status = document.createElement("span"); status.className = "tag"; status.textContent = provider.connector_status === "account_read_implemented" ? "授权适配器已接通" : "尚未连接";
     heading.append(name, status); card.append(heading);
     const auth = document.createElement("p"); auth.textContent = "授权方式：" + provider.authorization; card.append(auth);
     const list = document.createElement("ul");
@@ -220,12 +221,55 @@ async function loadIntegrations() {
       }
       card.append(links);
     }
-    const footer = document.createElement("small"); footer.textContent = "MediaForge 适配器：尚未实现"; card.append(footer);
+    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_read_implemented" ? "MediaForge：账号 OAuth 与基础资料读取已实现；发布和数据分析仍未接通" : "MediaForge 适配器：尚未实现"; card.append(footer);
     return card;
   });
   root.replaceChildren(...cards);
 }
-async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms(), loadIntegrations()]); }
+async function loadAccounts() {
+  const button = $("#douyin-connect");
+  const messageEl = $("#account-message");
+  const root = $("#connected-account-list");
+  try {
+    const data = await api("/api/accounts");
+    if (button) button.disabled = !(data.token_encryption_configured && data.douyin_app_configured);
+    if (!data.token_encryption_configured) {
+      messageEl.textContent = "尚未配置令牌加密密钥。先设置 MEDIAFORGE_TOKEN_ENCRYPTION_KEY。";
+    } else if (!data.douyin_app_configured) {
+      messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
+    } else {
+      messageEl.textContent = "抖音授权会跳转至官方页面；当前仅请求配置的最小权限。";
+    }
+    if (!data.accounts.length) {
+      root.innerHTML = '<span class="muted">暂无已连接账号。</span>';
+      return;
+    }
+    root.replaceChildren(...data.accounts.map(account => {
+      const row = document.createElement("div"); row.className = "connected-account-row";
+      const info = document.createElement("div");
+      const name = document.createElement("b"); name.textContent = safeText(account.display_name || account.platform_account_id);
+      const meta = document.createElement("small");
+      meta.textContent = safeText(account.provider) + " · " + safeText(account.status) + " · 权限：" + ((account.scopes || []).join("、") || "未返回");
+      info.append(name, meta);
+      const disconnect = document.createElement("button"); disconnect.type = "button"; disconnect.textContent = "清除本地令牌";
+      disconnect.addEventListener("click", async () => {
+        disconnect.disabled = true;
+        try {
+          await api("/api/accounts/" + account.id, { method: "DELETE" });
+          messageEl.textContent = "本地令牌已清除。若需撤销平台侧授权，请在抖音授权管理中操作。";
+          await loadAccounts();
+        } catch (error) { messageEl.textContent = error.message; }
+        finally { disconnect.disabled = false; }
+      });
+      row.append(info, disconnect); return row;
+    }));
+  } catch (error) {
+    if (button) button.disabled = true;
+    messageEl.textContent = error.message;
+    root.textContent = "账号列表暂时不可用。";
+  }
+}
+async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms(), loadIntegrations(), loadAccounts()]); }
 $("#analyze-profile")?.addEventListener("click", async event => {
   const button = event.currentTarget; const panel = $("#profile-suggestions");
   button.disabled = true; panel.textContent = "正在分析已导入文章样本…";
@@ -447,6 +491,22 @@ $("#content-review-form")?.addEventListener("submit", async event => {
   } catch (error) { output.textContent = error.message; }
   finally { button.disabled = false; }
 });
+$("#douyin-connect")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await api("/api/accounts/douyin/oauth/start", { method: "POST", body: "{}" });
+    $("#account-message").textContent = result.notice;
+    window.location.assign(result.authorization_url);
+  } catch (error) {
+    $("#account-message").textContent = error.message;
+    button.disabled = false;
+  }
+});
+const douyinResult = new URLSearchParams(window.location.search).get("douyin");
+if (douyinResult === "connected") $("#account-message").textContent = "抖音账号授权完成，正在同步账号信息…";
+if (douyinResult === "cancelled") $("#account-message").textContent = "你已取消抖音授权。";
+if (douyinResult) window.history.replaceState({}, "", window.location.pathname);
 api("/api/health").then(data => {
   const el = $("#health");
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";
