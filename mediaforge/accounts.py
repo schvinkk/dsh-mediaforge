@@ -409,6 +409,24 @@ class AccountRepository:
             ).fetchone()
             return dict(row) if row else None
 
+    def resolve_submission_not_published(self, account_id: int, submission_id: int) -> dict | None:
+        """Unlock a stale/uncertain submission only after explicit user attestation."""
+        with self.db.connection() as conn:
+            changed = conn.execute(
+                """UPDATE publication_submissions
+                   SET status='failed',error_code=-1,
+                       updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                   WHERE id=? AND account_id=? AND status IN ('unknown','submitting')""",
+                (submission_id, account_id),
+            ).rowcount
+            if changed != 1:
+                return None
+            row = conn.execute(
+                "SELECT * FROM publication_submissions WHERE id=? AND account_id=?",
+                (submission_id, account_id),
+            ).fetchone()
+            return dict(row) if row else None
+
     def get_submission(self, submission_id: int) -> dict | None:
         with self.db.connection() as conn:
             row = conn.execute(
