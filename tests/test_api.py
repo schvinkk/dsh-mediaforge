@@ -150,7 +150,25 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("已保存的 AI 证据分析", draft_result["notice"])
         self.assertIn("更新了任务编排能力", draft_chat.call_args.args[1])
         self.assertIn("excerpt_supports_single_source", draft_chat.call_args.args[1])
+        self.assertIn('"creator_profile"', draft_chat.call_args.args[1])
+        self.assertIn('"niche": "AI"', draft_chat.call_args.args[1])
+        self.assertIn('"creator_style_signature"', draft_chat.call_args.args[1])
         self.assertIn("fallible editorial aid", draft_chat.call_args.args[0])
+
+        with patch.dict(os.environ, environment, clear=True):
+            with patch(
+                "mediaforge.__main__.OpenAICompatibleClient.chat",
+                return_value="# Evidence-assisted WeChat variant\\n\\nVariant body.",
+            ) as variant_chat:
+                variant_status, variant_result = self.request_json(
+                    f"/api/drafts/{draft_result['draft']['id']}/variants",
+                    {"platform": "wechat"},
+                )
+        self.assertEqual(variant_status, 201)
+        self.assertEqual(variant_result["variant"]["platform"], "wechat")
+        self.assertIn("更新了任务编排能力", variant_chat.call_args.args[1])
+        self.assertIn('"creator_style_signature"', variant_chat.call_args.args[1])
+        self.assertIn("fallible editorial context", variant_chat.call_args.args[0])
 
     def test_editorial_calendar_create_filter_update_and_delete(self):
         status, created = self.request_json("/api/calendar", {
