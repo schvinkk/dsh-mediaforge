@@ -270,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/healthz":
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.3.0"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
