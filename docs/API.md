@@ -8,7 +8,8 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /api/health | Version and implemented capability list |\n| GET | /api/dashboard/summary | Local counts for sources, items, imported articles, topics and drafts |
+| GET | /api/health | Version and implemented capability list |
+| GET | /api/dashboard/summary | Local counts for sources, items, imported articles, topics and drafts |
 | GET | /api/sources | List configured sources |
 | POST | /api/sources | Add one source: name and url |
 | PUT | /api/sources/{id} | Enable/disable a source with enabled boolean |
@@ -32,8 +33,10 @@ OPML import accepts a JSON object containing the OPML XML text. Duplicate URLs a
 | GET | /api/profile | Read editable creator profile |
 | PUT | /api/profile | Update niche, audience, tone, keywords and excluded_keywords |
 | POST | /api/articles/import | Import local article text |
-| GET | /api/articles | List imported article metadata |\n| GET | /api/articles/export?format=json or markdown | Export creator archive content |
-| GET | /api/profile/analysis | Return heuristic archive statistics |\n| POST | /api/profile/analyze | Opt-in AI profile suggestions; does not overwrite profile |
+| GET | /api/articles | List imported article metadata |
+| GET | /api/articles/export?format=json or markdown | Export creator archive content |
+| GET | /api/profile/analysis | Return heuristic archive statistics |
+| POST | /api/profile/analyze | Opt-in AI profile suggestions; does not overwrite profile |
 
 Article import body:
 
@@ -96,12 +99,21 @@ Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, z
 
 AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PROVIDERS.md). The current adapter expects an OpenAI-compatible Chat Completions endpoint. Drafts and variants are saved locally and are never automatically published.
 
-## Local API security\n\nDefault local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are. The bundled browser UI does not yet have a token-entry/session flow, so a remote browser session cannot use the API directly with this token mechanism; use an authenticated API client or keep the interactive UI on loopback until a proper browser authentication flow is implemented.\n\n## Request limits
+## Local API security
+
+Default local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are.
+
+The bundled browser UI does not yet have a token-entry/session flow, so a remote browser session cannot use the API directly with this token mechanism; use an authenticated API client or keep the interactive UI on loopback until a proper browser authentication flow is implemented.
+
+Docker Compose is a special local-only container setup: it binds the published host port to `127.0.0.1` and explicitly enables `MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND`. The Dockerfile does not enable this exception by default. If you run the image directly with a non-loopback bind, configure `MEDIAFORGE_AUTH_TOKEN`; only set the local-container exception yourself when you have independently ensured the published host port is loopback-only. Never use that exception with a network-accessible published port.
+
+## Request limits
 
 - Standard JSON API request: 64 KiB.
 - Article import request: 4 MiB; at most 20 articles and 1,000,000 total text characters.
 - OPML import request: 600 KiB; OPML document maximum 512 KiB.
-- Draft update request: 1 MiB; draft body maximum 500,000 characters.\n- Creator archive export: 100 articles maximum and 10 MiB response limit.
+- Draft update request: 1 MiB; draft body maximum 500,000 characters.
+- Creator archive export: 100 articles maximum and 10 MiB response limit.
 - Remote feed response: 2 MiB; request timeout 8 seconds; per-host spacing is applied.
 
 Limits may change as the API evolves. Clients should handle 4xx validation errors, 404 missing resources, 502 upstream failures and 503 missing AI configuration.
