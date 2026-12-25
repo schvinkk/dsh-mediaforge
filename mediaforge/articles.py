@@ -48,13 +48,13 @@ class _TextExtractor(HTMLParser):
         if tag.lower() in {"script", "style", "noscript"}:
             self.skip_depth += 1
         elif tag.lower() in {"p", "div", "br", "li", "h1", "h2", "h3", "tr"}:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if tag.lower() in {"script", "style", "noscript"} and self.skip_depth:
             self.skip_depth -= 1
         elif tag.lower() in {"p", "div", "li", "h1", "h2", "h3", "tr"}:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_data(self, data):
         if not self.skip_depth:
@@ -64,19 +64,19 @@ class _TextExtractor(HTMLParser):
 def clean_article_text(content: str) -> str:
     if not isinstance(content, str):
         raise ValueError("Article content must be text")
-    if re.search(r"<\\s*(?:html|body|article|div|p|h[1-6]|section)\\b", content, re.I):
+    if re.search(r"<\s*(?:html|body|article|div|p|h[1-6]|section)\b", content, re.I):
         parser = _TextExtractor()
         parser.feed(content)
         text = "".join(parser.parts)
     else:
         text = html.unescape(content)
-    text = re.sub(r"\\x60\\x60\\x60.*?\\x60\\x60\\x60", " ", text, flags=re.S)
-    text = re.sub(r"!\\[[^\\]]*\\]\\([^)]+\\)", " ", text)
-    text = re.sub(r"\\[([^\\]]+)\\]\\([^)]+\\)", r"\\1", text)
-    text = re.sub(r"^\\s{0,3}#{1,6}\\s*", "", text, flags=re.M)
-    text = re.sub(r"[\\x60*_>~]", " ", text)
-    text = re.sub(r"[ \\t]+", " ", text)
-    text = re.sub(r"\\n{3,}", "\\n\\n", text)
+    text = re.sub(r"\x60\x60\x60.*?\x60\x60\x60", " ", text, flags=re.S)
+    text = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"^\s{0,3}#{1,6}\s*", "", text, flags=re.M)
+    text = re.sub(r"[\x60*_>~]", " ", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
@@ -134,7 +134,7 @@ class ArticleLibrary:
                     "style_signature": {"sample_count": 0, "notice": "没有可分析的文章样本。"}}
 
         texts = [row["content_text"] for row in articles]
-        combined = "\\n".join(texts)
+        combined = "\n".join(texts)
         article_lengths = [len(text) for text in texts]
         all_paragraphs: list[str] = []
         all_sentences: list[str] = []
@@ -146,18 +146,18 @@ class ArticleLibrary:
         platform_counts: Counter[str] = Counter()
 
         for article, text in zip(articles, texts):
-            row_paragraphs = [p.strip() for p in re.split(r"\\n\\s*\\n+", text) if p.strip()]
+            row_paragraphs = [p.strip() for p in re.split(r"\n\s*\n+", text) if p.strip()]
             if not row_paragraphs and text.strip():
                 row_paragraphs = [text.strip()]
             paragraphs_per_article.append(len(row_paragraphs))
             all_paragraphs.extend(row_paragraphs)
             all_sentences.extend(
                 sentence.strip()
-                for sentence in re.split(r"[。！？!?；;]+|\\n+", text)
+                for sentence in re.split(r"[。！？!?；;]+|\n+", text)
                 if sentence.strip()
             )
             list_like_paragraphs += sum(
-                bool(re.match(r"^(?:[-•·]|\\d{1,2}[、.)）])\\s*", p))
+                bool(re.match(r"^(?:[-•·]|\d{1,2}[、.)）])\s*", p))
                 for p in row_paragraphs
             )
             heading_like_paragraphs += sum(
@@ -174,14 +174,14 @@ class ArticleLibrary:
             if platform:
                 platform_counts[platform] += 1
 
-        zh_runs = re.findall(r"[\\u4e00-\\u9fff]{2,}", combined)
+        zh_runs = re.findall(r"[\u4e00-\u9fff]{2,}", combined)
         terms = Counter()
         for run in zh_runs:
             for i in range(len(run) - 1):
                 term = run[i:i + 2]
                 if term not in STOPWORDS_ZH:
                     terms[term] += 1
-        english = re.findall(r"\\b[a-zA-Z][a-zA-Z0-9_-]{2,}\\b", combined.casefold())
+        english = re.findall(r"\b[a-zA-Z][a-zA-Z0-9_-]{2,}\b", combined.casefold())
         terms.update(word for word in english if word not in {
             "the", "and", "for", "with", "that", "this", "are", "you"
         })
