@@ -23,6 +23,7 @@ from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_arti
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
 from .calendar_export import render_calendar_ics
+from .research_export import research_analysis_to_markdown
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
@@ -216,6 +217,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"analyses": analyses, "count": len(analyses)})
             except ValueError:
                 return self._json(400, {"error": "Topic id must be an integer"})
+        if path.startswith("/api/research-analyses/") and path.endswith("/export.md"):
+            try:
+                analysis_id = int(path[len("/api/research-analyses/"):-len("/export.md")])
+                record = self.server.service.db.get_research_analysis(analysis_id)
+                if record is None:
+                    return self._json(404, {"error": "Research analysis not found"})
+                body = research_analysis_to_markdown(record).encode("utf-8")
+                return self._send(200, body, "text/markdown; charset=utf-8")
+            except ValueError:
+                return self._json(400, {"error": "Research analysis id must be an integer"})
         if path.startswith("/api/research-analyses/"):
             try:
                 analysis_id = int(path[len("/api/research-analyses/"):])
