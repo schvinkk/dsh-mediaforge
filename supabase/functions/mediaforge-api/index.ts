@@ -254,7 +254,18 @@ function performanceReport(records: any[]): any{
 }
 async function handle(request: Request): Promise<Response>{
   const origin=request.headers.get("origin")||"";
-  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"authorization,content-type","vary":"Origin"}});
+  if(request.method==="OPTIONS"){
+    const headers: Record<string,string> = {
+      "access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      "access-control-allow-headers":"authorization,content-type",
+      "cache-control":"no-store",
+      "vary":"Origin"
+    };
+    if(["https://xiaokai-useful-box.us.ci","https://schvinkk.github.io"].includes(origin)){
+      headers["access-control-allow-origin"]=origin;
+    }
+    return new Response(null,{status:204,headers});
+  }
   const url=new URL(request.url),route=url.searchParams.get("route")||"";
   if(!route.startsWith("/api/"))return json({error:"route_not_found"},404,origin);
   if(route==="/api/health"&&request.method==="GET")return json({ok:true,name:"DSH MediaForge",version:"cloudflare-supabase-mvp",stage:"hosted_mvp"},200,origin);
