@@ -100,6 +100,11 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(analysis["analysis"]["sample_count"], 1)
         _, exported = self.request_json("/api/articles/export?format=json")
         self.assertEqual(exported["articles"][0]["title"], "Test article")
+        self.assertIn("content_text", exported["articles"][0])
+        reimport_status, reimported = self.request_json("/api/articles/import", exported)
+        self.assertEqual(reimport_status, 201)
+        self.assertEqual(reimported["inserted"], 0)
+        self.assertEqual(reimported["duplicates"], 1)
         with urlopen(self.base + "/api/articles/export?format=markdown", timeout=3) as response:
             markdown_export = response.read().decode()
         self.assertIn("Test article", markdown_export)
