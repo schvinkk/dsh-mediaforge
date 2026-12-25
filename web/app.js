@@ -5,6 +5,9 @@ let douyinUploadedImages = new Map();
 let douyinImagePreviews = new Map();
 let douyinPendingIdempotencyKey = null;
 let douyinPublishOutcomeUnknown = false;
+let wechatPublishOutcomeUnknown = false;
+let wechatPendingIdempotencyKey = null;
+let wechatCoverMediaId = "";
 const message = (text, isError = false) => {
   const el = $("#source-message");
   if (el) { el.textContent = text; el.className = isError ? "message error" : "message"; }
@@ -284,6 +287,56 @@ async function loadDouyinPublicationHistory(accountId) {
   } catch (error) {
     root.textContent = error.message;
   }
+}
+async function loadWeChatDrafts(accountId) {
+  const select = $("#wechat-draft-select");
+  if (!select || !accountId) return;
+  const data = await api("/api/accounts/" + accountId + "/wechat/drafts");
+  const drafts = data.drafts || [];
+  select.replaceChildren(...drafts.map(draft => {
+    const option = document.createElement("option");
+    option.value = draft.media_id; option.textContent = draft.title + " · " + draft.media_id;
+    return option;
+  }));
+  const publish = $("#wechat-submit-publish");
+  if (publish) publish.disabled = wechatPublishOutcomeUnknown || drafts.length === 0;
+}
+async function loadWeChatPublicationHistory(accountId) {
+  const root = $("#wechat-publish-status");
+  if (!root || !accountId) return;
+  const data = await api("/api/accounts/" + accountId + "/publications");
+  const rows = (data.submissions || []).filter(item => item.provider === "wechat_official_account");
+  wechatPublishOutcomeUnknown = rows.some(item => item.status === "unknown" || item.status === "submitting");
+  const publish = $("#wechat-submit-publish");
+  if (publish) publish.disabled = wechatPublishOutcomeUnknown || !$("#wechat-draft-select").value;
+  if (!rows.length) { root.textContent = "暂无公众号发布记录。"; return; }
+  const labels = { submitting: "提交处理中", submitted_for_review: "已提交，等待微信发布状态回查", unknown: "结果待核对", failed: "提交失败" };
+  root.replaceChildren(...rows.map(item => {
+    const row = document.createElement("div"); row.className = "publication-history-row";
+    const title = document.createElement("b");
+    title.textContent = "微信投稿 #" + item.id + " · " + (item.status === "failed" && item.error_code === -1 ? "已人工确认未发布" : (labels[item.status] || item.status));
+    const meta = document.createElement("small");
+    meta.textContent = ["草稿：" + (item.provider_item_id || ""), "发布任务：" + (item.provider_video_id || ""), item.created_at].filter(Boolean).join(" · ");
+    row.append(title, meta);
+    if (item.status === "unknown" || item.status === "submitting") {
+      const resolve = document.createElement("button"); resolve.type = "button";
+      resolve.textContent = "我已核对公众号后台，确认没有这次发布";
+      resolve.addEventListener("click", async () => {
+        if (!window.confirm("请先在微信公众号后台确认该文章没有发布。确认后才会解除重复提交保护。继续？")) return;
+        resolve.disabled = true;
+        try {
+          await api("/api/accounts/" + accountId + "/publications/" + item.id + "/resolve", {
+            method: "POST", body: JSON.stringify({ confirmed_not_published: true })
+          });
+          wechatPendingIdempotencyKey = null;
+          $("#wechat-publish-message").textContent = "已记录人工核对结果，可以重新提交。";
+          await loadWeChatPublicationHistory(accountId);
+        } catch (error) { $("#wechat-publish-message").textContent = error.message; resolve.disabled = false; }
+      });
+      row.append(resolve);
+    }
+    return row;
+  }));
 }
 async function loadAccounts() {
   const button = $("#douyin-connect");
