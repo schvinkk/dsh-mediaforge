@@ -48,7 +48,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入 TXT/Markdown/HTML 历史文章，并支持 JSON 备份导入/导出往返、查看文章/段落/句长分布、段落结构、第一/二人称与互动线索、平台构成等可复算写作风格指标，并可主动调用 AI 结合指标生成画像建议（需人工应用）、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
-- AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；可选纳入同一选题已保存的 AI 证据分析，保留冲突与待核实项，并在草稿中记录所使用的分析版本；
+- AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报、可编辑账号画像和聚合写作风格指标生成可追溯草稿；可选纳入同一选题已保存的 AI 证据分析，保留冲突与待核实项，并在草稿中记录所使用的分析版本；
 - 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示；抖音账号 OAuth、基础资料读取和图文投稿已接通，其他平台授权与发布仍在开发。
 - 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态；抖音 OAuth/图文投稿与微信公众号 AppID/AppSecret 接入、草稿、发布提交和状态回查已实现；其他平台连接器明确标记为尚未实现。
 - 账号安全底座：已实现 AES-256-GCM 令牌加密存储、OAuth state/PKCE 安全事务、账号元数据列表与本地令牌清除；必须配置独立的 `MEDIAFORGE_TOKEN_ENCRYPTION_KEY`，不提供明文降级。
