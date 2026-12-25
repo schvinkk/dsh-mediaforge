@@ -1,7 +1,7 @@
 import json
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch\nfrom urllib.error import URLError
 from urllib.parse import parse_qs, urlparse
 
 from mediaforge.accounts import AccountRepository, TokenVault
@@ -229,6 +229,22 @@ class DouyinConnectorTests(unittest.TestCase):
         resolved = self.repo.resolve_submission_not_published(account["id"], submission["id"])
         self.assertEqual(resolved["status"], "failed")
         self.assertEqual(resolved["error_code"], -1)
+
+    def test_publish_transport_failure_is_classified_as_uncertain(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="uncertain-publish-id",
+            display_name="Creator", scopes=["video.create.bind"],
+            access_token="token",
+        )
+        self.repo.save_uploaded_media(account["id"], "uncertain-image", "image.png", "image/png", "f" * 64)
+        class BrokenOpener:
+            def open(self, request, timeout):
+                raise URLError("temporary network failure")
+        connector = DouyinConnector(self.config, self.repo, opener=BrokenOpener())
+        with self.assertRaises(DouyinError) as ctx:
+            connector.publish_image_text(account["id"], "caption", ["uncertain-image"])
+        self.assertTrue(ctx.exception.outcome_unknown)
+        self.assertIsNone(ctx.exception.error_code)
 
     def test_provider_error_does_not_echo_response_secrets(self):
         opener = FakeOpener([{
