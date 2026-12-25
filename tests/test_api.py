@@ -174,6 +174,32 @@ class APIServerTests(unittest.TestCase):
             urlopen(self.base + f"/api/calendar/{entry_id}", timeout=3)
         self.assertEqual(missing.exception.code, 404)
 
+    def test_editorial_calendar_can_link_to_a_topic_and_draft(self):
+        source = self.db.add_source("Creator source", "https://example.org/creator-feed.xml")
+        self.db.update_profile({"niche": "AI", "keywords": ["Agent"]})
+        self.db.save_items(source["id"], [{
+            "title": "Agent workflow update",
+            "url": "https://example.org/agent-story",
+            "canonical_url": "https://example.org/agent-story",
+            "summary": "Agent workflow tools have a new feature.",
+            "author": "Editor",
+            "published_at": "2026-12-25T10:00:00Z",
+            "fetched_at": "2026-12-25T10:05:00Z",
+            "content_hash": "calendar-related-draft",
+        }])
+        TopicEngine(self.db).generate()
+        topic_id = self.db.list_topics()[0]["id"]
+        draft = self.db.save_draft(topic_id, "Agent workflow draft", "Draft body", "test-model")
+        _, result = self.request_json("/api/calendar", {
+            "title": "Publish Agent workflow draft",
+            "scheduled_at": "2026-12-28T10:00:00+08:00",
+            "platform": "wechat",
+            "topic_id": topic_id,
+            "draft_id": draft["id"],
+        })
+        self.assertEqual(result["entry"]["topic_id"], topic_id)
+        self.assertEqual(result["entry"]["draft_id"], draft["id"])
+
     def test_editorial_calendar_rejects_invalid_platform_and_status(self):
         for payload in (
             {"title": "Invalid platform", "scheduled_at": "2026-12-27T10:30:00Z", "platform": "unknown"},
