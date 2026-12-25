@@ -212,12 +212,15 @@ class DouyinConnector:
         tokens = self.accounts.get_tokens(account_id)
         if not tokens:
             raise DouyinError("Douyin account token is unavailable; reconnect the account")
-        return self._request_json(
+        result = self._request_json(
             self.CREATE_IMAGE_TEXT_URL,
             {"text": text.strip(), "image_list": image_ids, "private_status": private_status},
             query={"open_id": account["platform_account_id"]},
             extra_headers={"access-token": tokens["access_token"]},
         )
+        if not result.get("item_id") and not result.get("video_id"):
+            raise DouyinError("Douyin accepted no verifiable submission identifier; outcome must be reconciled manually")
+        return result
 
     def refresh_account(self, account_id: int) -> dict:
         account = self.accounts.get_account(account_id)
