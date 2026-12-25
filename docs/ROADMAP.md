@@ -35,7 +35,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Topic-based AI draft generation from source-grounded research briefs.
 - [ ] Additional provider-specific adapters for non-compatible APIs.
 - [x] Rule-generated research briefs with source links, evidence status and verification checklist.
-- [x] Initial opt-in AI claim/evidence organizer with locally validated exact quotes, supporting/contradicting excerpts, unresolved questions and manual-verification flags; versioned local history records model/time/source/claim counts; not independent fact verification.
+- [x] Initial opt-in AI claim/evidence organizer with locally validated exact quotes, supporting/contradicting excerpts, unresolved questions and manual-verification flags; versioned local history records model/time/source/claim counts and supports Markdown export; not independent fact verification.
 - [ ] Deeper AI-assisted research briefs with original-page retrieval, claim-level corroboration and counter-evidence.
 - [x] First AI-generated article draft and platform-specific Markdown variants.
 - [ ] Structured outlines, title alternatives, summaries and editorial template library.
