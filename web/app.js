@@ -1,6 +1,9 @@
 const $ = (selector) => document.querySelector(selector);
 let platformProfiles = [];
 let itemQuery = "";
+let douyinUploadedImages = new Map();
+let douyinPendingIdempotencyKey = null;
+let douyinPublishOutcomeUnknown = false;
 const message = (text, isError = false) => {
   const el = $("#source-message");
   if (el) { el.textContent = text; el.className = isError ? "message error" : "message"; }
@@ -8,7 +11,7 @@ const message = (text, isError = false) => {
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok) { const error = new Error(data.error || `HTTP ${response.status}`); error.status = response.status; error.data = data; throw error; }
   return data;
 }
 function safeText(value) { return String(value ?? ""); }
@@ -243,6 +246,21 @@ async function loadAccounts() {
       messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
     } else {
       messageEl.textContent = "抖音授权会跳转至官方页面；当前仅请求配置的最小权限。";
+    }
+    const publishAccounts = data.accounts.filter(account => account.provider === "douyin" && account.status === "connected" && (account.scopes || []).includes("video.create.bind"));
+    const publishForm = $("#douyin-publish-form");
+    const accountSelect = $("#douyin-publish-account");
+    if (publishForm) publishForm.hidden = publishAccounts.length === 0;
+    if (accountSelect) {
+      const previous = accountSelect.value;
+      accountSelect.replaceChildren(...publishAccounts.map(account => {
+        const option = document.createElement("option"); option.value = String(account.id);
+        option.textContent = safeText(account.display_name || account.platform_account_id); return option;
+      }));
+      if (publishAccounts.some(account => String(account.id) === previous)) accountSelect.value = previous;
+    }
+    if (!publishAccounts.length && data.accounts.some(account => account.provider === "douyin")) {
+      messageEl.textContent = "抖音账号已连接，但未授予 video.create.bind。需先在开放平台申请该能力，并将 MEDIAFORGE_DOUYIN_SCOPES 加入 video.create.bind 后重新授权。";
     }
     if (!data.accounts.length) {
       root.innerHTML = '<span class="muted">暂无已连接账号。</span>';
