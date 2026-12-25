@@ -222,10 +222,14 @@ class APIServerTests(unittest.TestCase):
             self.assertEqual(history["submissions"][0]["status"], "submitted_for_review")
 
     def test_douyin_publish_requires_explicit_confirmation(self):
-        status, _ = self.request_json("/api/accounts/1/douyin/publish-image-text", {
-            "confirm_publish": False,
-        })
-        self.assertEqual(status, 400)
+        try:
+            self.request_json("/api/accounts/1/douyin/publish-image-text", {
+                "confirm_publish": False,
+            })
+        except HTTPError as exc:
+            self.assertEqual(exc.code, 400)
+        else:
+            self.fail("publish API must reject requests without explicit confirmation")
 
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
