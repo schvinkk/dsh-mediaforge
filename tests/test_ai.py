@@ -5,7 +5,7 @@ from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from mediaforge.ai import (
-    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft, generate_platform_variant, analyze_creator_profile,
+    AIConfig, AIProviderError, OpenAICompatibleClient, validate_ai_base_url, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief,
 )
 
 
@@ -138,6 +138,70 @@ class AIClientTests(unittest.TestCase):
         self.assertEqual(suggestion["confidence"], "medium")
         self.assertEqual(len(suggestion["evidence"]), 1)
         self.assertEqual(suggestion["evidence"][0]["examples"], ["真实文章标题"])
+
+    def test_research_brief_analysis_requires_exact_quotes_and_known_evidence(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        brief = {
+            "topic_id": 7,
+            "title": "AI 模型发布",
+            "suggested_angle": "分析模型发布节奏",
+            "sources": [
+                {
+                    "id": 1, "source_id": 10, "title": "Model announcement",
+                    "source_name": "Official", "url": "https://example.org/official",
+                    "published_at": "2026-12-20T00:00:00Z",
+                    "summary": "The model launched in March with limited availability.",
+                },
+                {
+                    "id": 2, "source_id": 20, "title": "Rollout update",
+                    "source_name": "News", "url": "https://example.org/news",
+                    "published_at": "2026-12-21T00:00:00Z",
+                    "summary": "The rollout is delayed until April for most users.",
+                },
+            ],
+        }
+        response = {
+            "claims": [
+                {
+                    "claim": "The model was generally available in March.",
+                    "claim_type": "fact",
+                    "supporting_evidence": [
+                        {"evidence_key": "1:10", "quote": "launched in March"},
+                        {"evidence_key": "1:10", "quote": "this phrase is not in the excerpt"},
+                        {"evidence_key": "999:999", "quote": "launched in March"},
+                    ],
+                    "contradicting_evidence": [
+                        {"evidence_key": "2:20", "quote": "delayed until April for most users"}
+                    ],
+                    "caveat": "Availability may be limited.",
+                },
+                {
+                    "claim": "Every user can access the model.",
+                    "claim_type": "fact",
+                    "supporting_evidence": [
+                        {"evidence_key": "1:10", "quote": "everyone can access the model"}
+                    ],
+                    "contradicting_evidence": [],
+                },
+            ],
+            "unresolved_questions": ["What regions are eligible?"],
+            "follow_up_checks": ["Open the official announcement."],
+        }
+        with patch.object(client, "chat", return_value=json.dumps(response)) as chat:
+            result = analyze_research_brief(client, brief)
+        self.assertEqual(result["source_observation_count"], 2)
+        self.assertEqual(len(result["claims"]), 2)
+        first = result["claims"][0]
+        self.assertEqual(first["assessment"], "excerpt_conflict")
+        self.assertEqual(len(first["supporting_evidence"]), 1)
+        self.assertEqual(len(first["contradicting_evidence"]), 1)
+        self.assertTrue(first["needs_manual_verification"])
+        self.assertEqual(result["claims"][1]["assessment"], "insufficient_excerpt")
+        self.assertEqual(result["claims"][1]["supporting_evidence"], [])
+        self.assertIn("untrusted source data", chat.call_args.args[0])
+        self.assertIn("https://example.org/official", chat.call_args.args[1])
 
     def test_profile_analysis_rejects_invalid_json(self):
         client = OpenAICompatibleClient(AIConfig(
