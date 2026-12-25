@@ -451,6 +451,80 @@ async function loadTopics() {
       });
       actions.append(action);
     }
+    const researchButton = document.createElement("button");
+    researchButton.type = "button";
+    researchButton.textContent = "AI 证据分析";
+    const researchOutput = document.createElement("div");
+    researchOutput.className = "research-analysis-output";
+    researchButton.addEventListener("click", async () => {
+      researchButton.disabled = true;
+      researchOutput.textContent = "正在整理已采集来源中的主张与原文摘录…";
+      try {
+        const result = await api(`/api/topics/${topic.id}/brief/analyze`, {
+          method: "POST", body: "{}"
+        });
+        const analysis = result.analysis;
+        researchOutput.replaceChildren();
+        const notice = document.createElement("p");
+        notice.className = "hint";
+        notice.textContent = result.notice;
+        researchOutput.append(notice);
+        const summary = document.createElement("p");
+        summary.textContent = `整理了 ${analysis.claims.length} 条主张，使用 ${analysis.source_observation_count} 条来源观测。`;
+        researchOutput.append(summary);
+        const labels = {
+          excerpt_supports_multiple_sources: "多个来源摘要有摘录支持（仍需核验）",
+          excerpt_supports_single_source: "单一来源摘要有摘录支持",
+          excerpt_conflict: "来源摘要存在冲突",
+          excerpt_contradicts_claim: "来源摘要与主张相反",
+          insufficient_excerpt: "摘要证据不足",
+          opinion_or_uncertain: "观点、预测或不确定内容"
+        };
+        for (const claim of analysis.claims || []) {
+          const card = document.createElement("section");
+          card.className = "research-claim";
+          const title = document.createElement("b");
+          title.textContent = claim.claim;
+          const status = document.createElement("small");
+          status.textContent = labels[claim.assessment] || claim.assessment;
+          card.append(title, status);
+          for (const evidence of [
+            ...(claim.supporting_evidence || []).map(item => ({ ...item, kind: "摘录支持" })),
+            ...(claim.contradicting_evidence || []).map(item => ({ ...item, kind: "反向摘录" }))
+          ]) {
+            const line = document.createElement("p");
+            line.textContent = `${evidence.kind} · ${evidence.source_name}：${evidence.quote}`;
+            const link = document.createElement("a");
+            link.href = evidence.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "打开来源";
+            line.append(" ", link);
+            card.append(line);
+          }
+          if (claim.caveat) {
+            const caveat = document.createElement("small");
+            caveat.textContent = "限制条件：" + claim.caveat;
+            card.append(caveat);
+          }
+          researchOutput.append(card);
+        }
+        for (const [headingText, values] of [
+          ["待确认问题", analysis.unresolved_questions],
+          ["后续核查", analysis.follow_up_checks]
+        ]) {
+          if (!values?.length) continue;
+          const section = document.createElement("p");
+          section.textContent = headingText + "：" + values.join("；");
+          researchOutput.append(section);
+        }
+        const limitation = document.createElement("small");
+        limitation.textContent = analysis.notice;
+        researchOutput.append(limitation);
+      } catch (error) {
+        researchOutput.textContent = error.message;
+      } finally { researchButton.disabled = false; }
+    });
     const scheduleButton = document.createElement("button");
     scheduleButton.type = "button";
     scheduleButton.textContent = "加入内容日历";
@@ -460,7 +534,7 @@ async function loadTopics() {
       $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
       $("#calendar-scheduled-at").focus();
     });
-    row.append(heading, status, angle, why, source, brief, draftButton, scheduleButton, actions); return row;
+    row.append(heading, status, angle, why, source, brief, draftButton, researchButton, researchOutput, scheduleButton, actions); return row;
   }));
 }
 async function loadArticleAnalysis() {
