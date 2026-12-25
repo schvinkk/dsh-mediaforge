@@ -447,6 +447,27 @@ async function loadTopics() {
       } catch (error) { $("#topic-message").textContent = error.message; }
       finally { draftButton.disabled = false; }
     });
+    const evidenceDraftButton = document.createElement("button");
+    evidenceDraftButton.type = "button";
+    evidenceDraftButton.textContent = "根据证据分析生成草稿";
+    evidenceDraftButton.addEventListener("click", async () => {
+      evidenceDraftButton.disabled = true;
+      try {
+        const result = await api("/api/drafts/generate", {
+          method: "POST",
+          body: JSON.stringify({
+            topic_id: topic.id,
+            use_latest_research_analysis: true,
+            instruction: "优先处理证据冲突、未知项和限制条件。保留原始来源链接；没有足够证据的事实标记为待核实，不要写成确定结论。"
+          })
+        });
+        await loadPlatforms();
+        renderDraft(result.draft, result.notice);
+        $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        $("#topic-message").textContent = error.message;
+      } finally { evidenceDraftButton.disabled = false; }
+    });
     const statusLabels = { suggested: "待处理", saved: "已收藏", in_progress: "创作中", done: "已完成", dismissed: "已忽略" };
     const status = document.createElement("small"); status.className = "topic-status"; status.textContent = statusLabels[topic.status] || topic.status;
     const actions = document.createElement("div"); actions.className = "topic-actions";
@@ -594,7 +615,7 @@ async function loadTopics() {
       $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
       $("#calendar-scheduled-at").focus();
     });
-    row.append(heading, status, angle, why, source, brief, draftButton, researchButton, researchOutput, researchHistoryButton, researchHistory, scheduleButton, actions); return row;
+    row.append(heading, status, angle, why, source, brief, draftButton, evidenceDraftButton, researchButton, researchOutput, researchHistoryButton, researchHistory, scheduleButton, actions); return row;
   }));
 }
 async function loadArticleAnalysis() {
