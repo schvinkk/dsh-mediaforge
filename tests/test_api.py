@@ -7,7 +7,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError\nfrom urllib.parse import parse_qs, urlparse, urlencode
 
 from mediaforge.__main__ import Handler, ensure_safe_bind
 from mediaforge.ingestion import IngestionService
@@ -93,6 +93,44 @@ class APIServerTests(unittest.TestCase):
             result = json.loads(response.read().decode())
         self.assertTrue(result["revoked"])
         self.assertIsNone(repository.get_tokens(account["id"]))
+
+    def test_douyin_oauth_start_and_callback_use_state_and_never_return_tokens(self):
+        key = TokenVault.generate_key()
+        redirect_uri = f"https://127.0.0.1:{self.server.server_port}/oauth/douyin/callback"
+        environment = {
+            "MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key,
+            "MEDIAFORGE_DOUYIN_CLIENT_KEY": "test-client-key",
+            "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "test-client-secret",
+            "MEDIAFORGE_DOUYIN_REDIRECT_URI": redirect_uri,
+            "MEDIAFORGE_DOUYIN_SCOPES": "user_info",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            _, start = self.request_json("/api/accounts/douyin/oauth/start", {})
+            query = parse_qs(urlparse(start["authorization_url"]).query)
+            self.assertEqual(query["client_key"], ["test-client-key"])
+            self.assertEqual(query["scope"], ["user_info"])
+            self.assertNotIn("client_secret", query)
+            state = query["state"][0]
+
+            def save_fake_account(_connector, _code):
+                repository = AccountRepository(self.db, TokenVault(key))
+                return repository.upsert_account(
+                    provider="douyin", platform_account_id="open-id",
+                    display_name="Creator", scopes=["user_info"],
+                    access_token="secret-access-token",
+                )
+
+            with patch("mediaforge.__main__.DouyinConnector.complete_authorization", save_fake_account):
+                callback = self.base + "/oauth/douyin/callback?" + urlencode({"code": "one-time-code", "state": state})
+                with urlopen(callback, timeout=3) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertTrue(response.geturl().endswith("/?douyin=connected"))
+
+            _, inventory = self.request_json("/api/accounts")
+            self.assertEqual(inventory["accounts"][0]["display_name"], "Creator")
+            self.assertNotIn("secret-access-token", json.dumps(inventory))
+            repository = AccountRepository(self.db, TokenVault(key))
+            self.assertIsNone(repository.consume_oauth_transaction(state, "douyin"))
 
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
