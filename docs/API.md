@@ -51,7 +51,7 @@ Article import body:
       ]
     }
 
-Supported input content: plain text, Markdown and HTML. The importer accepts either `content` or `content_text`, so a JSON response from `/api/articles/export?format=json` can be posted back to `/api/articles/import` without manually reshaping records. Each API request accepts up to 20 articles; the Web workspace can select a JSON archive containing up to 100 articles and submits it in validated batches. Import is local; the full article body is not included in the article-list response. The current analysis returns text length and term-frequency signals, not semantic account understanding.
+Supported input content: plain text, Markdown and HTML. The importer accepts either `content` or `content_text`, so a JSON response from `/api/articles/export?format=json` can be posted back to `/api/articles/import` without manually reshaping records. Each API request accepts up to 20 articles; the Web workspace can select a JSON archive containing up to 100 articles and submits it in validated batches. Import is local; the full article body is not included in the article-list response. The heuristic analysis reports article/paragraph/sentence length distributions, paragraph structure, first-/second-person mention rates, question/CTA patterns, platform distribution and frequent terms. These are descriptive local text signals, not semantic account understanding, quality scores or audience demographics. The opt-in AI profile suggestion receives up to ten article excerpts plus the aggregate style signature; it never saves suggestions automatically.
 
 ## Topics and research briefs
 
