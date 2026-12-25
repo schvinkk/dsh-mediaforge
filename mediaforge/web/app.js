@@ -180,6 +180,115 @@ async function importCreatorAnalytics() {
     if (button) button.disabled = false;
   }
 }
+const calendarStatusLabels = {
+  planned: "计划中", ready: "准备完成", published: "已发布（人工记录）", cancelled: "已取消"
+};
+const calendarPlatformLabels = {
+  wechat: "微信公众号", xiaohongshu: "小红书", douyin: "抖音",
+  weibo: "微博", baijiahao: "百家号", zhihu: "知乎", toutiao: "今日头条"
+};
+function toLocalDateTimeInput(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+async function loadCalendar() {
+  const root = $("#calendar-list");
+  if (!root) return;
+  const query = new URLSearchParams();
+  const start = $("#calendar-start")?.value;
+  const end = $("#calendar-end")?.value;
+  const status = $("#calendar-status")?.value;
+  if (start) query.set("start_date", start);
+  if (end) query.set("end_date", end);
+  if (status) query.set("status", status);
+  root.textContent = "正在读取内容计划…";
+  try {
+    const result = await api("/api/calendar" + (query.toString() ? "?" + query.toString() : ""));
+    root.replaceChildren();
+    if (!result.entries.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "当前筛选条件下没有计划。可以从选题卡片加入，或在上方新建计划。";
+      root.append(empty);
+      return;
+    }
+    for (const entry of result.entries) {
+      const card = document.createElement("article");
+      card.className = "calendar-entry";
+      const heading = document.createElement("div");
+      heading.className = "calendar-entry-heading";
+      const title = document.createElement("b");
+      title.textContent = entry.title;
+      const dateLabel = document.createElement("small");
+      dateLabel.textContent = new Date(entry.scheduled_at).toLocaleString();
+      heading.append(title, dateLabel);
+      const meta = document.createElement("small");
+      meta.className = "muted";
+      meta.textContent = (calendarPlatformLabels[entry.platform] || "未指定平台")
+        + " · " + (calendarStatusLabels[entry.status] || entry.status)
+        + (entry.topic_id ? " · 选题 #" + entry.topic_id : "")
+        + (entry.draft_id ? " · 草稿 #" + entry.draft_id : "");
+      const notes = document.createElement("p");
+      notes.textContent = entry.notes || "暂无备注";
+      notes.className = "calendar-entry-notes";
+      const controls = document.createElement("div");
+      controls.className = "calendar-entry-controls";
+      const schedule = document.createElement("input");
+      schedule.type = "datetime-local";
+      schedule.value = toLocalDateTimeInput(entry.scheduled_at);
+      schedule.setAttribute("aria-label", "调整预计发布时间");
+      const state = document.createElement("select");
+      state.setAttribute("aria-label", "计划状态");
+      for (const value of ["planned", "ready", "published", "cancelled"]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = calendarStatusLabels[value];
+        state.append(option);
+      }
+      state.value = entry.status;
+      const save = document.createElement("button");
+      save.type = "button";
+      save.textContent = "保存调整";
+      save.addEventListener("click", async () => {
+        if (!schedule.value) return;
+        save.disabled = true;
+        try {
+          await api("/api/calendar/" + entry.id, {
+            method: "PUT",
+            body: JSON.stringify({
+              scheduled_at: new Date(schedule.value).toISOString(),
+              status: state.value
+            })
+          });
+          await loadCalendar();
+        } catch (error) {
+          message("日历更新失败：" + error.message, true);
+        } finally { save.disabled = false; }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button-secondary";
+      remove.textContent = "删除";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("删除这条内容计划？此操作不会删除关联选题或草稿。")) return;
+        remove.disabled = true;
+        try {
+          await api("/api/calendar/" + entry.id, { method: "DELETE" });
+          await loadCalendar();
+        } catch (error) {
+          message("日历删除失败：" + error.message, true);
+        } finally { remove.disabled = false; }
+      });
+      controls.append(schedule, state, save, remove);
+      card.append(heading, meta, notes, controls);
+      root.append(card);
+    }
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
 async function loadDashboard() {
   const data = await api("/api/dashboard/summary");
   $("#source-count").textContent = data.sources_enabled;
@@ -340,7 +449,16 @@ async function loadTopics() {
       });
       actions.append(action);
     }
-    row.append(heading, status, angle, why, source, brief, draftButton, actions); return row;
+    const scheduleButton = document.createElement("button");
+    scheduleButton.type = "button";
+    scheduleButton.textContent = "加入内容日历";
+    scheduleButton.addEventListener("click", () => {
+      $("#calendar-title").value = topic.title;
+      $("#calendar-topic-id").value = topic.id;
+      $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("#calendar-scheduled-at").focus();
+    });
+    row.append(heading, status, angle, why, source, brief, draftButton, scheduleButton, actions); return row;
   }));
 }
 async function loadArticleAnalysis() {
@@ -745,7 +863,42 @@ async function loadAccounts() {
     root.textContent = "账号列表暂时不可用。";
   }
 }
-async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms(), loadIntegrations(), loadAccounts()]); }
+async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadCalendar(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms(), loadIntegrations(), loadAccounts()]); }
+$("#calendar-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  const scheduledValue = $("#calendar-scheduled-at").value;
+  if (!scheduledValue) {
+    $("#calendar-message").textContent = "请选择预计发布时间。";
+    return;
+  }
+  const scheduled = new Date(scheduledValue);
+  if (Number.isNaN(scheduled.getTime())) {
+    $("#calendar-message").textContent = "预计发布时间无效。";
+    return;
+  }
+  button.disabled = true;
+  $("#calendar-message").textContent = "正在保存内容计划…";
+  try {
+    const topicValue = $("#calendar-topic-id").value.trim();
+    const result = await api("/api/calendar", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("#calendar-title").value,
+        scheduled_at: scheduled.toISOString(),
+        platform: $("#calendar-platform").value,
+        topic_id: topicValue || null,
+        notes: $("#calendar-notes").value
+      })
+    });
+    $("#calendar-message").textContent = "已加入内容日历。计划编号 #" + result.entry.id;
+    $("#calendar-form").reset();
+    await loadCalendar();
+  } catch (error) {
+    $("#calendar-message").textContent = error.message;
+  } finally { button.disabled = false; }
+});
+$("#calendar-filter-apply")?.addEventListener("click", loadCalendar);
 $("#analyze-profile")?.addEventListener("click", async event => {
   const button = event.currentTarget; const panel = $("#profile-suggestions");
   button.disabled = true; panel.textContent = "正在分析已导入文章样本…";
