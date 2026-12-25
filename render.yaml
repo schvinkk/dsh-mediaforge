@@ -1,0 +1,25 @@
+# Render Blueprint: persistent owner-operated MediaForge workspace.
+# First sync is intentionally planned for review; do not expose this service without login.
+services:
+  - type: web
+    name: dsh-mediaforge
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    disk:
+      name: mediaforge-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: MEDIAFORGE_AUTH_TOKEN
+        generateValue: true
+      - key: MEDIAFORGE_AUTO_GENERATE_TOKEN_KEY
+        value: "true"
+      - key: MEDIAFORGE_COOKIE_PATH
+        value: /mediaforge/
+      - key: MEDIAFORGE_DOUYIN_REDIRECT_URI
+        value: https://xiaokai-useful-box.us.ci/mediaforge/oauth/douyin/callback
+      - key: MEDIAFORGE_DOUYIN_SCOPES
+        value: user_info
