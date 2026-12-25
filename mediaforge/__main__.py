@@ -319,8 +319,8 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_douyin_callback(self, parsed) -> None:
         params = parse_qs(parsed.query)
         state = params.get("state", [""])[0]
-        if not state:
-            return self._json(400, {"error": "Douyin callback is missing OAuth state"})
+        if not state or len(state) > 128:
+            return self._json(400, {"error": "Douyin callback has invalid OAuth state"})
         try:
             config = DouyinConfig.from_env()
             supplied_host = self.headers.get("Host", "").lower()
