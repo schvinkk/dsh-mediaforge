@@ -71,7 +71,7 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(len(integrations), 7)
         self.assertTrue(all(item["connector_status"] == "not_implemented" for key, item in integrations.items() if key not in {"douyin", "wechat"}))
         self.assertEqual(integrations["douyin"]["connector_status"], "account_and_image_text_publish_implemented")
-        self.assertEqual(integrations["wechat"]["connector_status"], "direct_api_draft_publish_status_implemented")
+        self.assertEqual(integrations["wechat"]["connector_status"], "direct_api_publish_and_analytics_implemented")
         self.assertIn("不代表任何账号已经授权", result["notice"])
         self.assertEqual(integrations["toutiao"]["publish"], "video_only_documented")
     def test_account_inventory_never_exposes_tokens_and_local_revoke_erases_them(self):
