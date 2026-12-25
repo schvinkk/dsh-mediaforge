@@ -55,6 +55,7 @@
           <label>状态<select id="calendar-status"><option value="">全部状态</option><option value="planned">计划中</option><option value="ready">准备完成</option><option value="published">已发布（人工记录）</option><option value="cancelled">已取消</option></select></label>
           <button id="calendar-filter-apply" type="button">筛选计划</button>
         </div>
+        <div class="article-export-links"><a href="/api/calendar/export.ics" download="mediaforge-calendar.ics">导出日历文件（.ics）</a></div>
         <div id="calendar-list" class="calendar-list" aria-live="polite"><span class="muted">正在读取内容计划…</span></div>
       </article>
       <article class="panel" id="editor"><div class="panel-head"><div><span class="eyebrow">05 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div><p>通过 OpenAI-compatible 接口调用你配置的模型。API Key 只从本地环境变量读取，不保存到数据库。</p><ul><li>兼容实现该接口的云端和本地模型</li><li>研究简报作为写作依据</li><li>生成草稿，不会自动发布</li></ul><div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」。</div></article>
