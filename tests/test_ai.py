@@ -178,6 +178,12 @@ class AIClientTests(unittest.TestCase):
                     "caveat": "Availability may be limited.",
                 },
                 {
+                    "claim": "A malformed model claim must not break validation.",
+                    "claim_type": ["fact"],
+                    "supporting_evidence": [],
+                    "contradicting_evidence": [],
+                },
+                {
                     "claim": "Every user can access the model.",
                     "claim_type": "fact",
                     "supporting_evidence": [
@@ -199,6 +205,9 @@ class AIClientTests(unittest.TestCase):
         self.assertEqual(len(first["contradicting_evidence"]), 1)
         self.assertTrue(first["needs_manual_verification"])
         self.assertEqual(result["claims"][1]["assessment"], "insufficient_excerpt")
+        self.assertEqual(result["claims"][1]["claim_type"], "unknown")
+        self.assertEqual(result["claims"][2]["claim_type"], "fact")
+        self.assertEqual(result["claims"][2]["assessment"], "insufficient_excerpt")
         self.assertEqual(result["claims"][1]["supporting_evidence"], [])
         self.assertIn("untrusted source data", chat.call_args.args[0])
         self.assertIn("https://example.org/official", chat.call_args.args[1])
