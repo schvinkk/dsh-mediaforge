@@ -437,7 +437,7 @@ class Database:
         limit = max(1, min(int(limit), 500))
         with self.connection() as conn:
             rows = conn.execute(
-                """SELECT title,content_text,character_count
+                """SELECT title,platform,content_text,character_count
                    FROM creator_articles ORDER BY imported_at DESC,id DESC LIMIT ?""",
                 (limit,),
             )
