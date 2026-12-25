@@ -59,7 +59,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 - [x] Initial official API capability review and platform-by-platform authorization/publishing boundary catalog; provider-specific eligibility still requires revalidation at integration time.
 - [x] Encrypted account-token vault, account metadata repository, OAuth state/PKCE primitives, safe account inventory and local token revocation.
-- [x] First real provider adapter: Douyin website-app OAuth authorization, state validation, server-side token exchange, basic public profile read and explicit access-token refresh; publishing, background renewal and analytics remain separate tasks.
+- [x] First real provider adapter: Douyin website-app OAuth authorization, state validation, server-side token exchange, basic public profile read, explicit access-token refresh, image upload and confirmed image-text submission with local idempotency/review-state tracking; video publishing, background renewal, moderation polling and analytics remain separate tasks.
 - [ ] Draft submission only where official, authorized interfaces permit it.
 - [ ] Manual publishing checklist and clipboard/export fallback.
 - [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
