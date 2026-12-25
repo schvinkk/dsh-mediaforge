@@ -131,6 +131,23 @@ class APIServerTests(unittest.TestCase):
         self.assertIn("https://example.org/story", markdown)
         self.assertIn("需要人工核验：是", markdown)
 
+        with patch.dict(os.environ, environment, clear=True):
+            with patch(
+                "mediaforge.__main__.OpenAICompatibleClient.chat",
+                return_value="# Evidence-assisted draft\\n\\nDraft body.",
+            ) as draft_chat:
+                draft_status, draft_result = self.request_json("/api/drafts/generate", {
+                    "topic_id": topic_id,
+                    "use_latest_research_analysis": True,
+                    "instruction": "Preserve all caveats.",
+                })
+        self.assertEqual(draft_status, 201)
+        self.assertTrue(draft_result["used_research_analysis"])
+        self.assertIn("已保存的 AI 证据分析", draft_result["notice"])
+        self.assertIn("更新了任务编排能力", draft_chat.call_args.args[1])
+        self.assertIn("excerpt_supports_single_source", draft_chat.call_args.args[1])
+        self.assertIn("fallible editorial aid", draft_chat.call_args.args[0])
+
     def test_editorial_calendar_create_filter_update_and_delete(self):
         status, created = self.request_json("/api/calendar", {
             "title": "AI 工具周报",
