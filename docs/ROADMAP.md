@@ -62,7 +62,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Douyin website-app OAuth, profile read, explicit token refresh and confirmed image-text submission with local idempotency/review-state tracking; video publishing and moderation polling remain separate.
 - [x] WeChat Official Account AppID/AppSecret connection with encrypted credentials, stable access-token refresh, cover/body media upload, sanitized draft creation, explicit publish submission and remote publish-status polling; eligibility is account-specific.
 - [x] Draft submission where official, authorized interfaces permit it (WeChat connector); other platforms remain unavailable until their APIs are verified.
-- [ ] Manual publishing checklist and clipboard/export fallback.
+- [x] Platform-aware manual publishing checklist with Markdown export fallback; clipboard integration remains pending.
 - [x] Initial user-facing content preflight with explainable editorial warnings, source-review prompts and recommendations; not official moderation or factual verification.
 - [x] Import creator-provided analytics and map metrics to a normalized schema (JSON import, deduplication, platform/account/date/post/metric/source fields, filterable archive).
 - [x] Initial creator-performance feedback report over imported observations (strict same-platform/account/metric/unit grouping, explicit post ID/title attribution, observation counts and latest/average/min/max values); causal topic/format recommendations and automatic platform-data sync remain pending.
