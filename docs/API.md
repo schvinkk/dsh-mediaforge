@@ -143,7 +143,9 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 
 Draft generation body:
 
-    {"topic_id": 12, "instruction": "Use a practical, concise tone."}
+    {"topic_id": 12, "instruction": "Use a practical, concise tone.", "use_latest_research_analysis": true}
+
+When `use_latest_research_analysis` is true, the latest saved AI evidence analysis for the same topic is included as a fallible writing aid. The API rejects this option when no saved analysis exists. The writing prompt must preserve conflicts and uncertainty and must not treat excerpt matching or AI assessment labels as fact verification.
 
 Variant generation body:
 
