@@ -80,6 +80,84 @@ async function loadCreatorAnalytics() {
     $("#analytics-archive-results").textContent = error.message;
   }
 }
+function appendAnalyticsTable(root, headers, rows) {
+  if (!rows.length) return;
+  const table = document.createElement("table");
+  table.className = "analytics-table";
+  const head = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  for (const label of headers) {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    headerRow.append(cell);
+  }
+  head.append(headerRow);
+  const body = document.createElement("tbody");
+  for (const values of rows) {
+    const row = document.createElement("tr");
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = safeText(value);
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(head, body);
+  root.append(table);
+}
+async function loadAnalyticsPerformance() {
+  const summary = $("#analytics-performance-summary");
+  const posts = $("#analytics-post-performance");
+  const button = $("#analytics-performance-run");
+  if (!summary || !posts) return;
+  const query = new URLSearchParams();
+  const platform = $("#analytics-filter-platform")?.value;
+  const start = $("#analytics-filter-start")?.value;
+  const end = $("#analytics-filter-end")?.value;
+  if (platform) query.set("platform", platform);
+  if (start) query.set("start_date", start);
+  if (end) query.set("end_date", end);
+  if (button) button.disabled = true;
+  summary.textContent = "正在分析已归档指标…";
+  posts.replaceChildren();
+  try {
+    const report = await api("/api/analytics/performance" + (query.toString() ? "?" + query.toString() : ""));
+    summary.replaceChildren();
+    const count = document.createElement("p");
+    count.textContent = "纳入 " + report.observation_count + " 条观测记录；" + report.metric_groups.length + " 个同口径指标组。";
+    summary.append(count);
+    appendAnalyticsTable(summary,
+      ["平台", "账号", "指标", "单位", "观测数", "均值", "最新值", "最新日期"],
+      report.metric_groups.map(item => [
+        item.platform, item.account_label || "未注明", analyticsMetricLabels[item.metric_name] || item.metric_name,
+        item.metric_unit, item.observations, item.average_value, item.latest_value, item.latest_date
+      ]));
+    const title = document.createElement("h5");
+    title.textContent = "作品表现（按指标分别排序）";
+    posts.append(title);
+    appendAnalyticsTable(posts,
+      ["平台", "作品", "指标", "单位", "观测数", "均值", "最新值", "最新日期"],
+      report.post_performance.map(item => [
+        item.platform, item.post_title || item.post_id || "未命名作品",
+        analyticsMetricLabels[item.metric_name] || item.metric_name, item.metric_unit,
+        item.observations, item.average_value, item.latest_value, item.latest_date
+      ]));
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = report.notice + " " + report.methodology.limitations;
+    posts.append(note);
+    if (!report.observation_count) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "当前筛选条件下没有数据，先导入创作者中心导出的指标。";
+      summary.append(empty);
+    }
+  } catch (error) {
+    summary.textContent = error.message;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 async function importCreatorAnalytics() {
   const status = $("#analytics-import-status");
   const button = $("#analytics-import-submit");
@@ -1236,6 +1314,7 @@ $("#wechat-query-publish")?.addEventListener("click", async () => {
 });
 $("#analytics-import-submit")?.addEventListener("click", importCreatorAnalytics);
 $("#analytics-filter-apply")?.addEventListener("click", loadCreatorAnalytics);
+$("#analytics-performance-run")?.addEventListener("click", loadAnalyticsPerformance);
 initializeWeChatAnalyticsDates();
 updateWeChatAnalyticsDateControls();
 api("/api/health").then(data => {
