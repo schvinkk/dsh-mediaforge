@@ -48,6 +48,38 @@ class ArticleLibraryTests(unittest.TestCase):
         self.assertIn("frequent_terms", result)
         self.assertIn("notice", result)
 
+    def test_style_signature_reports_structure_voice_engagement_and_platforms(self):
+        self.library.import_articles([
+            {
+                "title": "为什么要研究 AI？",
+                "platform": "wechat",
+                "content": "为什么要研究 AI？我们每天都在使用工具。\n\n你可以从工作流开始。\n\n欢迎留言，告诉我你的看法。",
+            },
+            {
+                "title": "Workflow notes",
+                "platform": "douyin",
+                "content": "AI 工具实践。\n\n- 第一步：整理资料\n\n- 第二步：验证来源！",
+            },
+        ])
+        result = self.library.analyze()
+        signature = result["style_signature"]
+        self.assertEqual(signature["sample_count"], 2)
+        self.assertEqual(signature["article_characters"]["count"], 2)
+        self.assertGreater(signature["paragraph_characters"]["average"], 0)
+        self.assertGreater(signature["sentence_characters"]["average"], 0)
+        self.assertGreater(signature["voice"]["first_person_mentions_per_1000_chars"], 0)
+        self.assertGreater(signature["voice"]["second_person_mentions_per_1000_chars"], 0)
+        self.assertEqual(signature["engagement"]["question_opening_articles"], 1)
+        self.assertEqual(signature["engagement"]["cta_ending_articles"], 1)
+        self.assertEqual(signature["platform_distribution"], {"douyin": 1, "wechat": 1})
+        self.assertGreater(signature["structure"]["list_like_paragraphs"], 0)
+        self.assertIn("不等同于语义画像", signature["notice"])
+
+    def test_empty_archive_has_empty_style_signature(self):
+        result = self.library.analyze()
+        self.assertEqual(result["sample_count"], 0)
+        self.assertEqual(result["style_signature"]["sample_count"], 0)
+
     def test_json_export_can_be_imported_without_losing_article_fields(self):
         self.library.import_articles([{
             "title": "Archive article",
