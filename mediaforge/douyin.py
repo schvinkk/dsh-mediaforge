@@ -1,7 +1,6 @@
-"""Official Douyin OAuth and basic profile connector.
+"""Official Douyin OAuth, profile, image-upload and image-text connector.
 
-The adapter intentionally implements account authorization and identity only.
-Publishing and analytics remain separate, permission-gated capabilities.
+Video publishing, analytics and provider-side review-status polling remain separate.
 """
 from __future__ import annotations
 
