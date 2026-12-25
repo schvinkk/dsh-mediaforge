@@ -68,6 +68,10 @@ A rank on one platform is not a universal measure of demand. Scores must expose 
 
 Model providers are adapters behind a common interface. Provider credentials are user-supplied, stored outside source control, redacted from logs, and never returned in API responses. Prompts and output schemas remain provider-neutral.
 
+## Account authorization and publishing boundary
+
+Account connections are provider-specific integrations, not shared username/password login automation. Use official OAuth or another documented authorization flow only. Request the narrowest scopes needed for the selected capability; keep access/refresh tokens encrypted at rest, redact them from logs and API responses, and support disconnect/revocation. Authorization, account profile read, analytics read, draft creation, media upload and publish are separate capabilities and must be checked independently. A successful account connection does not imply publish permission. Every publish action requires a user-visible preview and explicit confirmation, an idempotency strategy, and a persisted provider response. If an official API does not expose a capability for the user's account type or region, show it as unavailable and provide a compliant manual export/checklist. Never collect platform passwords, bypass MFA/CAPTCHA, automate private web sessions or claim success without a provider-confirmed response.
+
 ## Publishing boundary
 
 Each platform adapter declares supported capabilities and authorization requirements. Prefer official documented APIs. When no permitted publishing API is available, generate export files and a manual publishing checklist instead of automating browser interactions or bypassing platform protections.
