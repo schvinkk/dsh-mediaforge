@@ -101,7 +101,7 @@ def ensure_persistent_token_key() -> None:
             value = key_path.read_text(encoding="ascii").strip()
         else:
             with os.fdopen(descriptor, "w", encoding="ascii") as stream:
-                stream.write(value + "\\n")
+                stream.write(value + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())
     os.environ[TokenVault.ENV_KEY] = value
@@ -135,7 +135,7 @@ class MediaForgeHTTPServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MediaForge/0.2"
+    server_version = "MediaForge/0.3"
 
     def _send(self, status: int, body: bytes, content_type: str, extra_headers: dict | None = None) -> None:
         self.send_response(status)
