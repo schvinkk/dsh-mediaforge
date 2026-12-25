@@ -212,7 +212,7 @@ $("#import-articles")?.addEventListener("click", async event => {
   const button = event.currentTarget; const files = Array.from($("#article-files").files || []);
   if (!files.length) { $("#article-analysis").textContent = "请先选择 TXT、Markdown、HTML 或 JSON 备份文件。"; return; }
   if (files.length > 20) { $("#article-analysis").textContent = "一次最多选择 20 个文件；JSON 备份文件可包含最多 100 篇文章。"; return; }
-  if (files.reduce((sum, file) => sum + file.size, 0) > 3500000) { $("#article-analysis").textContent = "单次选择文件总大小不能超过 3.5 MB。"; return; }
+  if (files.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024) { $("#article-analysis").textContent = "单次选择文件总大小不能超过 10 MiB。"; return; }
   button.disabled = true;
   try {
     const articles = [];
@@ -251,17 +251,29 @@ $("#import-articles")?.addEventListener("click", async event => {
       }
     }
     const payloads = [];
-    for (let index = 0; index < articles.length; index += 20) {
-      const batch = articles.slice(index, index + 20);
-      if (batch.reduce((sum, article) => sum + article.content.length, 0) > 1000000) {
-        throw new Error("每批文章正文总长度不能超过 1,000,000 字符。");
+    let batch = [];
+    let batchChars = 0;
+    for (const article of articles) {
+      const candidate = [...batch, article];
+      const candidateChars = batchChars + article.content.length;
+      const candidatePayload = JSON.stringify({ articles: candidate });
+      const exceedsBatchLimit = batch.length >= 20
+        || candidateChars > 1000000
+        || new TextEncoder().encode(candidatePayload).length > 4 * 1024 * 1024;
+      if (batch.length && exceedsBatchLimit) {
+        payloads.push(JSON.stringify({ articles: batch }));
+        batch = [article];
+        batchChars = article.content.length;
+      } else {
+        batch = candidate;
+        batchChars = candidateChars;
       }
-      const payload = JSON.stringify({ articles: batch });
-      if (new TextEncoder().encode(payload).length > 4 * 1024 * 1024) {
-        throw new Error("文章批次 JSON 超过 4 MiB 请求限制。");
+      const singlePayload = JSON.stringify({ articles: batch });
+      if (new TextEncoder().encode(singlePayload).length > 4 * 1024 * 1024) {
+        throw new Error("单篇文章 JSON 超过 4 MiB 请求限制。");
       }
-      payloads.push(payload);
     }
+    if (batch.length) payloads.push(JSON.stringify({ articles: batch }));
     const totals = { received: 0, inserted: 0, duplicates: 0 };
     for (const payload of payloads) {
       const result = await api("/api/articles/import", { method: "POST", body: payload });
