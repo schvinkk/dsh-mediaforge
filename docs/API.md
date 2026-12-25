@@ -93,7 +93,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | GET | /api/accounts | List connected-account metadata without returning credentials |
 | DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
 | POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |
-| POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
+| POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |\n| POST | /api/accounts/{id}/douyin/images | Upload one JPEG/PNG/WebP image to Douyin; raw binary request body |\n| POST | /api/accounts/{id}/douyin/publish-image-text | Submit an image-text post after explicit confirmation and local idempotency reservation |\n| GET | /api/accounts/{id}/publications | List local submission records and provider review identifiers |
 | GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
@@ -159,7 +159,7 @@ This is the shared security/storage foundation used by the first real provider c
 
 ## Douyin account authorization
 
-The first live provider adapter supports Douyin website-app OAuth and basic public profile identity. It does not publish content or read analytics.
+The first live provider adapter supports Douyin website-app OAuth, basic public profile identity, image upload and image-text submission. Video publishing and analytics are not implemented.
 
 Configure these environment variables on the MediaForge server only:
 
@@ -171,3 +171,14 @@ Configure these environment variables on the MediaForge server only:
 The browser calls POST /api/accounts/douyin/oauth/start and navigates to the returned authorization_url. Douyin redirects to the configured callback. MediaForge validates the single-use state, exchanges the authorization code server-side, fetches the public profile and verifies the returned open_id before storing encrypted tokens. The callback query is redacted from application request logs. The browser and account inventory APIs never receive access_token or refresh_token values.
 
 The provider documentation reviewed for the website-app flow describes OAuth state and the authorization-code exchange; it does not document PKCE parameters, so MediaForge does not send PKCE parameters to Douyin. Access-token refresh is available as an explicit user-triggered operation through POST /api/accounts/{id}/refresh. Automatic background refresh and refresh-token renewal are not implemented. Remote provider-side revoke, content listing, analytics, image upload and publishing are also not yet implemented. DELETE /api/accounts/{id} clears local token ciphertext only; it does not revoke the authorization in Douyin.
+
+
+### Douyin image-text submission
+
+Publishing requires the Douyin application to be approved for the official “代替用户发布内容到抖音” capability and the user to grant the video.create.bind scope. Set MEDIAFORGE_DOUYIN_SCOPES=user_info,video.create.bind on the server and re-authorize the account after the app permission is approved. Do not request this scope before approval.
+
+The workspace uploads images individually to POST /api/accounts/{id}/douyin/images using the raw image bytes as the request body, Content-Type image/jpeg, image/png or image/webp, and an X-File-Name header. The adapter enforces a 20 MiB per-image limit, validates the file signature, and keeps uploaded image IDs associated with the authorizing account. The provider documents up to 30 images per image-text post; the workspace additionally limits a single upload batch to 100 MiB.
+
+The user reviews the caption, image list and visibility choice, then explicitly confirms in the workspace. The API independently requires confirm_publish=true. Caption length is limited to 1–1000 characters; visibility maps to Douyin private_status (0 public, 1 private, 2 friends), with private as the workspace default. The API also requires a unique idempotency_key and stores a local submission record before contacting the provider. Reusing the same key with the same content does not submit a second time. If the network outcome is unknown or the process stops mid-submission, the record remains unknown/submitting and the workspace blocks another submission until the creator checks the Douyin creator center. This is local duplicate protection, not a provider-side idempotency guarantee.
+
+A successful provider response is returned as HTTP 202 with status submitted_for_review. The official API states that a review period follows submission and the post is only visible to the author during review. MediaForge therefore does not report the post as publicly published. Provider-side moderation status polling and video publishing are not yet implemented.
