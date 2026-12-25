@@ -58,6 +58,7 @@ Supported input content: plain text, Markdown and HTML. The importer accepts eit
 | Method | Path | Purpose |
 |---|---|---|
 | GET | /api/calendar?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&platform=douyin&status=planned | List and filter local content plans |
+| GET | /api/calendar/export.ics | Export up to 1,000 local plans as an RFC 5545 iCalendar file |
 | POST | /api/calendar | Create a scheduled content plan |
 | PUT | /api/calendar/{id} | Update title, scheduled time, platform, status, notes or linked topic/draft |
 | DELETE | /api/calendar/{id} | Delete a plan without deleting its topic or draft |
