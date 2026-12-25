@@ -228,7 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             repository = AccountRepository(self.server.service.db, vault)
             return self._json(200, {
                 "accounts": repository.list_accounts(),
-                "token_encryption_configured": vault is not None,\n                "douyin_app_configured": all(os.environ.get(name) for name in ("MEDIAFORGE_DOUYIN_CLIENT_KEY", "MEDIAFORGE_DOUYIN_CLIENT_SECRET", "MEDIAFORGE_DOUYIN_REDIRECT_URI")),
+                "token_encryption_configured": vault is not None,
+                "douyin_app_configured": all(os.environ.get(name) for name in ("MEDIAFORGE_DOUYIN_CLIENT_KEY", "MEDIAFORGE_DOUYIN_CLIENT_SECRET", "MEDIAFORGE_DOUYIN_REDIRECT_URI")),
                 "notice": "账号列表不包含访问令牌；当前平台授权连接器仍需逐个平台实现。",
             })
         if path == "/api/integrations":
