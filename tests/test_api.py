@@ -232,7 +232,7 @@ class APIServerTests(unittest.TestCase):
             self.fail("publish API must reject requests without explicit confirmation")
 
     def test_uncertain_douyin_submission_requires_explicit_manual_resolution(self):
-        repository = AccountRepository(self.db)
+        repository = AccountRepository(self.db, TokenVault(TokenVault.generate_key()))
         account = repository.upsert_account(
             provider="douyin", platform_account_id="resolve-open-id",
             display_name="Creator", scopes=["user_info"],
