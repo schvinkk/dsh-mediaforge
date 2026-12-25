@@ -143,6 +143,10 @@ class APIServerTests(unittest.TestCase):
                 })
         self.assertEqual(draft_status, 201)
         self.assertTrue(draft_result["used_research_analysis"])
+        self.assertEqual(
+            draft_result["draft"]["research_analysis_id"],
+            result["record"]["id"],
+        )
         self.assertIn("已保存的 AI 证据分析", draft_result["notice"])
         self.assertIn("更新了任务编排能力", draft_chat.call_args.args[1])
         self.assertIn("excerpt_supports_single_source", draft_chat.call_args.args[1])
