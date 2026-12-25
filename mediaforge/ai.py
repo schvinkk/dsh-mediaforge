@@ -196,11 +196,11 @@ def analyze_creator_profile(client: OpenAICompatibleClient, articles: list[dict]
     if not samples:
         raise AIProviderError("No imported creator articles are available for analysis")
     prompt = (
-        "Analyze these creator-owned article excerpts:\\n"
+        "Analyze these creator-owned article excerpts:\n"
         + json.dumps(samples, ensure_ascii=False, indent=2)
-        + "\\n\\nLocally measured writing-structure statistics (descriptive signals, not quality scores):\\n"
+        + "\n\nLocally measured writing-structure statistics (descriptive signals, not quality scores):\n"
         + json.dumps(style_signature or {}, ensure_ascii=False, indent=2)
-        + "\\n\\nUse the measurements only as supporting evidence. Do not infer causation or demographic identity."
+        + "\n\nUse the measurements only as supporting evidence. Do not infer causation or demographic identity."
     )
     raw = client.chat(PROFILE_ANALYSIS_PROMPT, prompt, temperature=0.15, max_tokens=2200)
     cleaned = raw.strip()
