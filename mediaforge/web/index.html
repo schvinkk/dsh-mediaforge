@@ -11,15 +11,13 @@
 </head>
 <body>
   <section id="auth-gate" class="auth-gate" hidden aria-labelledby="auth-title">
-    <form id="auth-form" class="auth-card">
-      <span class="eyebrow">PRIVATE CREATOR WORKSPACE</span>
-      <h1 id="auth-title">解锁 MediaForge</h1>
-      <p>这是你的私有创作工作台。登录后才能查看账号、内容和授权数据。</p>
-      <label for="auth-password">工作台访问密码</label>
-      <input id="auth-password" name="password" type="password" autocomplete="current-password" required maxlength="256">
-      <button type="submit">进入工作台</button>
+    <div id="auth-form" class="auth-card">
+      <span class="eyebrow">MAIN SITE ACCOUNT</span>
+      <h1 id="auth-title">请先登录主站</h1>
+      <p>MediaForge 使用「小K的小匣子」现有账号身份，不会要求你设置或重复输入第二套工作台密码。</p>
+      <a href="/">返回小K的小匣子</a>
       <p id="auth-message" class="auth-message" role="status"></p>
-    </form>
+    </div>
   </section>
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark">M</span><div><b>MediaForge</b><small>by DSH</small></div></div>
