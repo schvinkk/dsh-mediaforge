@@ -21,9 +21,11 @@ from urllib.request import (
 class DouyinError(RuntimeError):
     """Safe, credential-redacted provider error."""
 
-    def __init__(self, message: str, error_code: int | None = None):
+    def __init__(self, message: str, error_code: int | None = None,
+                 outcome_unknown: bool = False):
         super().__init__(message)
         self.error_code = error_code
+        self.outcome_unknown = outcome_unknown
 
 
 @dataclass(frozen=True)
@@ -97,19 +99,19 @@ class DouyinConnector:
         try:
             result = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise DouyinError("Douyin API returned an invalid response") from exc
+            raise DouyinError("Douyin API returned an invalid response", outcome_unknown=True) from exc
         if not isinstance(result, dict):
-            raise DouyinError("Douyin API returned an unexpected response")
+            raise DouyinError("Douyin API returned an unexpected response", outcome_unknown=True)
         data_obj = result.get("data")
         if not isinstance(data_obj, dict):
-            raise DouyinError("Douyin API response did not contain a data object")
+            raise DouyinError("Douyin API response did not contain a data object", outcome_unknown=True)
         extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
         try:
             data_error = int(data_obj.get("error_code", 0) or 0)
             extra_error = int(extra.get("error_code", 0) or 0)
             error_code = data_error or extra_error
         except (TypeError, ValueError):
-            raise DouyinError("Douyin API returned an invalid status code")
+            raise DouyinError("Douyin API returned an invalid status code", outcome_unknown=True)
         if error_code != 0:
             raise DouyinError(f"Douyin API rejected the request (error_code={error_code})", error_code=error_code)
         return data_obj
@@ -132,7 +134,7 @@ class DouyinConnector:
             with self.opener.open(request, timeout=10) as response:
                 raw = response.read(self.MAX_RESPONSE_BYTES + 1)
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise DouyinError("Douyin API request failed; check the provider status and application configuration") from exc
+            raise DouyinError("Douyin API request failed; check the provider status and application configuration", outcome_unknown=True) from exc
         return self._parse_response(raw)
 
     def upload_image(self, account_id: int, filename: str, content_type: str,
@@ -176,7 +178,7 @@ class DouyinConnector:
             with self.opener.open(request, timeout=30) as response:
                 raw = response.read(self.MAX_RESPONSE_BYTES + 1)
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise DouyinError("Douyin image upload failed; check provider permissions and retry") from exc
+            raise DouyinError("Douyin image upload failed; check provider permissions and retry", outcome_unknown=True) from exc
         data = self._parse_response(raw)
         image = data.get("image")
         image_id = image.get("image_id") if isinstance(image, dict) else None
@@ -218,7 +220,7 @@ class DouyinConnector:
             extra_headers={"access-token": tokens["access_token"]},
         )
         if not result.get("item_id") and not result.get("video_id"):
-            raise DouyinError("Douyin accepted no verifiable submission identifier; outcome must be reconciled manually")
+            raise DouyinError("Douyin accepted no verifiable submission identifier; outcome must be reconciled manually", outcome_unknown=True)
         return result
 
     def refresh_account(self, account_id: int) -> dict:
