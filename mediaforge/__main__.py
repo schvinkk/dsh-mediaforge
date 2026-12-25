@@ -209,6 +209,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"topics": self.server.service.db.list_topics(status=status)})
             except ValueError as exc:
                 return self._json(400, {"error": str(exc)})
+        if path.startswith("/api/topics/") and path.endswith("/brief/analyses"):
+            try:
+                topic_id = int(path[len("/api/topics/"):-len("/brief/analyses")])
+                analyses = self.server.service.db.list_research_analyses(topic_id)
+                return self._json(200, {"analyses": analyses, "count": len(analyses)})
+            except ValueError:
+                return self._json(400, {"error": "Topic id must be an integer"})
+        if path.startswith("/api/research-analyses/"):
+            try:
+                analysis_id = int(path[len("/api/research-analyses/"):])
+                record = self.server.service.db.get_research_analysis(analysis_id)
+                if record is None:
+                    return self._json(404, {"error": "Research analysis not found"})
+                return self._json(200, {"record": record})
+            except ValueError:
+                return self._json(400, {"error": "Research analysis id must be an integer"})
         if path.startswith("/api/topics/") and path.endswith("/brief"):
             try:
                 topic_id = int(path[len("/api/topics/"):-len("/brief")])
@@ -941,9 +957,13 @@ class Handler(BaseHTTPRequestHandler):
                 brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
                 client = OpenAICompatibleClient(AIConfig.from_env())
                 analysis = analyze_research_brief(client, brief)
+                record = self.server.service.db.save_research_analysis(
+                    topic_id, client.config.model, analysis,
+                )
                 return self._json(200, {
                     "analysis": analysis,
-                    "notice": "分析仅在你主动请求时调用已配置模型；引文经过本地逐字匹配，但不代表原文完整或事实已核验。",
+                    "record": record,
+                    "notice": "分析仅在你主动请求时调用已配置模型；结果已保存在本地分析历史中。引文经过本地逐字匹配，但不代表原文完整或事实已核验。",
                 })
             if path == "/api/drafts/generate":
                 body = self._read_json()
