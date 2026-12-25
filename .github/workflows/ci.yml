@@ -32,18 +32,29 @@ jobs:
           for name in ("index.html", "app.js", "style.css"):
               assert (Path("web") / name).read_bytes() == (Path("mediaforge/web") / name).read_bytes(), name
           PY
-      - name: Build wheel
-        run: python -m pip wheel . --no-deps -w dist
-      - name: Verify wheel contents and installed assets
+      - name: Build wheel and source distribution
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check dist/*.whl dist/*.tar.gz
+      - name: Verify distribution metadata, wheel contents and installed assets
         run: |
           python - <<'PY'
-          import glob, zipfile
+          import glob, tomllib, zipfile
+          from pathlib import Path
+          from mediaforge import __version__
+          metadata = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          assert metadata["version"] == __version__
+          assert metadata["name"] == "dsh-mediaforge"
+          assert metadata["license"] == "MIT"
           wheel = glob.glob("dist/*.whl")[0]
           with zipfile.ZipFile(wheel) as archive:
               names = archive.namelist()
               assert "mediaforge/web/index.html" in names
               assert "mediaforge/web/app.js" in names
               assert "mediaforge/web/style.css" in names
+              assert "mediaforge/research_export.py" in names
+              assert "mediaforge/calendar_export.py" in names
           PY
           python -m pip install --no-deps --target .test-install dist/*.whl
           cd /tmp
