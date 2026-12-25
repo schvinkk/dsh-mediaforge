@@ -21,7 +21,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Source-grounded Markdown research brief export with evidence links and verification checklist.
 - [x] Topic inbox with status filters and lifecycle actions (save, in progress, done, dismiss).
 - [x] Opt-in AI account profile suggestions from imported article samples; suggestions do not auto-save.
-- [x] Initial creator writing-style signature from imported archives (length distributions, paragraph structure, voice/engagement signals and platform mix; descriptive only).
+- [x] Initial creator writing-style signature from imported archives (article/paragraph/sentence length distributions, paragraph/list structure, first-/second-person and question/CTA signals, platform mix; passed as measured evidence into opt-in AI profile analysis).
 - [ ] Deeper semantic account profile and writing-style model with evidence calibration.
 - [ ] Search, tagging and content calendar.
 - [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
