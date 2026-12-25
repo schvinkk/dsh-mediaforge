@@ -118,3 +118,24 @@
 .research-claim:last-of-type { border-bottom: 0; }
 .research-claim p { margin: 4px 0; overflow-wrap: anywhere; }
 .research-claim small { color: var(--muted); }
+
+.research-analysis-history {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.research-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.research-history-item small { color: var(--muted); overflow-wrap: anywhere; }
+@media(max-width:560px) {
+  .research-history-item { flex-direction: column; }
+}
