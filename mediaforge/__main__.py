@@ -18,7 +18,8 @@ from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_arti
 from .platforms import get_platform_profile, list_platform_profiles
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
-from .accounts import AccountRepository, TokenVault, TokenVaultError
+from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
+from .douyin import DouyinConfig, DouyinConnector, DouyinError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -71,6 +72,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "no-cache")
         self.end_headers()
         self.wfile.write(body)
@@ -217,6 +220,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"configured": False, "error": str(exc)})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/oauth/douyin/callback":
+            return self._handle_douyin_callback(parsed)
         if path == "/api/accounts":
             try:
                 vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
@@ -226,12 +231,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "accounts": repository.list_accounts(),
                 "token_encryption_configured": vault is not None,
-                "notice": "账号列表不包含访问令牌；当前平台授权连接器仍需逐个平台实现。",
+                "douyin_app_configured": all(os.environ.get(name) for name in ("MEDIAFORGE_DOUYIN_CLIENT_KEY", "MEDIAFORGE_DOUYIN_CLIENT_SECRET", "MEDIAFORGE_DOUYIN_REDIRECT_URI")),
+                "notice": "账号列表不包含访问令牌；抖音已支持 OAuth 与基础资料读取，其他平台连接器仍按平台实现。",
             })
         if path == "/api/integrations":
             return self._json(200, {
                 "integrations": list_platform_integrations(),
-                "notice": "能力目录是官方接口调研结果，不代表账号已连接或 MediaForge 已实现平台适配器。",
+                "notice": "能力目录展示各平台官方能力与 MediaForge 实现状态；不代表任何账号已经授权，具体以 connector_status 和账号列表为准。",
             })
 
         if path == "/api/drafts":
@@ -310,6 +316,43 @@ class Handler(BaseHTTPRequestHandler):
                         else "text/html; charset=utf-8")
         return self._send(200, target.read_bytes(), content_type)
 
+    def _handle_douyin_callback(self, parsed) -> None:
+        params = parse_qs(parsed.query)
+        state = params.get("state", [""])[0]
+        if not state or len(state) > 128:
+            return self._json(400, {"error": "Douyin callback has invalid OAuth state"})
+        try:
+            config = DouyinConfig.from_env()
+            supplied_host = self.headers.get("Host", "").lower()
+            expected_host = urlparse(config.redirect_uri).netloc.lower()
+            if supplied_host != expected_host:
+                return self._json(403, {"error": "OAuth callback host does not match the configured redirect URI"})
+            if not os.environ.get(TokenVault.ENV_KEY):
+                return self._json(503, {"error": "Account token encryption is not configured"})
+            repository = AccountRepository(self.server.service.db, TokenVault())
+            transaction = repository.consume_oauth_transaction(state, "douyin")
+            if transaction is None or transaction["redirect_uri"] != config.redirect_uri:
+                return self._json(400, {"error": "OAuth state is invalid, expired or already used"})
+            if params.get("error"):
+                self.send_response(303)
+                self.send_header("Location", "/?douyin=cancelled")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            code = params.get("code", [""])[0]
+            account = DouyinConnector(config, repository).complete_authorization(code)
+            self.send_response(303)
+            self.send_header("Location", "/?douyin=connected")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        except (DouyinError, TokenVaultError, ValueError):
+            return self._json(400, {"error": "Douyin authorization could not be completed; check app permissions and retry"})
+
     def do_DELETE(self) -> None:
         path = urlparse(self.path).path
         if not self._guard_api_request():
@@ -373,6 +416,35 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path.startswith("/api/accounts/") and path.endswith("/refresh"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before refreshing account tokens"})
+                account_id = int(path[len("/api/accounts/"):-len("/refresh")].strip("/"))
+                config = DouyinConfig.from_env()
+                repository = AccountRepository(self.server.service.db, TokenVault())
+                account = DouyinConnector(config, repository).refresh_account(account_id)
+                return self._json(200, {
+                    "account": account,
+                    "notice": "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。",
+                })
+            if path == "/api/accounts/douyin/oauth/start":
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})
+                config = DouyinConfig.from_env()
+                vault = TokenVault()
+                repository = AccountRepository(self.server.service.db, vault)
+                transaction = create_oauth_transaction(
+                    redirect_uri=config.redirect_uri,
+                    allowed_redirect_uris=[config.redirect_uri],
+                    ttl_seconds=600,
+                )
+                repository.save_oauth_transaction("douyin", transaction)
+                return self._json(200, {
+                    "authorization_url": config.authorization_url(transaction["state"]),
+                    "expires_at": transaction["expires_at"],
+                    "scopes": list(config.scopes),
+                    "notice": "请在抖音授权页核对账号和权限；MediaForge 不会接收或保存你的抖音密码。",
+                })
             if path == "/api/content/diagnose":
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
                 result = diagnose_content(body)
@@ -457,6 +529,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": str(exc)[:500]})
 
     def log_message(self, fmt: str, *args: object) -> None:
+        if urlparse(self.path).path == "/oauth/douyin/callback":
+            print("[mediaforge] Douyin OAuth callback received")
+            return
         print("[mediaforge] " + fmt % args)
 
 

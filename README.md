@@ -49,9 +49,11 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；
-- 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示；账号平台授权与自动发布仍未接通。
-- 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态；所有社交平台连接器当前明确标记为尚未实现。
-- 账号安全底座：已实现 AES-256-GCM 令牌加密存储、OAuth state/PKCE 安全事务、账号元数据列表与本地令牌清除；必须配置独立的 `MEDIAFORGE_TOKEN_ENCRYPTION_KEY`，不提供明文降级。平台 OAuth 授权、数据读取和发布连接器仍按平台逐个开发。
+- 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示；抖音账号 OAuth 与基础资料读取已接通，其他平台授权和自动发布仍在开发。
+- 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态；抖音账号授权/基础资料读取已实现，其他平台连接器明确标记为尚未实现。
+- 账号安全底座：已实现 AES-256-GCM 令牌加密存储、OAuth state/PKCE 安全事务、账号元数据列表与本地令牌清除；必须配置独立的 `MEDIAFORGE_TOKEN_ENCRYPTION_KEY`，不提供明文降级。
+- 首个真实账号连接器：抖音网站应用 OAuth、授权状态校验、服务端 Token 交换和基础公开资料读取已接通；图文发布和数据分析仍在开发；当前提供用户手动触发的 access_token 刷新，后台自动续期尚未实现。
+- 其他平台 OAuth 授权、数据读取和发布连接器仍按平台逐个开发。
 - 支持手动编辑、保存、修订历史和 Markdown 下载；AI 密钥只从环境变量读取，草稿不会自动发布。
 - 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出；尚不是各平台完整的官方排版或发布接口。
 - 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
@@ -93,7 +95,8 @@ mediaforge
 - `GET /api/profile/analysis` / `POST /api/profile/analyze`
 - `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
 - `GET /api/platforms` / `GET /api/ai/status` / `GET /api/accounts`
-- `DELETE /api/accounts/{id}`（清除本地令牌；不代表远端平台撤销授权）
+- `POST /api/accounts/douyin/oauth/start` / `GET /oauth/douyin/callback`
+- `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
 - `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
 - `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
 - `GET /api/drafts/{id}/export` / `GET /api/draft-variants/{id}/export?format=html`

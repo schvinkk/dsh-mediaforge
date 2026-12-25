@@ -27,15 +27,15 @@ PLATFORM_INTEGRATIONS = (
     {
         "id": "douyin",
         "label": "抖音",
-        "connector_status": "not_implemented",
-        "authorization": "OAuth 用户授权；按应用审核与用户授权申请 scope",
+        "connector_status": "account_read_implemented",
+        "authorization": "官方 OAuth 用户授权；MediaForge 已实现基础资料读取，发布 scope 需另行申请",
         "account_read": "documented_permission_scoped",
         "content_read": "documented_permission_scoped",
         "analytics_read": "documented_permission_scoped",
         "draft_create": "not_confirmed",
         "publish": "documented_application_permission_and_user_consent",
         "media_upload": "documented_permission_scoped",
-        "notes": "图文发布使用 video.create.bind；发布后可能审核，提交操作必须让用户明确感知。",
+        "notes": "MediaForge 已实现 OAuth 授权与昵称/open_id 基础资料读取；图文发布使用 video.create.bind，仍需应用权限、用户授权和逐次确认，当前发布适配器尚未实现。",
         "docs": [
             "https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management/douyin/create-image-text/create-image-text",
             "https://open.douyin.com/platform/resource/docs/openapi/video-management/douyin/create/create-video/",
