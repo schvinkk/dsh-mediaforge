@@ -74,8 +74,8 @@ The WeChat endpoints above are discovery references. Before implementation, veri
 
 1. [x] Provider capability registry and account-connection data model with encrypted token storage.
 2. [x] OAuth state validation, callback allowlist and encrypted token vault.
-3. [x] First read-only provider connector end-to-end: Douyin account identity and basic profile read.
-4. Next: one publishing connector end-to-end with preview, explicit confirmation, idempotency and asynchronous status reconciliation.
+3. [x] First provider connector end-to-end: Douyin OAuth, account identity, basic profile read and explicit access-token refresh.
+4. [x] Douyin image-text submission with media upload, preview, explicit confirmation and local idempotency; next hardening step is provider-side moderation-status reconciliation.
 5. Next: normalized analytics schema and comparison/diagnostic feedback loop.
 
 
