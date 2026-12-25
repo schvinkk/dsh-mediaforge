@@ -836,7 +836,7 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
       + (result.submission?.provider_item_id ? " 投稿编号：" + result.submission.provider_item_id : "");
     await loadDouyinPublicationHistory(Number(accountId));
   } catch (error) {
-    if (error.data?.status === "failed") {
+    if (error.data?.status === "failed" || error.data?.submission?.status === "failed") {
       douyinPendingIdempotencyKey = null;
       douyinPublishOutcomeUnknown = false;
     } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
