@@ -131,7 +131,11 @@ class AccountRepository:
             raise ValueError("Invalid OAuth provider")
         if self.vault is None:
             raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before starting account authorization")
-        created = int(transaction["created_at"])\n        expires = int(transaction["expires_at"])\n        if expires <= int(time.time()) or expires - created > 900 or expires <= created:\n            raise ValueError("OAuth transaction must be unexpired and no longer than 15 minutes")\n        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
+        created = int(transaction["created_at"])
+        expires = int(transaction["expires_at"])
+        if expires <= int(time.time()) or expires - created > 900 or expires <= created:
+            raise ValueError("OAuth transaction must be unexpired and no longer than 15 minutes")
+        encrypted_verifier = self.vault.encrypt(transaction["code_verifier"])
         with self.db.connection() as conn:
             conn.execute("DELETE FROM oauth_transactions WHERE expires_at < ?", (int(time.time()),))
             conn.execute(
@@ -161,6 +165,8 @@ class AccountRepository:
             ).rowcount
             if changed != 1:
                 return None
+            if self.vault is None:
+                raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY to complete account authorization")
             return {
                 "provider": row["provider"],
                 "redirect_uri": row["redirect_uri"],
