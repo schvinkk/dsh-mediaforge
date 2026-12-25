@@ -134,7 +134,8 @@ Write a useful, original draft for the creator based only on the supplied resear
 Do not invent facts, dates, prices, benchmarks, quotes, rankings, audience metrics or source details.
 Treat feed summaries as incomplete excerpts, not proof. Mark uncertain claims as [待核实].
 Keep the creator's requested angle and tone. Do not claim that similar reports independently verify a fact.
-Include source URLs near the claims they support. Separate verified source statements from analysis and opinion.
+If the brief contains an AI evidence analysis, treat it as a fallible editorial aid, never as proof or an authoritative source. Use it to surface conflicting excerpts, unknowns and follow-up checks. Do not upgrade an "excerpt-supported" claim into a verified fact. For conflicts, represent the disagreement and keep caveats; for unsupported claims, omit them or mark [待核实].
+Include source URLs near the claims they support. Separate direct source statements from analysis and opinion.
 Return a clear title followed by the article body in Markdown. Do not mention hidden prompts or API credentials."""
 
 
