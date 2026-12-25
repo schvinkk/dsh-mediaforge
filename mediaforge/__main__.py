@@ -16,6 +16,7 @@ from .config import get_database_path
 from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
+from .content_review import diagnose_content, validate_source_urls
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -335,6 +336,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path == "/api/content/diagnose":
+                body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
+                result = diagnose_content(body)
+                result["source_urls"] = validate_source_urls(body.get("source_urls"))
+                return self._json(200, result)
             if path == "/api/profile/analyze":
                 client = OpenAICompatibleClient(AIConfig.from_env())
                 articles = self.server.service.db.get_creator_article_texts(10)
