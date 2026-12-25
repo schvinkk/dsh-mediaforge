@@ -893,7 +893,7 @@ class Handler(BaseHTTPRequestHandler):
                 articles = self.server.service.db.get_creator_article_texts(10)
                 if not articles:
                     return self._json(400, {"error": "Import creator-owned articles before profile analysis"})
-                style_signature = ArticleLibrary(self.server.service.db).analyze().get("style_signature", {})
+                style_signature = ArticleLibrary(self.server.service.db).analyze(limit=10).get("style_signature", {})
                 suggestion = analyze_creator_profile(client, articles, style_signature)
                 return self._json(200, {
                     "suggestion": suggestion,
