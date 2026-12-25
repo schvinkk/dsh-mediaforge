@@ -229,6 +229,37 @@ async function loadIntegrations() {
   });
   root.replaceChildren(...cards);
 }
+async function loadDouyinPublicationHistory(accountId) {
+  const root = $("#douyin-publication-history");
+  const form = $("#douyin-publish-form");
+  if (!root || !accountId) return;
+  try {
+    const data = await api("/api/accounts/" + accountId + "/publications");
+    const rows = data.submissions || [];
+    douyinPublishOutcomeUnknown = rows.some(item => item.status === "unknown" || item.status === "submitting");
+    const controls = ["#douyin-publish-account", "#douyin-publish-text", "#douyin-image-files", "#douyin-upload-images", "#douyin-private-status", "#douyin-publish-submit"];
+    for (const selector of controls) {
+      const element = $(selector); if (element) element.disabled = douyinPublishOutcomeUnknown;
+    }
+    if (douyinPublishOutcomeUnknown) {
+      $("#douyin-publication-message").textContent = "存在结果未确定的投稿请求。请先到抖音创作中心核对，不要重复提交或创建新的发布请求。";
+    }
+    if (!rows.length) {
+      root.innerHTML = '<span class="muted">暂无投稿记录。</span>';
+      return;
+    }
+    const labels = { submitting: "提交处理中", submitted_for_review: "已提交，待平台审核", unknown: "结果待核对", failed: "提交失败" };
+    root.replaceChildren(...rows.map(item => {
+      const row = document.createElement("div"); row.className = "publication-history-row";
+      const title = document.createElement("b"); title.textContent = "投稿 #" + item.id + " · " + (labels[item.status] || item.status);
+      const meta = document.createElement("small");
+      meta.textContent = [item.provider_item_id ? "item_id: " + item.provider_item_id : "", item.provider_video_id ? "video_id: " + item.provider_video_id : "", item.created_at].filter(Boolean).join(" · ");
+      row.append(title, meta); return row;
+    }));
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
 async function loadAccounts() {
   const button = $("#douyin-connect");
   const messageEl = $("#account-message");
@@ -264,6 +295,7 @@ async function loadAccounts() {
     }
     if (!data.accounts.length) {
       root.innerHTML = '<span class="muted">暂无已连接账号。</span>';
+      const publishForm = $("#douyin-publish-form"); if (publishForm) publishForm.hidden = true;
       return;
     }
     root.replaceChildren(...data.accounts.map(account => {
@@ -300,6 +332,11 @@ async function loadAccounts() {
       actions.append(disconnect);
       row.append(info, actions); return row;
     }));
+    if (publishAccounts.length) await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+    else {
+      douyinUploadedImages.clear();
+      const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
+    }
   } catch (error) {
     if (button) button.disabled = true;
     messageEl.textContent = error.message;
