@@ -96,7 +96,8 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
 | POST | /api/accounts/{id}/douyin/images | Upload one JPEG/PNG/WebP image to Douyin; raw binary request body |
 | POST | /api/accounts/{id}/douyin/publish-image-text | Submit an image-text post after explicit confirmation and local idempotency reservation |
-| GET | /api/accounts/{id}/publications | List local submission records and provider review identifiers |\n| POST | /api/accounts/{id}/publications/{submission_id}/resolve | Unlock an uncertain submission only after explicit user confirmation that it is absent in Douyin |
+| GET | /api/accounts/{id}/publications | List local submission records and provider review identifiers |
+| POST | /api/accounts/{id}/publications/{submission_id}/resolve | Unlock an uncertain submission only after explicit user confirmation that it is absent in Douyin |
 | GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
