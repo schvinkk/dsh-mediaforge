@@ -6,11 +6,14 @@ import json
 import os
 import hmac
 import ipaddress
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from datetime import date
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .ingestion import IngestionService
+from .analytics import normalize_analytics_records, PLATFORMS
 from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
@@ -159,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {
                 "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
                 "stage": "creator-workflow-mvp",
-                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics"],
+                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
@@ -187,6 +190,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": str(exc)})
             except KeyError as exc:
                 return self._json(404, {"error": str(exc)})
+        if path == "/api/analytics":
+            params = parse_qs(parsed.query)
+            platform = params.get("platform", [None])[0]
+            account_label = params.get("account_label", [None])[0]
+            start_date = params.get("start_date", [None])[0]
+            end_date = params.get("end_date", [None])[0]
+            try:
+                if platform is not None and platform not in PLATFORMS:
+                    raise ValueError("Unsupported analytics platform")
+                for value in (start_date, end_date):
+                    if value is not None:
+                        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                            raise ValueError("Dates must use YYYY-MM-DD")
+                        date.fromisoformat(value)
+                if start_date and end_date and start_date > end_date:
+                    raise ValueError("start_date cannot be later than end_date")
+                limit = int(params.get("limit", ["200"])[0])
+                records = self.server.service.db.list_creator_analytics(
+                    platform=platform, account_label=account_label,
+                    start_date=start_date, end_date=end_date, limit=limit,
+                )
+                return self._json(200, {"records": records, "count": len(records)})
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path == "/api/articles":
             return self._json(200, {"articles": self.server.service.db.list_creator_articles()})
         if path == "/api/articles/export":
@@ -789,6 +816,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {
                     "suggestion": suggestion,
                     "notice": "这是基于已导入文章的 AI 建议，不会自动覆盖账号画像；请核对后手动应用并保存。",
+                })
+            if path == "/api/analytics/import":
+                body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
+                records = normalize_analytics_records(body.get("records"))
+                result = self.server.service.db.import_creator_analytics(records)
+                return self._json(201, {
+                    "import": result,
+                    "notice": "数据已按统一指标结构保存。数据来源为用户导入，不代表平台 API 实时同步；请核对平台、账号、日期和指标口径。",
                 })
             if path == "/api/articles/import":
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)

@@ -121,6 +121,25 @@ CREATE TABLE IF NOT EXISTS draft_revisions (
     saved_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_revisions_draft ON draft_revisions(draft_id, saved_at DESC);
+CREATE TABLE IF NOT EXISTS creator_analytics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform TEXT NOT NULL,
+    account_label TEXT NOT NULL DEFAULT '',
+    published_date TEXT NOT NULL,
+    post_id TEXT NOT NULL DEFAULT '',
+    post_title TEXT NOT NULL DEFAULT '',
+    metric_name TEXT NOT NULL,
+    metric_value REAL NOT NULL CHECK(metric_value >= 0),
+    metric_unit TEXT NOT NULL,
+    source TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    record_hash TEXT NOT NULL UNIQUE,
+    imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_creator_analytics_date
+    ON creator_analytics(platform, published_date DESC, metric_name);
+CREATE INDEX IF NOT EXISTS idx_creator_analytics_account
+    ON creator_analytics(platform, account_label, published_date DESC);
 """
 
 
@@ -562,6 +581,48 @@ class Database:
                 return None
             row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
             return dict(row)
+
+    def import_creator_analytics(self, records: list[dict]) -> dict:
+        inserted = 0
+        with self.connection() as conn:
+            for record in records:
+                cur = conn.execute(
+                    """INSERT OR IGNORE INTO creator_analytics
+                       (platform,account_label,published_date,post_id,post_title,
+                        metric_name,metric_value,metric_unit,source,notes,record_hash)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (record["platform"], record["account_label"], record["published_date"],
+                     record["post_id"], record["post_title"], record["metric_name"],
+                     record["metric_value"], record["metric_unit"], record["source"],
+                     record["notes"], record["record_hash"]),
+                )
+                inserted += cur.rowcount
+            total = conn.execute("SELECT COUNT(*) FROM creator_analytics").fetchone()[0]
+        return {"received": len(records), "inserted": inserted,
+                "duplicates": len(records) - inserted, "total_records": total}
+
+    def list_creator_analytics(self, *, platform: str | None = None,
+                               account_label: str | None = None,
+                               start_date: str | None = None,
+                               end_date: str | None = None,
+                               limit: int = 200) -> list[dict]:
+        limit = max(1, min(int(limit), 1000))
+        clauses, params = [], []
+        for field, value in (("platform", platform), ("account_label", account_label),
+                             ("published_date >= ", start_date), ("published_date <= ", end_date)):
+            if value is not None:
+                if field.endswith(" "):
+                    clauses.append(field + "?")
+                else:
+                    clauses.append(field + "=?")
+                params.append(value)
+        query = "SELECT * FROM creator_analytics"
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        query += " ORDER BY published_date DESC,id DESC LIMIT ?"
+        params.append(limit)
+        with self.connection() as conn:
+            return [dict(row) for row in conn.execute(query, params)]
 
     def export_creator_articles(self, limit: int = 500) -> list[dict]:
         limit = max(1, min(int(limit), 100))
