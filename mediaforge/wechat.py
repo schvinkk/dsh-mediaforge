@@ -316,7 +316,7 @@ class WeChatConnector:
         )
         url = result.get("url")
         parsed = urlparse(url) if isinstance(url, str) else None
-        if not parsed or parsed.hostname not in {"mmbiz.qpic.cn", "mmbiz.qlogo.cn"}:
+        if (not parsed or parsed.scheme not in {"http", "https"} or parsed.hostname not in {"mmbiz.qpic.cn", "mmbiz.qlogo.cn"} or parsed.username or parsed.password):
             raise WeChatError("WeChat inline image response did not contain a recognized media URL", outcome_unknown=True)
         self.accounts.save_uploaded_media(
             account_id, url, os.path.basename(filename or "image"),
@@ -358,6 +358,8 @@ class WeChatConnector:
             raise ValueError("Article contains images that were not uploaded through the WeChat image endpoint")
         if not sanitized_content.strip():
             raise ValueError("Article content is empty after HTML sanitization")
+        if len(sanitized_content.encode("utf-8")) >= 1024 * 1024:
+            raise ValueError("Sanitized WeChat article HTML exceeds 1 MiB")
         access_token = self.access_token(account_id)
         payload_article = {
             "title": title.strip(),
