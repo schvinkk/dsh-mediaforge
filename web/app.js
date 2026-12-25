@@ -348,7 +348,25 @@ async function loadArticleAnalysis() {
   const el = $("#article-analysis");
   if (!a.sample_count) { el.textContent = "尚未导入历史文章。"; return; }
   const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
-  el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
+  const signature = a.style_signature || {};
+  const articleLengths = signature.article_characters || {};
+  const paragraphLengths = signature.paragraph_characters || {};
+  const sentenceLengths = signature.sentence_characters || {};
+  const structure = signature.structure || {};
+  const voice = signature.voice || {};
+  const engagement = signature.engagement || {};
+  const platforms = Object.entries(signature.platform_distribution || {})
+    .map(([platform, count]) => platform + " " + count + " 篇").join("、");
+  el.textContent = [
+    `样本：${a.sample_count} 篇 · ${a.total_characters} 字 · 文章长度中位数 ${articleLengths.median ?? "—"} 字`,
+    `结构：平均每篇 ${structure.average_paragraphs_per_article ?? "—"} 段 · 段落中位数 ${paragraphLengths.median ?? "—"} 字 · 句子中位数 ${sentenceLengths.median ?? "—"} 字`,
+    `段落分布：长段落 ${structure.long_paragraph_share_percent ?? "—"}% · 短段落 ${structure.short_paragraph_share_percent ?? "—"}% · 列表段落 ${structure.list_like_paragraphs ?? 0}`,
+    `表达线索：第一人称 ${voice.first_person_mentions_per_1000_chars ?? "—"}/千字 · 第二人称 ${voice.second_person_mentions_per_1000_chars ?? "—"}/千字`,
+    `互动线索：问句开头 ${engagement.question_opening_articles ?? 0} 篇 · CTA 结尾 ${engagement.cta_ending_articles ?? 0} 篇（${engagement.cta_ending_share_percent ?? 0}%）`,
+    `导入平台：${platforms || "未注明"}`,
+    `高频词：${terms || "暂无"}`,
+    signature.notice || a.notice || ""
+  ].join("\\n");
 }
 async function loadIntegrations() {
   const data = await api("/api/integrations");
