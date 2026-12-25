@@ -231,6 +231,25 @@ class APIServerTests(unittest.TestCase):
         else:
             self.fail("publish API must reject requests without explicit confirmation")
 
+    def test_uncertain_douyin_submission_requires_explicit_manual_resolution(self):
+        repository = AccountRepository(self.db)
+        account = repository.upsert_account(
+            provider="douyin", platform_account_id="resolve-open-id",
+            display_name="Creator", scopes=["user_info"],
+            access_token="encrypted-token",
+        )
+        submission, _ = repository.begin_submission(
+            account["id"], "douyin", "resolve-key", "e" * 64,
+        )
+        repository.update_submission(submission["id"], "unknown")
+        status, result = self.request_json(
+            f"/api/accounts/{account['id']}/publications/{submission['id']}/resolve",
+            {"confirmed_not_published": True},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(result["submission"]["status"], "failed")
+        self.assertEqual(result["submission"]["error_code"], -1)
+
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"
