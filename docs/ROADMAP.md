@@ -88,12 +88,26 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 6 — Website module
 
-- [ ] Stable API, authentication and tenant isolation.
-- [ ] Deployment, backups, observability and security review.
-- [ ] Embeddable website section and account integration.
-- [ ] Usage limits and optional billing only after product quality and licensing review.
+- [x] Add a dedicated DSH MediaForge discovery/product page and homepage card to the `schvinkk/xiaokai-useful-box` site; use a separate hash route and the site's existing hub registry.
+- [x] Add a configurable HTTPS-only handoff to a separately hosted MediaForge workspace; the entry remains disabled until an operator supplies its URL.
+- [x] Add site CI checks for inline JavaScript syntax and MediaForge card/route/view wiring.
+- [ ] Stable hosted API, user authentication, per-user tenant/data isolation and authorization.
+- [ ] Production backend deployment, encrypted secret management, backups, observability and security review.
+- [ ] Enable the online workspace URL after the hosted backend passes the security and operational acceptance checks.
+- [ ] Website account integration, usage limits and optional billing only after product quality and licensing review.
 
-**Acceptance:** website integration is a consumer of the stable standalone product, not a shortcut that couples the core to the website.
+**Acceptance:** the current website integration is a product/discovery section, not an exposed administration endpoint. The standalone core remains decoupled; public workspace access stays disabled until authentication, tenant isolation, persistence, backups and security controls are production-ready.
+
+## Phase 7 — Package and release operations
+
+- [x] Declare the 0.3.0 package version consistently in package metadata and runtime.
+- [x] Build wheel and source distributions and validate metadata, installed Web assets and console entry points in CI.
+- [x] Add tag-driven GitHub Release automation, release assets and the Universal Skill ZIP.
+- [x] Add PyPI Trusted Publishing workflow using GitHub OIDC and a dedicated `pypi` environment.
+- [ ] Configure the first PyPI Trusted Publisher for owner `schvinkk`, repository `dsh-mediaforge`, workflow `release.yml`, environment `pypi`.
+- [ ] Push the first release tag `v0.3.0`; verify PyPI publication and GitHub Release assets.
+
+**Acceptance:** a release is complete only when the expected version appears on PyPI and the matching GitHub Release contains the wheel, source archive and Skill package.
 
 ## Non-goals and safeguards
 
