@@ -72,6 +72,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "no-cache")
         self.end_headers()
         self.wfile.write(body)
@@ -332,12 +334,19 @@ class Handler(BaseHTTPRequestHandler):
             if transaction is None or transaction["redirect_uri"] != config.redirect_uri:
                 return self._json(400, {"error": "OAuth state is invalid, expired or already used"})
             if params.get("error"):
-                return self._json(400, {"error": "Douyin authorization was declined or cancelled"})
+                self.send_response(303)
+                self.send_header("Location", "/?douyin=cancelled")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             code = params.get("code", [""])[0]
             account = DouyinConnector(config, repository).complete_authorization(code)
             self.send_response(303)
             self.send_header("Location", "/?douyin=connected")
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
