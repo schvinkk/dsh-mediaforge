@@ -80,6 +80,15 @@ class APIServerTests(unittest.TestCase):
             "scheduled_at": "2026-12-28T09:00:00+08:00",
             "platform": "wechat",
         })
+        with urlopen(self.base + "/api/calendar/export.ics", timeout=3) as response:
+            self.assertIn("text/calendar", response.headers.get("Content-Type", ""))
+            calendar_text = response.read().decode("utf-8")
+        self.assertIn("BEGIN:VCALENDAR", calendar_text)
+        self.assertIn("DTSTART:20261227T183000Z", calendar_text)
+        self.assertIn("SUMMARY:AI 工具周报", calendar_text)
+        self.assertIn("核对素材和来源", calendar_text)
+        self.assertTrue(all(len(line.encode("utf-8")) <= 75
+                            for line in calendar_text.split("\\r\\n") if line))
         _, filtered = self.request_json(
             "/api/calendar?start_date=2026-12-27&end_date=2026-12-27&platform=douyin"
         )
