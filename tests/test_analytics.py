@@ -16,6 +16,18 @@ class NormalizedAnalyticsTests(unittest.TestCase):
         self.assertEqual(result["source"], "official_export")
         self.assertEqual(len(result["record_hash"]), 64)
 
+    def test_unique_reader_and_sharer_metrics_keep_people_units(self):
+        reader = normalize_analytics_records([{
+            "platform": "wechat", "date": "2026-12-20",
+            "metric": "阅读人数", "value": 80,
+        }])[0]
+        sharer = normalize_analytics_records([{
+            "platform": "wechat", "date": "2026-12-20",
+            "metric": "分享人数", "value": 12,
+        }])[0]
+        self.assertEqual((reader["metric_name"], reader["metric_unit"]), ("readers", "人"))
+        self.assertEqual((sharer["metric_name"], sharer["metric_unit"]), ("sharers", "人"))
+
     def test_same_observation_has_stable_deduplication_hash(self):
         record = {"platform": "douyin", "date": "2026-12-20",
                   "metric": "views", "value": 100}
