@@ -75,6 +75,8 @@ A calendar entry requires a title and an ISO 8601 scheduled_at value with an exp
 | GET | /api/topics/{id}/brief | Get source-grounded brief as JSON |
 | GET | /api/topics/{id}/brief?format=markdown | Downloadable Markdown brief |
 | POST | /api/topics/{id}/brief/analyze | Opt-in AI claim/evidence organization over stored titles and RSS excerpts; every quote is checked locally against its source excerpt |
+| GET | /api/topics/{id}/brief/analyses | List saved analysis metadata for a topic |
+| GET | /api/research-analyses/{id} | Read a saved full research analysis record |
 
 Allowed topic statuses: suggested, saved, in_progress, done, dismissed.
 
@@ -82,7 +84,7 @@ Generation body:
 
     {"limit": 100}
 
-The topic score is deterministic rule ranking based on keyword relevance, recency, evidence count and excerpt completeness. Similar headlines are clustered heuristically. Neither the score nor the cluster proves independent factual corroboration or predicts traffic. The opt-in AI research analysis labels claims as excerpt-supported, conflicting, contradicted or lacking excerpt evidence. It accepts only evidence keys belonging to the selected brief and exact contiguous quotes found in the stored source title or RSS excerpt. This is quote matching, not external fact verification: excerpts may be incomplete, sources may share an upstream origin, and every claim remains subject to opening the original source and human review.
+The topic score is deterministic rule ranking based on keyword relevance, recency, evidence count and excerpt completeness. Similar headlines are clustered heuristically. Neither the score nor the cluster proves independent factual corroboration or predicts traffic. The opt-in AI research analysis labels claims as excerpt-supported, conflicting, contradicted or lacking excerpt evidence. It accepts only evidence keys belonging to the selected brief and exact contiguous quotes found in the stored source title or RSS excerpt. The analyzer sends at most 20 source observations with excerpts capped at 1,800 characters each. Each successful run is saved locally with model name, timestamp, source count and claim count; the complete analysis can be read back by its record ID. This is quote matching, not external fact verification: excerpts may be incomplete, sources may share an upstream origin, and every claim remains subject to opening the original source and human review.
 
 ## Manual publishing checklist
 
