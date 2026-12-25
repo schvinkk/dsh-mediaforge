@@ -5,8 +5,10 @@ Publishing and analytics remain separate, permission-gated capabilities.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import ssl
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -76,7 +78,10 @@ class DouyinConnector:
     TOKEN_URL = "https://open.douyin.com/oauth/access_token/"
     USERINFO_URL = "https://open.douyin.com/oauth/userinfo/"
     REFRESH_URL = "https://open.douyin.com/oauth/refresh_token/"
+    IMAGE_UPLOAD_URL = "https://open.douyin.com/api/douyin/v1/video/upload_image/"
+    CREATE_IMAGE_TEXT_URL = "https://open.douyin.com/api/douyin/v1/video/create_image_text/"
     MAX_RESPONSE_BYTES = 1024 * 1024
+    MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
     def __init__(self, config: DouyinConfig, account_repository, opener=None):
         self.config = config
@@ -87,21 +92,7 @@ class DouyinConnector:
             _RejectRedirects(),
         )
 
-    def _request_json(self, url: str, payload: dict, *, form: bool = False) -> dict:
-        if url not in {self.TOKEN_URL, self.USERINFO_URL, self.REFRESH_URL}:
-            raise ValueError("Untrusted Douyin API endpoint")
-        if form:
-            data = urlencode(payload).encode("utf-8")
-            content_type = "application/x-www-form-urlencoded"
-        else:
-            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            content_type = "application/json"
-        request = Request(url, data=data, headers={"Content-Type": content_type}, method="POST")
-        try:
-            with self.opener.open(request, timeout=10) as response:
-                raw = response.read(self.MAX_RESPONSE_BYTES + 1)
-        except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise DouyinError("Douyin API request failed; check the provider status and application configuration") from exc
+    def _parse_response(self, raw: bytes) -> dict:
         if len(raw) > self.MAX_RESPONSE_BYTES:
             raise DouyinError("Douyin API response exceeded the 1 MiB safety limit")
         try:
@@ -113,13 +104,116 @@ class DouyinConnector:
         data_obj = result.get("data")
         if not isinstance(data_obj, dict):
             raise DouyinError("Douyin API response did not contain a data object")
+        extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
         try:
-            error_code = int(data_obj.get("error_code", 0))
+            error_code = int(data_obj.get("error_code", extra.get("error_code", 0)))
         except (TypeError, ValueError):
             raise DouyinError("Douyin API returned an invalid status code")
         if error_code != 0:
             raise DouyinError(f"Douyin API rejected the request (error_code={error_code})", error_code=error_code)
         return data_obj
+
+    def _request_json(self, url: str, payload: dict, *, form: bool = False,
+                      query: dict | None = None, extra_headers: dict | None = None) -> dict:
+        if url not in {self.TOKEN_URL, self.USERINFO_URL, self.REFRESH_URL, self.CREATE_IMAGE_TEXT_URL}:
+            raise ValueError("Untrusted Douyin API endpoint")
+        if form:
+            data = urlencode(payload).encode("utf-8")
+            content_type = "application/x-www-form-urlencoded"
+        else:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            content_type = "application/json"
+        request_url = url + ("?" + urlencode(query) if query else "")
+        headers = {"Content-Type": content_type}
+        headers.update(extra_headers or {})
+        request = Request(request_url, data=data, headers=headers, method="POST")
+        try:
+            with self.opener.open(request, timeout=10) as response:
+                raw = response.read(self.MAX_RESPONSE_BYTES + 1)
+        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+            raise DouyinError("Douyin API request failed; check the provider status and application configuration") from exc
+        return self._parse_response(raw)
+
+    def upload_image(self, account_id: int, filename: str, content_type: str,
+                     image_bytes: bytes) -> dict:
+        account = self.accounts.get_account(account_id)
+        if account is None or account.get("provider") != "douyin":
+            raise ValueError("Douyin account was not found")
+        if "video.create.bind" not in account.get("scopes", []):
+            raise DouyinError("This Douyin account has not granted the video.create.bind publishing scope")
+        if not isinstance(image_bytes, bytes) or not image_bytes or len(image_bytes) > self.MAX_IMAGE_BYTES:
+            raise ValueError("Each image must be between 1 byte and 20 MiB")
+        signatures = {
+            "image/jpeg": image_bytes.startswith(b"\\xff\\xd8\\xff"),
+            "image/png": image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+            "image/webp": len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP",
+        }
+        if content_type not in signatures or not signatures[content_type]:
+            raise ValueError("Only valid JPEG, PNG and WebP image files are accepted")
+        safe_filename = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(filename or "image"))
+        safe_filename = safe_filename[:120] or "image"
+        tokens = self.accounts.get_tokens(account_id)
+        if not tokens:
+            raise DouyinError("Douyin account token is unavailable; reconnect the account")
+        boundary = "mediaforge-" + hashlib.sha256(os.urandom(32)).hexdigest()
+        body = (
+            ("--" + boundary + "\\r\\n").encode()
+            + ('Content-Disposition: form-data; name="image"; filename="' + safe_filename + '"\\r\\n').encode()
+            + ("Content-Type: " + content_type + "\\r\\n\\r\\n").encode()
+            + image_bytes + ("\\r\\n--" + boundary + "--\\r\\n").encode()
+        )
+        request = Request(
+            self.IMAGE_UPLOAD_URL + "?" + urlencode({"open_id": account["platform_account_id"]}),
+            data=body,
+            headers={
+                "Content-Type": "multipart/form-data; boundary=" + boundary,
+                "access-token": tokens["access_token"],
+            },
+            method="POST",
+        )
+        try:
+            with self.opener.open(request, timeout=30) as response:
+                raw = response.read(self.MAX_RESPONSE_BYTES + 1)
+        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+            raise DouyinError("Douyin image upload failed; check provider permissions and retry") from exc
+        data = self._parse_response(raw)
+        image = data.get("image")
+        image_id = image.get("image_id") if isinstance(image, dict) else None
+        if not isinstance(image_id, str) or not image_id:
+            raise DouyinError("Douyin image upload response did not contain an image id")
+        return {
+            "image_id": image_id,
+            "width": image.get("width"),
+            "height": image.get("height"),
+            "sha256": hashlib.sha256(image_bytes).hexdigest(),
+            "filename": safe_filename,
+            "content_type": content_type,
+        }
+
+    def publish_image_text(self, account_id: int, text: str, image_ids: list[str],
+                           private_status: int = 1) -> dict:
+        account = self.accounts.get_account(account_id)
+        if account is None or account.get("provider") != "douyin":
+            raise ValueError("Douyin account was not found")
+        if "video.create.bind" not in account.get("scopes", []):
+            raise DouyinError("This Douyin account has not granted the video.create.bind publishing scope")
+        if not isinstance(text, str) or not text.strip() or len(text) > 1000:
+            raise ValueError("Douyin image-text caption must contain 1–1000 characters")
+        if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
+                or any(not isinstance(item, str) or not item or len(item) > 4096 for item in image_ids)
+                or len(set(image_ids)) != len(image_ids)):
+            raise ValueError("Choose 1–30 unique images uploaded for this Douyin account")
+        if private_status not in {0, 1, 2}:
+            raise ValueError("private_status must be 0 (public), 1 (private) or 2 (friends)")
+        tokens = self.accounts.get_tokens(account_id)
+        if not tokens:
+            raise DouyinError("Douyin account token is unavailable; reconnect the account")
+        return self._request_json(
+            self.CREATE_IMAGE_TEXT_URL,
+            {"text": text.strip(), "image_list": image_ids, "private_status": private_status},
+            query={"open_id": account["platform_account_id"]},
+            extra_headers={"access-token": tokens["access_token"]},
+        )
 
     def refresh_account(self, account_id: int) -> dict:
         account = self.accounts.get_account(account_id)
