@@ -63,6 +63,67 @@ class APIServerTests(unittest.TestCase):
             urlopen(self.base + "/api/publishing/checklist", timeout=3)
         self.assertEqual(missing.exception.code, 400)
 
+    def test_editorial_calendar_create_filter_update_and_delete(self):
+        status, created = self.request_json("/api/calendar", {
+            "title": "AI 工具周报",
+            "scheduled_at": "2026-12-27T10:30:00-08:00",
+            "platform": "douyin",
+            "status": "planned",
+            "notes": "核对素材和来源",
+        })
+        self.assertEqual(status, 201)
+        entry_id = created["entry"]["id"]
+        self.assertEqual(created["entry"]["scheduled_at"], "2026-12-27T18:30:00Z")
+
+        self.request_json("/api/calendar", {
+            "title": "公众号深度文章",
+            "scheduled_at": "2026-12-28T09:00:00+08:00",
+            "platform": "wechat",
+        })
+        _, filtered = self.request_json(
+            "/api/calendar?start_date=2026-12-27&end_date=2026-12-27&platform=douyin"
+        )
+        self.assertEqual(filtered["count"], 1)
+        self.assertEqual(filtered["entries"][0]["id"], entry_id)
+
+        update = Request(
+            self.base + f"/api/calendar/{entry_id}",
+            data=json.dumps({"status": "ready", "notes": "素材已核对"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="PUT",
+        )
+        with urlopen(update, timeout=3) as response:
+            changed = json.loads(response.read().decode())
+        self.assertEqual(changed["entry"]["status"], "ready")
+        self.assertEqual(changed["entry"]["notes"], "素材已核对")
+
+        _, ready = self.request_json("/api/calendar?status=ready")
+        self.assertEqual(ready["count"], 1)
+        delete = Request(self.base + f"/api/calendar/{entry_id}", method="DELETE")
+        with urlopen(delete, timeout=3) as response:
+            removed = json.loads(response.read().decode())
+        self.assertTrue(removed["deleted"])
+
+        with self.assertRaises(HTTPError) as invalid_timezone:
+            self.request_json("/api/calendar", {
+                "title": "Missing timezone",
+                "scheduled_at": "2026-12-27T10:30:00",
+            })
+        self.assertEqual(invalid_timezone.exception.code, 400)
+
+        with self.assertRaises(HTTPError) as missing:
+            urlopen(self.base + f"/api/calendar/{entry_id}", timeout=3)
+        self.assertEqual(missing.exception.code, 404)
+
+    def test_editorial_calendar_rejects_invalid_platform_and_status(self):
+        for payload in (
+            {"title": "Invalid platform", "scheduled_at": "2026-12-27T10:30:00Z", "platform": "unknown"},
+            {"title": "Invalid status", "scheduled_at": "2026-12-27T10:30:00Z", "status": "queued"},
+        ):
+            with self.assertRaises(HTTPError) as invalid:
+                self.request_json("/api/calendar", payload)
+            self.assertEqual(invalid.exception.code, 400)
+
     def test_content_diagnosis_endpoint_returns_explainable_issues(self):
         status, result = self.request_json("/api/content/diagnose", {
             "title": "史上最强 AI 工具",
