@@ -120,6 +120,16 @@ class APIServerTests(unittest.TestCase):
         self.assertEqual(history["analyses"][0]["id"], result["record"]["id"])
         _, stored = self.request_json(f"/api/research-analyses/{result['record']['id']}")
         self.assertEqual(stored["record"]["analysis"]["claims"][0]["claim"], analysis["claims"][0]["claim"])
+        with urlopen(
+            self.base + f"/api/research-analyses/{result['record']['id']}/export.md",
+            timeout=3,
+        ) as response:
+            self.assertIn("text/markdown", response.headers.get("Content-Type", ""))
+            markdown = response.read().decode("utf-8")
+        self.assertIn("# AI 研究证据分析", markdown)
+        self.assertIn("更新了任务编排能力", markdown)
+        self.assertIn("https://example.org/story", markdown)
+        self.assertIn("需要人工核验：是", markdown)
 
     def test_editorial_calendar_create_filter_update_and_delete(self):
         status, created = self.request_json("/api/calendar", {
