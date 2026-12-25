@@ -86,7 +86,10 @@ class ArticleLibrary:
             if not isinstance(raw, dict):
                 raise ValueError("Each article must be an object")
             title = str(raw.get("title", "")).strip()[:300]
-            text = clean_article_text(raw.get("content", ""))
+            content = raw.get("content")
+            if content is None:
+                content = raw.get("content_text", "")
+            text = clean_article_text(content)
             if not title or not text:
                 raise ValueError("Each article needs a title and non-empty content")
             if len(text) > MAX_ARTICLE_CHARS:
