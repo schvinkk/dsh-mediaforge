@@ -1,3 +1,84 @@
+(async function startMediaForgeWorkspace() {
+  const MF_BASE = location.pathname.startsWith("/mediaforge/") ? "/mediaforge" : "";
+  const mfPath = (path) => MF_BASE && typeof path === "string" && path.startsWith("/api/")
+    ? MF_BASE + path
+    : path;
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    let target = typeof input === "string" ? input
+      : (input instanceof URL ? input.href : (input instanceof Request ? input.url : ""));
+    if (target.startsWith("/api/")) {
+      const rewritten = mfPath(target);
+      input = input instanceof Request ? new Request(rewritten, input) : rewritten;
+    }
+    return nativeFetch(input, init);
+  };
+
+  const authGate = document.querySelector("#auth-gate");
+  const sidebar = document.querySelector(".sidebar");
+  const workspaceMain = document.querySelector("main");
+  const authStatusResponse = await nativeFetch(mfPath("/api/auth/status"), {
+    credentials: "same-origin",
+    cache: "no-store"
+  }).catch(() => null);
+  const authStatus = authStatusResponse && authStatusResponse.ok
+    ? await authStatusResponse.json().catch(() => ({}))
+    : {};
+  if (authStatus.required && !authStatus.authenticated && authGate) {
+    if (sidebar) sidebar.hidden = true;
+    if (workspaceMain) workspaceMain.hidden = true;
+    authGate.hidden = false;
+    await new Promise((resolve) => {
+      const form = document.querySelector("#auth-form");
+      const password = document.querySelector("#auth-password");
+      const feedback = document.querySelector("#auth-message");
+      const button = form && form.querySelector('button[type="submit"]');
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (button) button.disabled = true;
+        if (feedback) feedback.textContent = "正在验证…";
+        try {
+          const response = await nativeFetch(mfPath("/api/auth/login"), {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: password.value })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "登录失败");
+          authGate.hidden = true;
+          if (sidebar) sidebar.hidden = false;
+          if (workspaceMain) workspaceMain.hidden = false;
+          resolve();
+        } catch (error) {
+          if (feedback) feedback.textContent = error.message || "登录失败，请重试";
+          password.focus();
+        } finally {
+          if (button) button.disabled = false;
+        }
+      });
+      password.focus();
+    });
+  }
+
+  const rewriteApiLinks = (root) => {
+    if (!MF_BASE || !root) return;
+    if (root.nodeType === 1 && root.matches && root.matches('a[href^="/api/"]')) {
+      root.setAttribute("href", mfPath(root.getAttribute("href")));
+    }
+    if (root.querySelectorAll) {
+      root.querySelectorAll('a[href^="/api/"]').forEach((link) => {
+        link.setAttribute("href", mfPath(link.getAttribute("href")));
+      });
+    }
+  };
+  rewriteApiLinks(document);
+  if (MF_BASE && document.documentElement) {
+    new MutationObserver((records) => {
+      records.forEach((record) => record.addedNodes.forEach(rewriteApiLinks));
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
 const $ = (selector) => document.querySelector(selector);
 let platformProfiles = [];
 let itemQuery = "";
@@ -1664,3 +1745,6 @@ api("/api/health").then(data => {
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";
   refresh().catch(error => message(error.message, true));
 }).catch(() => { const el = $("#health"); if (el) el.textContent = "服务状态未知"; });
+
+
+})();
