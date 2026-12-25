@@ -61,6 +61,24 @@
     });
   }
 
+  const lockButton = document.querySelector("#lock-workspace");
+  if (lockButton && authStatus.required && authStatus.authenticated) {
+    lockButton.hidden = false;
+    lockButton.addEventListener("click", async () => {
+      lockButton.disabled = true;
+      try {
+        await nativeFetch(mfPath("/api/auth/logout"), {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: "{}"
+        });
+      } finally {
+        location.reload();
+      }
+    });
+  }
+
   const rewriteApiLinks = (root) => {
     if (!MF_BASE || !root) return;
     if (root.nodeType === 1 && root.matches && root.matches('a[href^="/api/"]')) {
