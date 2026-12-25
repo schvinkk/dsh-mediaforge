@@ -608,7 +608,7 @@ function renderDouyinUploadedImages() {
 $("#douyin-publish-account")?.addEventListener("change", async () => {
   if (douyinPublishOutcomeUnknown) return;
   for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
-  douyinImagePreviews.clear(); douyinImageFiles.clear();
+  douyinImagePreviews.clear(); 
   douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
   renderDouyinUploadedImages();
   await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
@@ -616,7 +616,7 @@ $("#douyin-publish-account")?.addEventListener("change", async () => {
 $("#douyin-image-files")?.addEventListener("change", () => {
   if (douyinPublishOutcomeUnknown) return;
   for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
-  douyinImagePreviews.clear(); douyinImageFiles.clear();
+  douyinImagePreviews.clear(); 
   douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
   renderDouyinUploadedImages();
   $("#douyin-upload-status").textContent = "文件已更换，请上传图片。";
