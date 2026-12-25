@@ -231,7 +231,6 @@ async function loadIntegrations() {
 }
 async function loadDouyinPublicationHistory(accountId) {
   const root = $("#douyin-publication-history");
-  const form = $("#douyin-publish-form");
   if (!root || !accountId) return;
   try {
     const data = await api("/api/accounts/" + accountId + "/publications");
@@ -239,7 +238,8 @@ async function loadDouyinPublicationHistory(accountId) {
     douyinPublishOutcomeUnknown = rows.some(item => item.status === "unknown" || item.status === "submitting");
     const controls = ["#douyin-publish-account", "#douyin-publish-text", "#douyin-image-files", "#douyin-upload-images", "#douyin-private-status", "#douyin-publish-submit"];
     for (const selector of controls) {
-      const element = $(selector); if (element) element.disabled = douyinPublishOutcomeUnknown;
+      const element = $(selector);
+      if (element) element.disabled = douyinPublishOutcomeUnknown || (selector === "#douyin-publish-submit" && douyinUploadedImages.size < 1);
     }
     if (douyinPublishOutcomeUnknown) {
       $("#douyin-publication-message").textContent = "存在结果未确定的投稿请求。请先到抖音创作中心核对，不要重复提交或创建新的发布请求。";
