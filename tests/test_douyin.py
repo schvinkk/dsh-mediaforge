@@ -215,6 +215,21 @@ class DouyinConnectorTests(unittest.TestCase):
         self.assertEqual(saved["status"], "submitted_for_review")
         self.assertEqual(self.repo.list_submissions(account["id"])[0]["provider_item_id"], "item")
 
+    def test_uncertain_submission_can_only_be_resolved_for_owning_account(self):
+        account = self.repo.upsert_account(
+            provider="douyin", platform_account_id="uncertain-id", display_name="Creator",
+            scopes=["user_info", "video.create.bind"], access_token="token",
+        )
+        submission, created = self.repo.begin_submission(
+            account["id"], "douyin", "uncertain-key", "d" * 64,
+        )
+        self.assertTrue(created)
+        self.repo.update_submission(submission["id"], "unknown")
+        self.assertIsNone(self.repo.resolve_submission_not_published(account["id"] + 1, submission["id"]))
+        resolved = self.repo.resolve_submission_not_published(account["id"], submission["id"])
+        self.assertEqual(resolved["status"], "failed")
+        self.assertEqual(resolved["error_code"], -1)
+
     def test_provider_error_does_not_echo_response_secrets(self):
         opener = FakeOpener([{
             "data": {"error_code": 10010, "access_token": "must-not-leak"},
