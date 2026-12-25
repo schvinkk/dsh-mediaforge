@@ -3,7 +3,7 @@
 > **AI-powered multi-platform creator intelligence, research, writing and publishing workspace.**  
 > **AI 全平台自媒体情报、选题、创作与排版工作台。**
 
-[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [API reference](docs/API.md) · [Platform integration research](docs/PLATFORM_INTEGRATION_RESEARCH.md)
+[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Publishing](docs/PUBLISHING.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [API reference](docs/API.md) · [Platform integration research](docs/PLATFORM_INTEGRATION_RESEARCH.md)
 
 **Status: early development / creator workflow MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
@@ -28,7 +28,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - **独立 Web App**：可本地运行，也可部署到自己的服务器。
 - **Universal Skill**：平台无关的标准 Skill 核心，可被支持 Skill/指令文件的 AI 客户端使用；提供客户端适配说明，但不依赖任何单一模型或平台。
 - **DSH 插件**：作为 DSH 生态的一个可选入口，调用同一核心能力；不是通用 Skill 的前提。
-- **网站嵌入模块**：待独立产品稳定后，通过 API/嵌入前端接入站点。当前阶段不做网站集成。
+- **网站板块入口**：已在「小K的小匣子」首页注册 MediaForge 独立板块，提供产品介绍、源码/发布入口与可配置的独立工作台跳转；在线服务需完成单用户转多用户、安全隔离和持久化部署后再开放。
 
 ### 当前开发原则
 
@@ -59,7 +59,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、其他平台发布接口、抖音视频发布与审核状态轮询、Skill 与 Web App 的双向工具调用、PyPI 发布和预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。当前仍是单用户本地优先服务，不提供多租户隔离、账号体系或完整公网部署防护；即使配置 Bearer Token，也应在反向代理层启用 HTTPS、访问控制和速率限制。
+**尚未实现**：更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、其他平台发布接口、抖音视频发布与审核状态轮询、Skill 与 Web App 的双向工具调用、正式 PyPI 上传和 GitHub Release 尚待 PyPI Trusted Publisher 一次性配置与 v0.3.0 标签推送；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。当前仍是单用户本地优先服务，不提供多租户隔离、账号体系或完整公网部署防护；即使配置 Bearer Token，也应在反向代理层启用 HTTPS、访问控制和速率限制。
 
 ### 快速开始
 
@@ -78,7 +78,7 @@ python -m pip install .
 mediaforge
 ```
 
-当前 0.2.0 包含独立 Web 资源，CI 会构建 wheel 并检查安装后的资源路径；手动 GitHub Release 工作流可在已有 vMAJOR.MINOR.PATCH 标签上构建 Python wheel、源码包和通用 Skill 压缩包；目前尚未创建正式发布标签或发布 PyPI 包。
+当前源码版本为 0.3.0（发布候选）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。首次正式发布前，需按 [发布指南](docs/PUBLISHING.md) 完成 PyPI Trusted Publisher 配置并推送 v0.3.0 标签。
 
 默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
 
