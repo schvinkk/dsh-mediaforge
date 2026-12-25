@@ -487,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(text_value, str) or not text_value.strip() or len(text_value) > 1000:
                     return self._json(400, {"error": "图文正文必须为 1–1000 个字符。"})
                 if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
-                        or any(not isinstance(item, str) or not item or len(item) > 4096 for item in image_ids)
+                        or any(not isinstance(item, str) or not item or len(item) > 1024 for item in image_ids)
                         or len(set(image_ids)) != len(image_ids)):
                     return self._json(400, {"error": "请选择 1–30 张已上传且不重复的图片。"})
                 if type(private_status) is not int or private_status not in {0, 1, 2}:
