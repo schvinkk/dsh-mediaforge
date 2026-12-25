@@ -293,7 +293,7 @@ class APIServerTests(unittest.TestCase):
             _, drafts = self.request_json(f"/api/accounts/{account['id']}/wechat/drafts")
             self.assertEqual(drafts["drafts"][0]["media_id"], "draft-media")
 
-            def fake_submit(_connector, account_id, media_id):
+            def fake_submit(account_id, media_id):
                 return {"media_id": media_id, "publish_id": "publish-abc", "msg_data_id": "msg-abc"}
             publish_mock = Mock(side_effect=fake_submit)
             payload = {
