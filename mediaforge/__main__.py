@@ -982,6 +982,7 @@ class Handler(BaseHTTPRequestHandler):
                 client = OpenAICompatibleClient(AIConfig.from_env())
                 brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
                 used_research_analysis = False
+                research_analysis_id = None
                 if body.get("use_latest_research_analysis") is True:
                     history = self.server.service.db.list_research_analyses(topic_id, limit=1)
                     if not history:
@@ -997,11 +998,15 @@ class Handler(BaseHTTPRequestHandler):
                         "created_at": saved_analysis["created_at"],
                         "analysis": saved_analysis["analysis"],
                     }
+                    research_analysis_id = saved_analysis["id"]
                     used_research_analysis = True
                 draft_text = generate_article_draft(client, brief, str(body.get("instruction", "")))
                 first_line = next((line.strip() for line in draft_text.splitlines() if line.strip()), "未命名草稿")
                 title = first_line.lstrip("# ").strip()[:300]
-                draft = self.server.service.db.save_draft(topic_id, title, draft_text, client.config.model)
+                draft = self.server.service.db.save_draft(
+                    topic_id, title, draft_text, client.config.model,
+                    research_analysis_id=research_analysis_id,
+                )
                 notice = "AI 草稿必须逐条核实来源和事实；尚未发布。"
                 if used_research_analysis:
                     notice += " 本草稿使用了已保存的 AI 证据分析；模型的摘录判断不是事实核验，冲突与待核实项必须人工复核。"
