@@ -25,7 +25,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [ ] Search, tagging and content calendar.
 - [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
 
-**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, import an article archive, create an editable profile, generate multi-source topic candidates, manage topic status, export a source-grounded brief, and use an AI provider to create/edit/save a draft and platform variants. **Remaining acceptance:** JSON import interchange and semantic profile analysis.
+**Current verified slice:** a user can run locally, add RSS sources, ingest and deduplicate items, import an article archive, create an editable profile, generate multi-source topic candidates, manage topic status, export a source-grounded brief, and use an AI provider to create/edit/save a draft and platform variants. **Remaining acceptance:** deeper semantic profile analysis.
 
 ## Phase 2 — Research and AI writing
 
