@@ -635,6 +635,46 @@ class APIServerTests(unittest.TestCase):
             self.assertIn("Updated body", response.read().decode())
 
 
+    def test_normalized_creator_analytics_import_deduplicates_and_filters(self):
+        records = [
+            {"platform": "wechat", "account_label": "科技观察", "date": "2026-12-20",
+             "post_id": "wx-1", "post_title": "AI 工具观察", "metric": "阅读量",
+             "value": 1250, "source": "wechat_export"},
+            {"platform": "douyin", "account_label": "科技观察", "date": "2026-12-20",
+             "post_id": "dy-1", "post_title": "AI 工具观察", "metric": "likes",
+             "value": 86, "source": "creator_center_export"},
+        ]
+        status, first = self.request_json("/api/analytics/import", {"records": records})
+        self.assertEqual(status, 201)
+        self.assertEqual(first["import"]["inserted"], 2)
+        status, second = self.request_json("/api/analytics/import", {"records": records})
+        self.assertEqual(status, 201)
+        self.assertEqual(second["import"]["inserted"], 0)
+        self.assertEqual(second["import"]["duplicates"], 2)
+        with urlopen(self.base + "/api/analytics?platform=wechat&start_date=2026-12-01&end_date=2026-12-31") as response:
+            result = json.loads(response.read().decode())
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["records"][0]["metric_name"], "reads")
+        self.assertEqual(result["records"][0]["metric_value"], 1250)
+        self.assertEqual(result["records"][0]["metric_unit"], "次")
+
+    def test_normalized_creator_analytics_rejects_bad_platform_dates_and_metric_values(self):
+        invalid_records = [
+            {"platform": "unknown", "date": "2026-12-20", "metric": "views", "value": 1},
+            {"platform": "wechat", "date": "2026-02-30", "metric": "views", "value": 1},
+            {"platform": "wechat", "date": "2026-12-20", "metric": "views", "value": -1},
+            {"platform": "wechat", "date": "2026-12-20", "metric": "views", "value": True},
+            {"platform": "wechat", "date": "2026-12-20", "metric": "unknown_metric", "value": 1},
+        ]
+        for record in invalid_records:
+            with self.subTest(record=record):
+                with self.assertRaises(HTTPError) as ctx:
+                    self.request_json("/api/analytics/import", {"records": [record]})
+                self.assertEqual(ctx.exception.code, 400)
+        with self.assertRaises(HTTPError) as wrong_range:
+            urlopen(self.base + "/api/analytics?start_date=2026-12-31&end_date=2026-12-01")
+        self.assertEqual(wrong_range.exception.code, 400)
+
     def test_api_rejects_dns_rebinding_host_header(self):
         req = Request(self.base + "/api/health", headers={"Host": "attacker.example"})
         with self.assertRaises(HTTPError) as ctx:
