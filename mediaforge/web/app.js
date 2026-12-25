@@ -47,6 +47,7 @@
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "登录失败");
           authGate.hidden = true;
+          authStatus.authenticated = true;
           if (sidebar) sidebar.hidden = false;
           if (workspaceMain) workspaceMain.hidden = false;
           resolve();
