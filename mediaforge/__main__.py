@@ -7,6 +7,9 @@ import os
 import hmac
 import ipaddress
 import re
+import secrets
+import time
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import date
@@ -38,7 +41,7 @@ WEB = ROOT / "web"
 if not (WEB / "index.html").is_file():
     WEB = Path(__file__).resolve().parent / "web"
 HOST = os.environ.get("MEDIAFORGE_HOST", "127.0.0.1")
-PORT = int(os.environ.get("MEDIAFORGE_PORT", "8765"))
+PORT = int(os.environ.get("PORT", os.environ.get("MEDIAFORGE_PORT", "8765")))
 DB_PATH = get_database_path()
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_IMPORT_REQUEST_BYTES = 4 * 1024 * 1024
@@ -46,6 +49,63 @@ MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
 MAX_OPML_REQUEST_BYTES = 600 * 1024
 AUTH_TOKEN = os.environ.get("MEDIAFORGE_AUTH_TOKEN", "")
 ALLOW_LOCAL_CONTAINER_BIND = os.environ.get("MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND", "").lower() == "true"
+SESSION_COOKIE = "mediaforge_session"
+SESSION_TTL_SECONDS = 12 * 60 * 60
+LOGIN_PASSWORD = os.environ.get("MEDIAFORGE_ACCESS_PASSWORD", "") or AUTH_TOKEN
+
+
+def _session_signature(secret: str, issued_at: int) -> str:
+    payload = f"dsh-mediaforge-session:v1:{issued_at}".encode("ascii")
+    return hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+
+
+def _verify_session_cookie(value: str, secret: str, now: int | None = None) -> bool:
+    if not value or not secret:
+        return False
+    try:
+        issued_text, supplied = value.split(".", 1)
+        issued_at = int(issued_text)
+    except (ValueError, TypeError):
+        return False
+    current = int(time.time() if now is None else now)
+    if issued_at > current + 60 or current - issued_at > SESSION_TTL_SECONDS:
+        return False
+    expected = _session_signature(secret, issued_at)
+    return hmac.compare_digest(supplied, expected)
+
+
+def ensure_persistent_token_key() -> None:
+    """Create a one-time token-encryption key on a persistent volume when explicitly enabled."""
+    if os.environ.get(TokenVault.ENV_KEY):
+        TokenVault()
+        return
+    if os.environ.get("MEDIAFORGE_AUTO_GENERATE_TOKEN_KEY", "").lower() != "true":
+        return
+    key_path = Path(os.environ.get(
+        "MEDIAFORGE_TOKEN_KEY_FILE",
+        str(Path(DB_PATH).parent / ".mediaforge-token-encryption-key"),
+    ))
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    if key_path.exists():
+        value = key_path.read_text(encoding="ascii").strip()
+    else:
+        if Path(DB_PATH).exists():
+            raise RuntimeError(
+                "The MediaForge database exists but its token-encryption key is missing. "
+                "Restore the key backup; refusing to generate a replacement."
+            )
+        value = TokenVault.generate_key()
+        try:
+            descriptor = os.open(key_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            value = key_path.read_text(encoding="ascii").strip()
+        else:
+            with os.fdopen(descriptor, "w", encoding="ascii") as stream:
+                stream.write(value + "\\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+    os.environ[TokenVault.ENV_KEY] = value
+    TokenVault()
 
 
 def ensure_safe_bind(host: str, auth_token: str,
@@ -70,39 +130,89 @@ class MediaForgeHTTPServer(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.service = service or IngestionService(Database(DB_PATH))
         self.auth_token = AUTH_TOKEN
+        self.login_password = LOGIN_PASSWORD
         self.allow_local_container_bind = ALLOW_LOCAL_CONTAINER_BIND
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "MediaForge/0.2"
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _send(self, status: int, body: bytes, content_type: str, extra_headers: dict | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
         self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "no-cache")
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, status: int, payload: dict | list) -> None:
+    def _json(self, status: int, payload: dict | list, extra_headers: dict | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self._send(status, body, "application/json; charset=utf-8")
+        self._send(status, body, "application/json; charset=utf-8", extra_headers)
+
+    def _cookie(self, name: str) -> str:
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except Exception:
+            return ""
+        morsel = jar.get(name)
+        return morsel.value if morsel else ""
+
+    def _session_authenticated(self) -> bool:
+        secret = getattr(self.server, "auth_token", "")
+        return _verify_session_cookie(self._cookie(SESSION_COOKIE), secret)
+
+    def _same_origin_request(self) -> bool:
+        origin = self.headers.get("Origin", "")
+        if not origin:
+            return False
+        parsed = urlparse(origin)
+        forwarded_host = self.headers.get("X-Forwarded-Host", "")
+        request_host = (forwarded_host.split(",", 1)[0].strip() if forwarded_host
+                        else self.headers.get("Host", "").strip())
+        forwarded_proto = self.headers.get("X-Forwarded-Proto", "")
+        request_scheme = forwarded_proto.split(",", 1)[0].strip() if forwarded_proto else "https"
+        return bool(parsed.netloc and parsed.netloc.lower() == request_host.lower()
+                    and parsed.scheme == request_scheme)
+
+    def _session_cookie_header(self, clear: bool = False) -> str:
+        path = os.environ.get("MEDIAFORGE_COOKIE_PATH", "/")
+        secure = self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+        if not secure:
+            host = urlparse("//" + self.headers.get("Host", "")).hostname
+            secure = host not in {"localhost", "127.0.0.1", "::1"}
+        if clear:
+            cookie = f"{SESSION_COOKIE}=; Path={path}; HttpOnly; SameSite=Strict; Max-Age=0"
+            return cookie + ("; Secure" if secure else "")
+        issued_at = int(time.time())
+        signature = _session_signature(self.server.auth_token, issued_at)
+        cookie = f"{SESSION_COOKIE}={issued_at}.{signature}; Path={path}; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL_SECONDS}"
+        return cookie + ("; Secure" if secure else "")
 
     def _guard_api_request(self) -> bool:
-        """Block DNS-rebinding Host headers and enforce bearer auth on API routes."""
-        if not urlparse(self.path).path.startswith("/api/"):
+        """Protect remote API access with a bearer token or same-origin owner session."""
+        path = urlparse(self.path).path
+        if not path.startswith("/api/") or path in {"/api/health", "/api/auth/status", "/api/auth/login"}:
             return True
 
         expected_token = getattr(self.server, "auth_token", "")
         if expected_token:
             supplied = self.headers.get("Authorization", "")
-            expected = "Bearer " + expected_token
-            if not hmac.compare_digest(supplied, expected):
-                self._json(401, {"error": "A valid bearer token is required"})
+            bearer_ok = hmac.compare_digest(supplied, "Bearer " + expected_token)
+            session_ok = self._session_authenticated()
+            if not (bearer_ok or session_ok):
+                self._json(401, {"error": "请先登录 MediaForge 工作台"})
                 return False
+            if session_ok and self.command in {"POST", "PUT", "PATCH", "DELETE"}:
+                if not self._same_origin_request():
+                    self._json(403, {"error": "跨站请求已拦截，请从工作台页面重新操作"})
+                    return False
 
         bound_host = str(self.server.server_address[0])
         try:
@@ -162,9 +272,14 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         if not self._guard_api_request():
             return
+        if path == "/api/auth/status":
+            required = bool(getattr(self.server, "auth_token", ""))
+            authenticated = (not required or self._session_authenticated()
+                             or hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + self.server.auth_token))
+            return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.2.0",
+                "ok": True, "name": "DSH MediaForge", "version": "0.3.0",
                 "stage": "creator-workflow-mvp",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists"],
             })
@@ -639,6 +754,21 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._guard_api_request():
             return
+        if path == "/api/auth/login":
+            if not self.server.login_password or not self.server.auth_token:
+                return self._json(503, {"error": "工作台登录尚未配置，请联系管理员"})
+            if not self._same_origin_request():
+                return self._json(403, {"error": "登录请求来源无效"})
+            try:
+                body = self._read_json()
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
+            password = str(body.get("password", ""))
+            if not hmac.compare_digest(password, self.server.login_password):
+                return self._json(401, {"error": "密码不正确，请重试"})
+            return self._json(200, {"ok": True}, {"Set-Cookie": self._session_cookie_header()})
+        if path == "/api/auth/logout":
+            return self._json(200, {"ok": True}, {"Set-Cookie": self._session_cookie_header(clear=True)})
         try:
             if path.startswith("/api/accounts/") and "/publications/" in path and path.endswith("/resolve"):
                 body = self._read_json()
@@ -1076,12 +1206,12 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     ensure_safe_bind(HOST, AUTH_TOKEN, ALLOW_LOCAL_CONTAINER_BIND)
+    ensure_persistent_token_key()
     service = IngestionService(Database(DB_PATH))
     server = MediaForgeHTTPServer((HOST, PORT), Handler, service)
     print(f"DSH MediaForge MVP: http://{HOST}:{PORT}")
     print(f"SQLite database: {DB_PATH}")
     print("Implemented: RSS/Atom ingestion, canonical URL deduplication and SQLite storage.")
-    print("Not yet implemented: AI writing, platform publishing and live trend ranking.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
