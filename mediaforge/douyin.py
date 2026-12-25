@@ -207,6 +207,8 @@ class DouyinConnector:
             raise ValueError("Choose 1–30 unique images uploaded for this Douyin account")
         if type(private_status) is not int or private_status not in {0, 1, 2}:
             raise ValueError("private_status must be 0 (public), 1 (private) or 2 (friends)")
+        if not self.accounts.owns_uploaded_media(account_id, image_ids):
+            raise ValueError("Every image must first be uploaded for this Douyin account")
         tokens = self.accounts.get_tokens(account_id)
         if not tokens:
             raise DouyinError("Douyin account token is unavailable; reconnect the account")
