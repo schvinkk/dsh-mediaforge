@@ -178,7 +178,56 @@ async function loadArticleAnalysis() {
   const terms = (a.frequent_terms || []).slice(0, 8).map(x => x.term).join("、");
   el.textContent = `已分析 ${a.sample_count} 篇 · ${a.total_characters} 字 · 平均每篇 ${a.average_article_characters} 字。高频词线索：${terms || "暂无"}。这些只是词频统计，请人工确认，不代表语义画像。`;
 }
-async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms()]); }
+async function loadIntegrations() {
+  const data = await api("/api/integrations");
+  const root = $("#integration-list");
+  const labels = {
+    not_verified: "尚未核实",
+    not_confirmed: "尚未确认",
+    documented: "官方文档已记录",
+    official_api_review_required: "需要核对官方权限",
+    documented_with_account_permissions: "有官方接口，需账号权限",
+    documented_account_eligibility_required: "有发布接口，需账号资格",
+    documented_permission_scoped: "有权限范围接口",
+    documented_application_permission_and_user_consent: "需应用审核与用户授权",
+    documented_basic_profile: "已记录基础资料接口",
+    documented_service_entitlement_required: "需开通平台服务",
+    documented_service_entitlement_and_quota: "需服务资格与额度",
+    documented_service_entitlement_and_quota: "需服务资格与额度",
+    documented_service_entitlement_and_quota: "需服务资格与额度",
+    creator_analytics_documented: "有创作者数据接口",
+    documented_scope_dependent: "依授权范围而定",
+    documented_for_authorized_video_account: "授权视频账号可读取",
+    documented_video_playback_and_interaction: "可读取视频播放/互动数据",
+    video_only_documented: "仅有视频发布接口",
+    not_supported_in_reviewed_solution: "当前方案不支持",
+    video_upload_documented: "有视频上传接口"
+  };
+  const cards = (data.integrations || []).map(provider => {
+    const card = document.createElement("section"); card.className = "integration-card";
+    const heading = document.createElement("div"); heading.className = "integration-card-head";
+    const name = document.createElement("b"); name.textContent = provider.label;
+    const status = document.createElement("span"); status.className = "tag"; status.textContent = "尚未连接";
+    heading.append(name, status); card.append(heading);
+    const auth = document.createElement("p"); auth.textContent = "授权方式：" + provider.authorization; card.append(auth);
+    const list = document.createElement("ul");
+    for (const [key, label] of [["account_read","账号资料"],["content_read","作品读取"],["analytics_read","数据分析"],["draft_create","创建草稿"],["media_upload","素材上传"],["publish","发布内容"]]) {
+      const item = document.createElement("li"); item.textContent = label + "：" + (labels[provider[key]] || provider[key]); list.append(item);
+    }
+    const note = document.createElement("small"); note.textContent = provider.notes; card.append(list, note);
+    if (provider.docs?.length) {
+      const links = document.createElement("div"); links.className = "integration-doc-links";
+      for (const [index, url] of provider.docs.entries()) {
+        const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "官方/参考文档 " + (index + 1); links.append(link);
+      }
+      card.append(links);
+    }
+    const footer = document.createElement("small"); footer.textContent = "MediaForge 适配器：尚未实现"; card.append(footer);
+    return card;
+  });
+  root.replaceChildren(...cards);
+}
+async function refresh() { await Promise.all([loadDashboard(), loadSources(), loadItems(), loadProfile(), loadTopics(), loadArticleAnalysis(), loadAIStatus(), loadPlatforms(), loadIntegrations()]); }
 $("#analyze-profile")?.addEventListener("click", async event => {
   const button = event.currentTarget; const panel = $("#profile-suggestions");
   button.disabled = true; panel.textContent = "正在分析已导入文章样本…";
