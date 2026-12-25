@@ -444,6 +444,26 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path.startswith("/api/accounts/") and "/publications/" in path and path.endswith("/resolve"):
+                body = self._read_json()
+                parts = path.strip("/").split("/")
+                if len(parts) != 6 or parts[0:2] != ["api", "accounts"] or parts[3] != "publications":
+                    return self._json(404, {"error": "Publication resolution route not found"})
+                if body.get("confirmed_not_published") is not True:
+                    return self._json(400, {"error": "Explicit confirmation that the post is absent from Douyin is required"})
+                account_id = int(parts[2])
+                submission_id = int(parts[4])
+                repository = AccountRepository(self.server.service.db)
+                account = repository.get_account(account_id)
+                if account is None or account.get("provider") != "douyin":
+                    return self._json(404, {"error": "Douyin account not found"})
+                resolved = repository.resolve_submission_not_published(account_id, submission_id)
+                if resolved is None:
+                    return self._json(409, {"error": "Submission is not in an uncertain state or does not belong to this account"})
+                return self._json(200, {
+                    "submission": resolved,
+                    "notice": "已记录你确认该投稿未出现在抖音创作中心；现在可以重新发起投稿。",
+                })
             if path.startswith("/api/accounts/") and path.endswith("/douyin/images"):
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Account token encryption is not configured"})
