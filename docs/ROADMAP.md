@@ -23,7 +23,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Opt-in AI account profile suggestions from imported article samples; suggestions do not auto-save.
 - [x] Initial creator writing-style signature from imported archives (article/paragraph/sentence length distributions, paragraph/list structure, first-/second-person and question/CTA signals, platform mix; passed as measured evidence into opt-in AI profile analysis).
 - [ ] Deeper semantic account profile and writing-style model with evidence calibration.
-- [x] Local editorial calendar with timezone-aware scheduling, platform/status filtering, topic linkage and manual status tracking.
+- [x] Local editorial calendar with timezone-aware scheduling, platform/status filtering, topic linkage, manual status tracking and RFC 5545 iCalendar export.
 - [ ] Search and tagging.
 - [x] End-to-end API and ingestion tests using local fixtures; no dependency on live platform scraping.
 
