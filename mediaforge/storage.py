@@ -665,7 +665,7 @@ class Database:
             raise ValueError("Unsupported calendar platform")
 
         status = values.get("status", "planned")
-        if status not in {"planned", "ready", "published", "cancelled"}:
+        if not isinstance(status, str) or status not in {"planned", "ready", "published", "cancelled"}:
             raise ValueError("status must be planned, ready, published or cancelled")
 
         notes = values.get("notes", "")
