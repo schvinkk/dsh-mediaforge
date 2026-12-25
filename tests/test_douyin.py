@@ -166,6 +166,7 @@ class DouyinConnectorTests(unittest.TestCase):
             scopes=["user_info", "video.create.bind"],
             access_token="publish-access-token",
         )
+        self.repo.save_uploaded_media(account["id"], "img-1", "one.png", "image/png", "a" * 64)
         opener = FakeOpener([{
             "data": {"error_code": 0, "item_id": "item-123", "video_id": "video-456"},
             "extra": {"error_code": 0},
