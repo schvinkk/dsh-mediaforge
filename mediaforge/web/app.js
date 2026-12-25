@@ -3,82 +3,66 @@
   const mfPath = (path) => MF_BASE && typeof path === "string" && path.startsWith("/api/")
     ? MF_BASE + path
     : path;
+  const siteAccountKey = () => {
+    try {
+      const account = JSON.parse(localStorage.getItem("xz_acct") || "null");
+      return account && typeof account.key === "string" ? account.key : "";
+    } catch (_) { return ""; }
+  };
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => {
+  window.fetch = (input, init = {}) => {
     let target = typeof input === "string" ? input
       : (input instanceof URL ? input.href : (input instanceof Request ? input.url : ""));
     if (target.startsWith("/api/")) {
       const rewritten = mfPath(target);
       input = input instanceof Request ? new Request(rewritten, input) : rewritten;
+      target = rewritten;
     }
-    return nativeFetch(input, init);
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init.headers || {}).forEach((value, key) => headers.set(key, value));
+    if (target.startsWith("/mediaforge/api/") || target.startsWith("/api/")) {
+      const key = siteAccountKey();
+      if (key) headers.set("Authorization", "Bearer " + key);
+    }
+    return nativeFetch(input, { ...init, headers, credentials: "same-origin" });
   };
 
   const authGate = document.querySelector("#auth-gate");
   const sidebar = document.querySelector(".sidebar");
   const workspaceMain = document.querySelector("main");
+  const accountKey = siteAccountKey();
   const authStatusResponse = await nativeFetch(mfPath("/api/auth/status"), {
     credentials: "same-origin",
-    cache: "no-store"
+    cache: "no-store",
+    headers: accountKey ? { Authorization: "Bearer " + accountKey } : {}
   }).catch(() => null);
   const authStatus = authStatusResponse && authStatusResponse.ok
     ? await authStatusResponse.json().catch(() => ({}))
-    : {};
-  if (authStatus.required && !authStatus.authenticated && authGate) {
+    : { required: true, authenticated: false };
+  if (authStatus.required && !authStatus.authenticated) {
     if (sidebar) sidebar.hidden = true;
     if (workspaceMain) workspaceMain.hidden = true;
-    authGate.hidden = false;
-    await new Promise((resolve) => {
-      const form = document.querySelector("#auth-form");
-      const password = document.querySelector("#auth-password");
-      const feedback = document.querySelector("#auth-message");
-      const button = form && form.querySelector('button[type="submit"]');
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (button) button.disabled = true;
-        if (feedback) feedback.textContent = "正在验证…";
-        try {
-          const response = await nativeFetch(mfPath("/api/auth/login"), {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ password: password.value })
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.error || "登录失败");
-          authGate.hidden = true;
-          authStatus.authenticated = true;
-          if (sidebar) sidebar.hidden = false;
-          if (workspaceMain) workspaceMain.hidden = false;
-          resolve();
-        } catch (error) {
-          if (feedback) feedback.textContent = error.message || "登录失败，请重试";
-          password.focus();
-        } finally {
-          if (button) button.disabled = false;
-        }
-      });
-      password.focus();
-    });
+    if (authGate) authGate.hidden = false;
+    const feedback = document.querySelector("#auth-message");
+    if (feedback) feedback.textContent = accountKey
+      ? "主站登录凭据暂不可用，请返回主站重新登录后再打开工作台。"
+      : "请先登录「小K的小匣子」主站账号，再重新打开 MediaForge。";
+    const form = document.querySelector("#auth-form");
+    if (form) {
+      const notice = document.createElement("p");
+      notice.className = "auth-message";
+      notice.textContent = "MediaForge 使用主站账号身份，不设第二套工作台密码。";
+      form.replaceChildren(
+        Object.assign(document.createElement("span"), { className: "eyebrow", textContent: "MAIN SITE ACCOUNT" }),
+        Object.assign(document.createElement("h1"), { textContent: "请先登录主站" }),
+        notice,
+        Object.assign(document.createElement("a"), { href: "/", textContent: "返回小K的小匣子" })
+      );
+    }
+    return;
   }
-
   const lockButton = document.querySelector("#lock-workspace");
-  if (lockButton && authStatus.required && authStatus.authenticated) {
-    lockButton.hidden = false;
-    lockButton.addEventListener("click", async () => {
-      lockButton.disabled = true;
-      try {
-        await nativeFetch(mfPath("/api/auth/logout"), {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: "{}"
-        });
-      } finally {
-        location.reload();
-      }
-    });
-  }
+  if (lockButton) lockButton.hidden = true;
 
   const rewriteApiLinks = (root) => {
     if (!MF_BASE || !root) return;
