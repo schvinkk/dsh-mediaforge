@@ -19,6 +19,89 @@ async function api(path, options = {}) {
   return data;
 }
 function safeText(value) { return String(value ?? ""); }
+const analyticsMetricLabels = {
+  impressions: "曝光", views: "播放", reads: "阅读", likes: "点赞",
+  comments: "评论", shares: "分享", saves: "收藏",
+  followers: "粉丝", profile_visits: "主页访问", clicks: "点击"
+};
+function renderCreatorAnalytics(records) {
+  const root = $("#analytics-archive-results");
+  if (!root) return;
+  root.replaceChildren();
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "没有符合筛选条件的已归档记录。";
+    root.append(empty);
+    return;
+  }
+  const table = document.createElement("table");
+  table.className = "analytics-table";
+  const headers = ["日期", "平台", "账号", "作品", "指标", "数值", "单位", "数据来源"];
+  const head = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  for (const value of headers) {
+    const th = document.createElement("th");
+    th.textContent = value;
+    headerRow.append(th);
+  }
+  head.append(headerRow);
+  const body = document.createElement("tbody");
+  for (const record of records) {
+    const row = document.createElement("tr");
+    const values = [
+      record.published_date, record.platform, record.account_label || "未注明",
+      record.post_title || record.post_id || "账号级指标",
+      analyticsMetricLabels[record.metric_name] || record.metric_name,
+      String(record.metric_value), record.metric_unit, record.source
+    ];
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = safeText(value);
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(head, body);
+  root.append(table);
+}
+async function loadCreatorAnalytics() {
+  const query = new URLSearchParams();
+  const platform = $("#analytics-filter-platform")?.value;
+  const start = $("#analytics-filter-start")?.value;
+  const end = $("#analytics-filter-end")?.value;
+  if (platform) query.set("platform", platform);
+  if (start) query.set("start_date", start);
+  if (end) query.set("end_date", end);
+  try {
+    const data = await api("/api/analytics" + (query.size ? "?" + query.toString() : ""));
+    renderCreatorAnalytics(data.records || []);
+  } catch (error) {
+    $("#analytics-archive-results").textContent = error.message;
+  }
+}
+async function importCreatorAnalytics() {
+  const status = $("#analytics-import-status");
+  const button = $("#analytics-import-submit");
+  try {
+    const payload = JSON.parse($("#analytics-import-json").value);
+    const records = Array.isArray(payload) ? payload : payload.records;
+    if (!Array.isArray(records)) throw new Error("JSON 顶层必须是 records 数组，或直接提供数组。");
+    button.disabled = true;
+    status.textContent = "正在校验并保存 " + records.length + " 条指标记录…";
+    const result = await api("/api/analytics/import", {
+      method: "POST", body: JSON.stringify({ records })
+    });
+    status.textContent = "收到 " + result.import.received + " 条，新增 "
+      + result.import.inserted + " 条，重复跳过 " + result.import.duplicates
+      + " 条。来源类型：人工/用户导入。";
+    await loadCreatorAnalytics();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 async function loadDashboard() {
   const data = await api("/api/dashboard/summary");
   $("#source-count").textContent = data.sources_enabled;
@@ -1151,6 +1234,8 @@ $("#wechat-query-publish")?.addEventListener("click", async () => {
     }
   } catch (error) { root.textContent = error.message; }
 });
+$("#analytics-import-submit")?.addEventListener("click", importCreatorAnalytics);
+$("#analytics-filter-apply")?.addEventListener("click", loadCreatorAnalytics);
 initializeWeChatAnalyticsDates();
 updateWeChatAnalyticsDateControls();
 api("/api/health").then(data => {
