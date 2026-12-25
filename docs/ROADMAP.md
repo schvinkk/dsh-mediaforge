@@ -57,6 +57,9 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 4 — Publishing and analytics
 
+- [x] Initial explainable content preflight API: title/body structure, potentially exaggerated language, claims needing source review and source-link validation (heuristics only; not official moderation or fact verification).
+## Phase 4 — Publishing and analytics
+
 - [ ] Official API capability and authorization review per platform.
 - [ ] Draft submission only where official, authorized interfaces permit it.
 - [ ] Manual publishing checklist and clipboard/export fallback.
