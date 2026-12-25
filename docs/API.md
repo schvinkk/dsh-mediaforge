@@ -119,7 +119,7 @@ AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PR
 
 ## Account integration catalog
 
-`GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Every entry currently reports `connector_status=not_implemented`. This endpoint is a research/status catalog only: it does not connect accounts, hold tokens or perform platform operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
+`GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Douyin reports `connector_status=account_read_implemented` for OAuth and basic public profile reads; other providers remain `not_implemented`. This endpoint is a capability/status catalog only and does not itself authorize accounts or perform provider operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
 
 ## Local API security
 
@@ -154,7 +154,7 @@ The first account-security foundation is now present in the core library:
 - `GET /api/accounts` returns metadata only. `DELETE /api/accounts/{id}` clears the local encrypted token values; remote provider-side revocation is not claimed until a provider connector implements it.
 - Account metadata and encrypted tokens are stored separately from public API responses. Connector code may obtain decrypted tokens through the internal repository method; never log or serialize that result.
 
-This is a security/storage foundation, **not a live OAuth connector**. No platform authorization URL, callback, token exchange, account profile read, publishing or analytics operation is implemented yet. Each provider needs a reviewed, provider-specific authorization flow and scopes. Back up the encryption key separately from the SQLite database: losing the key makes existing token ciphertext unrecoverable. Key rotation and re-encryption tooling remain a deployment prerequisite before production use.
+This is the shared security/storage foundation used by the first real provider connector: Douyin website-app OAuth, server-side token exchange, basic public profile read and explicit access-token refresh are implemented. The remaining platforms still need reviewed provider-specific authorization flows and scopes. Publishing and analytics are not implemented by this account-identity slice. Back up the encryption key separately from the SQLite database: losing the key makes existing token ciphertext unrecoverable. Key rotation and re-encryption tooling remain a deployment prerequisite before production use.
 
 
 ## Douyin account authorization
