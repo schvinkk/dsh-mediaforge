@@ -41,6 +41,27 @@ class APIServerTests(unittest.TestCase):
         with urlopen(req, timeout=3) as response:
             return response.status, json.loads(response.read().decode())
 
+    def test_content_diagnosis_endpoint_returns_explainable_issues(self):
+        status, result = self.request_json("/api/content/diagnose", {
+            "title": "史上最强 AI 工具",
+            "body": "2026年12月发布，效率提升 300%。\\n\\n来源：https://example.org/report",
+            "platform": "wechat",
+            "source_urls": ["https://example.org/report"],
+        })
+        self.assertEqual(status, 200)
+        codes = {item["code"] for item in result["issues"]}
+        self.assertIn("unsupported_superlative", codes)
+        self.assertIn("claim_needs_source_check", codes)
+        self.assertEqual(result["source_urls"], ["https://example.org/report"])
+        self.assertTrue(result["limitations"])
+
+    def test_content_diagnosis_rejects_invalid_source_url(self):
+        req = Request(self.base + "/api/content/diagnose",
+                      data=json.dumps({"title": "标题", "source_urls": ["file:///etc/passwd"]}).encode(),
+                      headers={"Content-Type": "application/json"})
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 400)
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
             "name": "Example", "url": "https://example.org/feed.xml"
