@@ -318,16 +318,16 @@ def analyze_research_brief(client: OpenAICompatibleClient, brief: dict) -> dict:
     prompt = (
         "Topic under review: "
         + str(brief.get("title", ""))[:500]
-        + "\\nSuggested angle (not a fact): "
+        + "\nSuggested angle (not a fact): "
         + str(brief.get("suggested_angle", ""))[:500]
-        + "\\nSource observations (titles and RSS excerpts may be incomplete):\\n"
+        + "\nSource observations (titles and RSS excerpts may be incomplete):\n"
         + json.dumps(source_rows, ensure_ascii=False, indent=2)
     )
     raw = client.chat(RESEARCH_EVIDENCE_PROMPT, prompt, temperature=0.1, max_tokens=3500)
     cleaned = raw.strip()
     fence = chr(96) * 3
     if cleaned.startswith(fence):
-        cleaned = cleaned.split("\\n", 1)[-1]
+        cleaned = cleaned.split("\n", 1)[-1]
         if cleaned.endswith(fence):
             cleaned = cleaned[:-3].strip()
     try:
