@@ -507,8 +507,6 @@ class Handler(BaseHTTPRequestHandler):
                 account = repository.get_account(account_id)
                 if account is None or account.get("provider") != "wechat_official_account":
                     return self._json(404, {"error": "WeChat Official Account not found"})
-                if self.command == "GET":
-                    return self._json(200, {"drafts": repository.list_wechat_drafts(account_id)})
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
                 draft = WeChatConnector(repository).create_draft(account_id, body)
                 return self._json(201, {
@@ -571,6 +569,8 @@ class Handler(BaseHTTPRequestHandler):
                     "notice": "微信已接收发布任务；必须继续查询 publish_status，只有状态为 0 才能视为发布成功。",
                 })
             if path.startswith("/api/accounts/") and path.endswith("/wechat/publish-status"):
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Account token encryption is not configured"})
                 body = self._read_json()
                 account_id = int(path[len("/api/accounts/"):-len("/wechat/publish-status")].strip("/"))
                 repository = AccountRepository(self.server.service.db, TokenVault())
