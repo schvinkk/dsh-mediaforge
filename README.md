@@ -45,7 +45,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - URL canonicalization：移除常见追踪参数并按规范 URL 合并重复内容，同时保留每个 RSS 来源各自的标题、摘要、作者和时间信息，供后续证据链使用。
 - SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
 - HTTP API：来源管理（启用/停用、OPML 导入导出）、单源/批量同步、内容搜索、账号画像、文章导入/导出、选题生命周期、研究简报、AI 草稿和平台版本。
-- Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入 TXT/Markdown/HTML 历史文章，并支持 JSON 备份导入/导出往返、查看文本统计、调用 AI 生成画像建议（需人工应用）并导出 JSON/Markdown 备份、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
+- Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入 TXT/Markdown/HTML 历史文章，并支持 JSON 备份导入/导出往返、查看文章/段落/句长分布、段落结构、第一/二人称与互动线索、平台构成等可复算写作风格指标，并可主动调用 AI 结合指标生成画像建议（需人工应用）、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
 - Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
 - 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
 - AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报生成可追溯草稿；
