@@ -297,17 +297,17 @@ Keep claims atomic and avoid restating the same claim. If an excerpt is too shor
 def analyze_research_brief(client: OpenAICompatibleClient, brief: dict) -> dict:
     source_rows = []
     source_index = {}
-    for source in brief.get("sources", [])[:30]:
+    for source in brief.get("sources", [])[:20]:
         evidence_key = str(source.get("id", "")) + ":" + str(source.get("source_id", ""))
         if evidence_key in source_index:
             continue
         row = {
             "evidence_key": evidence_key,
-            "title": str(source.get("title", ""))[:500],
-            "source_name": str(source.get("source_name", ""))[:200],
+            "title": str(source.get("title", ""))[:400],
+            "source_name": str(source.get("source_name", ""))[:120],
             "url": str(source.get("url", ""))[:2048],
             "published_at": str(source.get("published_at") or "")[:80],
-            "excerpt": str(source.get("summary", ""))[:4000],
+            "excerpt": str(source.get("summary", ""))[:1800],
             "source_id": source.get("source_id"),
         }
         source_rows.append(row)
