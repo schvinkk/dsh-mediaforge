@@ -3,7 +3,6 @@ let platformProfiles = [];
 let itemQuery = "";
 let douyinUploadedImages = new Map();
 let douyinImagePreviews = new Map();
-let douyinImageFiles = new Map();
 let douyinPendingIdempotencyKey = null;
 let douyinPublishOutcomeUnknown = false;
 const message = (text, isError = false) => {
@@ -338,7 +337,7 @@ async function loadAccounts() {
     else {
       douyinPublishOutcomeUnknown = false;
       for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
-      douyinImagePreviews.clear(); douyinImageFiles.clear();
+      douyinImagePreviews.clear();
       douyinUploadedImages.clear();
       const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
     }
@@ -652,7 +651,6 @@ $("#douyin-upload-images")?.addEventListener("click", async event => {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || ("图片上传失败：HTTP " + response.status));
       douyinUploadedImages.set(key, result.media.provider_image_id);
-      douyinImageFiles.set(key, file);
       if (!douyinImagePreviews.has(key)) douyinImagePreviews.set(key, URL.createObjectURL(file));
       renderDouyinUploadedImages();
     }
