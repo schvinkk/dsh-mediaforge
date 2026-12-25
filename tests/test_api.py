@@ -14,6 +14,7 @@ from mediaforge.__main__ import Handler, ensure_safe_bind
 from mediaforge.ingestion import IngestionService
 from mediaforge.storage import Database
 from mediaforge.accounts import AccountRepository, TokenVault
+from mediaforge.wechat import WeChatError
 
 
 class APIServerTests(unittest.TestCase):
@@ -322,6 +323,74 @@ class APIServerTests(unittest.TestCase):
                 )
             self.assertEqual(status, 200)
             self.assertEqual(result["publish"]["status_label"], "published")
+
+    def test_wechat_analytics_endpoint_returns_provider_metrics_for_connected_account(self):
+        key = TokenVault.generate_key()
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="wechat_official_account", platform_account_id="wx-analytics",
+            display_name="Analytics Test OA", scopes=["direct_api"],
+            access_token="encrypted-analytics-token", expires_at="2027-01-01T00:00:00+00:00",
+        )
+        repository.save_provider_credential(account["id"], "app_secret", "analytics-secret")
+        report = {
+            "report_type": "account_summary",
+            "begin_date": "2026-12-01",
+            "end_date": "2026-12-07",
+            "list": [{"ref_date": "2026-12-01", "msgid": "123_1", "detail": {"read_user": 321}}],
+            "is_delay": "false",
+            "notice": "Raw provider metrics",
+        }
+        url = (
+            self.base + f"/api/accounts/{account['id']}/wechat/analytics"
+            "?report_type=account_summary&begin_date=2026-12-01&end_date=2026-12-07"
+        )
+        with patch.dict(os.environ, {"MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key}, clear=True), \
+             patch("mediaforge.__main__.WeChatConnector.get_analytics", return_value=report) as analytics:
+            with urlopen(url, timeout=3) as response:
+                result = json.loads(response.read().decode())
+        self.assertEqual(result["analytics"]["list"][0]["detail"]["read_user"], 321)
+        self.assertEqual(result["analytics"]["is_delay"], "false")
+        analytics.assert_called_once_with(account["id"], "account_summary", "2026-12-01", "2026-12-07")
+
+    def test_wechat_analytics_permission_failure_is_reported_as_permission_not_zero(self):
+        key = TokenVault.generate_key()
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="wechat_official_account", platform_account_id="wx-no-analytics",
+            display_name="No Analytics OA", scopes=["direct_api"],
+            access_token="encrypted-access", expires_at="2027-01-01T00:00:00+00:00",
+        )
+        repository.save_provider_credential(account["id"], "app_secret", "analytics-secret")
+        url = (
+            self.base + f"/api/accounts/{account['id']}/wechat/analytics"
+            "?report_type=daily_read&begin_date=2026-12-01&end_date=2026-12-01"
+        )
+        with patch.dict(os.environ, {"MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key}, clear=True), \
+             patch("mediaforge.__main__.WeChatConnector.get_analytics",
+                   side_effect=WeChatError("provider permission denied", error_code=48001)):
+            with self.assertRaises(HTTPError) as ctx:
+                urlopen(url, timeout=3)
+        self.assertEqual(ctx.exception.code, 403)
+        payload = json.loads(ctx.exception.read().decode())
+        self.assertIn("不具备此数据统计权限", payload["error"])
+        self.assertEqual(payload["errcode"], 48001)
+
+    def test_wechat_analytics_rejects_non_wechat_accounts_and_missing_parameters(self):
+        key = TokenVault.generate_key()
+        repository = AccountRepository(self.db, TokenVault(key))
+        account = repository.upsert_account(
+            provider="douyin", platform_account_id="douyin-analytics",
+            display_name="Not WeChat", scopes=["user_info"],
+            access_token="encrypted-access", expires_at="2027-01-01T00:00:00+00:00",
+        )
+        with patch.dict(os.environ, {"MEDIAFORGE_TOKEN_ENCRYPTION_KEY": key}, clear=True):
+            with self.assertRaises(HTTPError) as wrong_account:
+                urlopen(self.base + f"/api/accounts/{account['id']}/wechat/analytics?report_type=daily_read&begin_date=2026-12-01&end_date=2026-12-01", timeout=3)
+            self.assertEqual(wrong_account.exception.code, 404)
+            with self.assertRaises(HTTPError) as missing:
+                urlopen(self.base + f"/api/accounts/{account['id']}/wechat/analytics", timeout=3)
+            self.assertEqual(missing.exception.code, 400)
 
     def test_add_source_and_list_sources(self):
         status, result = self.request_json("/api/sources", {
