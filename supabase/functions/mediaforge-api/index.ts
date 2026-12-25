@@ -170,8 +170,8 @@ function toBriefMarkdown(brief: any): string{
       "- 发布时间："+markdownEscape(s.published_at||"未知"),"- 原文："+s.url,
       "- RSS 摘要（可能不完整）："+markdownEscape(s.summary||"无摘要"),"");
   }
-  lines.push("## 发布前核查清单","",...brief.verification_checklist.map(x=>"- [ ] "+x),
-    "","## 限制与注意事项","",...brief.limitations.map(x=>"- "+x),"","---","MediaForge Research Brief · Source-grounded draft");
+  lines.push("## 发布前核查清单","",...brief.verification_checklist.map((x: string)=>"- [ ] "+x),
+    "","## 限制与注意事项","",...brief.limitations.map((x: string)=>"- "+x),"","---","MediaForge Research Brief · Source-grounded draft");
   return lines.join("\n")+"\n";
 }
 async function getTopicBrief(accountId: number,topicId: string): Promise<any|null>{
@@ -630,7 +630,7 @@ async function handle(request: Request): Promise<Response>{
         return json({draft:asArray(rows)[0],notice:"旧版本已保存在修订历史中。"},200,origin);
       }
       if(route.startsWith("/api/calendar/")){
-        const id=route.split("/")[3],fields={};
+        const id=route.split("/")[3],fields: Record<string,any> = {};
         for(const key of ["title","scheduled_at","timezone","platform","status","notes","topic_id","draft_id"])if(body[key]!==undefined)fields[key]=body[key];
         fields.updated_at=new Date().toISOString();
         const rows=await patch("mf_calendar_entries",accountId,{id:"eq."+id},fields);
