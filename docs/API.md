@@ -71,6 +71,14 @@ Generation body:
 
 The topic score is deterministic rule ranking based on keyword relevance, recency, evidence count and excerpt completeness. Similar headlines are clustered heuristically. Neither the score nor the cluster proves independent factual corroboration or predicts traffic.
 
+## Manual publishing checklist
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/publishing/checklist?platform=douyin | Download a platform-aware manual publishing checklist as Markdown |
+
+Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, zhihu and toutiao. The checklist combines shared editorial, source, rights, privacy and preview checks with platform-specific reminders. It is an operational aid, not an official platform policy or moderation result. It does not publish content or verify account permissions. Platform variants in the workspace provide a direct checklist download beside the Markdown export.
+
 ## Content diagnostics
 
 | Method | Path | Purpose |
