@@ -854,6 +854,183 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
 $("#douyin-refresh-history")?.addEventListener("click", async () => {
   await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
 });
+$("#wechat-connect-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  $("#wechat-connect-message").textContent = "正在验证 AppID/AppSecret 并获取微信接口凭据…";
+  try {
+    const result = await api("/api/accounts/wechat/connect", {
+      method: "POST",
+      body: JSON.stringify({
+        app_id: $("#wechat-app-id").value.trim(),
+        app_secret: $("#wechat-app-secret").value,
+        display_name: $("#wechat-display-name").value.trim()
+      })
+    });
+    $("#wechat-app-secret").value = "";
+    $("#wechat-connect-message").textContent = result.notice;
+    await loadAccounts();
+  } catch (error) {
+    $("#wechat-connect-message").textContent = error.message;
+  } finally { button.disabled = false; }
+});
+$("#wechat-publish-account")?.addEventListener("change", async () => {
+  wechatCoverMediaId = "";
+  $("#wechat-cover-status").textContent = "请为当前公众号重新上传封面。";
+  const id = Number($("#wechat-publish-account").value);
+  await loadWeChatDrafts(id);
+  await loadWeChatPublicationHistory(id);
+});
+$("#wechat-upload-cover")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const file = $("#wechat-cover-file").files?.[0];
+  const accountId = $("#wechat-publish-account").value;
+  if (!file || !accountId || file.type !== "image/jpeg" || file.size <= 0 || file.size > 64 * 1024) {
+    $("#wechat-cover-status").textContent = "请选择不超过 64 KiB 的 JPEG 封面。";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/accounts/" + accountId + "/wechat/covers", {
+      method: "POST",
+      headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+      body: file
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || ("封面上传失败：HTTP " + response.status));
+    wechatCoverMediaId = result.cover.media_id;
+    $("#wechat-cover-status").textContent = "封面已上传：" + wechatCoverMediaId;
+  } catch (error) { $("#wechat-cover-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#wechat-upload-inline")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const accountId = $("#wechat-publish-account").value;
+  const files = Array.from($("#wechat-inline-files").files || []);
+  if (!accountId || !files.length || files.length > 20
+      || files.some(file => !["image/jpeg", "image/png"].includes(file.type) || file.size <= 0 || file.size >= 1024 * 1024)
+      || files.reduce((total, file) => total + file.size, 0) > 10 * 1024 * 1024) {
+    $("#wechat-inline-status").textContent = "请选择 1–20 张 JPG/PNG 正文图片；单张小于 1 MiB，本批不超过 10 MiB。";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const inserted = [];
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      $("#wechat-inline-status").textContent = "正在上传正文图片 " + (index + 1) + "/" + files.length + "…";
+      const response = await fetch("/api/accounts/" + accountId + "/wechat/images", {
+        method: "POST",
+        headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+        body: file
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || ("正文图片上传失败：HTTP " + response.status));
+      inserted.push('<p><img src="' + result.image.url + '" alt="' + file.name.replace(/["<>]/g, "") + '" /></p>');
+    }
+    const editor = $("#wechat-article-content");
+    editor.value += (editor.value ? "\n" : "") + inserted.join("\n");
+    $("#wechat-inline-status").textContent = "已上传并插入 " + inserted.length + " 张微信正文图片。";
+  } catch (error) { $("#wechat-inline-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#wechat-create-draft")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const accountId = $("#wechat-publish-account").value;
+  if (!accountId || !wechatCoverMediaId) {
+    $("#wechat-publish-message").textContent = "请先选择公众号并上传 JPEG 封面。";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const result = await api("/api/accounts/" + accountId + "/wechat/drafts", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("#wechat-article-title").value,
+        author: $("#wechat-article-author").value,
+        digest: $("#wechat-article-digest").value,
+        content: $("#wechat-article-content").value,
+        content_source_url: $("#wechat-article-source").value,
+        thumb_media_id: wechatCoverMediaId
+      })
+    });
+    $("#wechat-publish-message").textContent = result.notice + " 草稿 ID：" + result.draft.media_id;
+    await loadWeChatDrafts(Number(accountId));
+    $("#wechat-draft-select").value = result.draft.media_id;
+  } catch (error) { $("#wechat-publish-message").textContent = error.message; }
+  finally { button.disabled = false; }
+});
+$("#wechat-refresh-drafts")?.addEventListener("click", async () => {
+  const id = Number($("#wechat-publish-account").value);
+  await loadWeChatDrafts(id);
+});
+$("#wechat-draft-select")?.addEventListener("change", () => {
+  const button = $("#wechat-submit-publish");
+  if (button) button.disabled = wechatPublishOutcomeUnknown || !$("#wechat-draft-select").value;
+});
+$("#wechat-submit-publish")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const accountId = $("#wechat-publish-account").value;
+  const mediaId = $("#wechat-draft-select").value;
+  if (!accountId || !mediaId || wechatPublishOutcomeUnknown) return;
+  const draftTitle = $("#wechat-draft-select").selectedOptions[0]?.textContent || mediaId;
+  if (!window.confirm("即将提交微信公众号发布任务：\n\n" + draftTitle + "\n\n这将调用微信正式发布接口。发布资格受账号主体、认证状态和平台权限限制；提交成功不代表文章已经公开，必须继续查询微信 publish_status。确认提交？")) return;
+  if (!wechatPendingIdempotencyKey) wechatPendingIdempotencyKey = window.crypto.randomUUID();
+  button.disabled = true;
+  $("#wechat-publish-message").textContent = "正在向微信提交发布任务…";
+  try {
+    const result = await api("/api/accounts/" + accountId + "/wechat/publish", {
+      method: "POST",
+      body: JSON.stringify({
+        confirm_publish: true,
+        idempotency_key: wechatPendingIdempotencyKey,
+        media_id: mediaId
+      })
+    });
+    wechatPendingIdempotencyKey = null;
+    $("#wechat-publish-id").value = result.submission.provider_video_id || "";
+    $("#wechat-publish-message").textContent = result.notice;
+    await loadWeChatPublicationHistory(Number(accountId));
+  } catch (error) {
+    if (error.data?.status === "failed") {
+      wechatPendingIdempotencyKey = null;
+    } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
+      $("#wechat-publish-message").textContent = "微信提交结果暂不确定。请先查询公众号后台，系统已锁定本次请求，避免重复发布。";
+      await loadWeChatPublicationHistory(Number(accountId));
+    } else {
+      wechatPendingIdempotencyKey = null;
+      $("#wechat-publish-message").textContent = error.message;
+    }
+  } finally {
+    button.disabled = wechatPublishOutcomeUnknown || !$("#wechat-draft-select").value;
+  }
+});
+$("#wechat-query-publish")?.addEventListener("click", async () => {
+  const accountId = $("#wechat-publish-account").value;
+  const publishId = $("#wechat-publish-id").value.trim();
+  const root = $("#wechat-publish-status");
+  if (!accountId || !publishId) { root.textContent = "请先提交发布任务或填写 publish_id。"; return; }
+  root.textContent = "正在查询微信发布状态…";
+  try {
+    const result = await api("/api/accounts/" + accountId + "/wechat/publish-status", {
+      method: "POST", body: JSON.stringify({ publish_id: publishId })
+    });
+    const status = result.publish;
+    const label = { published: "已发布", publishing: "微信处理中", originality_review_failed: "原创审核未通过", publish_failed: "发布失败", platform_review_rejected: "平台审核未通过", deleted: "文章已删除", system_blocked: "系统拦截" }[status.status_label] || status.status_label;
+    root.replaceChildren();
+    const heading = document.createElement("b"); heading.textContent = label + "（publish_status=" + status.publish_status + "）";
+    root.append(heading);
+    for (const url of status.article_urls || []) {
+      const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = url;
+      root.append(link);
+    }
+    if (status.fail_idx?.length) {
+      const fail = document.createElement("small"); fail.textContent = "失败文章序号：" + status.fail_idx.join("、"); root.append(fail);
+    }
+  } catch (error) { root.textContent = error.message; }
+});
 api("/api/health").then(data => {
   const el = $("#health");
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";
