@@ -21,6 +21,7 @@ from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
 from .douyin import DouyinConfig, DouyinConnector, DouyinError
+from .wechat import WeChatConnector, WeChatError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -422,17 +423,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._json(500, {"error": str(exc)[:500]})
 
-    def _read_binary_image(self) -> tuple[str, str, bytes]:
+    def _read_binary_image(self, max_bytes: int = 20 * 1024 * 1024, allowed_types: set[str] | None = None) -> tuple[str, str, bytes]:
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
             raise ValueError("Invalid image upload length") from exc
-        max_bytes = 20 * 1024 * 1024
         if length <= 0 or length > max_bytes:
             raise ValueError("Each image upload must be between 1 byte and 20 MiB")
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-        if content_type not in {"image/jpeg", "image/png", "image/webp"}:
-            raise ValueError("Only JPEG, PNG and WebP images are accepted")
+        allowed = allowed_types or {"image/jpeg", "image/png", "image/webp"}
+        if content_type not in allowed:
+            raise ValueError("Unsupported image content type")
         filename = unquote(self.headers.get("X-File-Name", "image"))[:512]
         payload = self.rfile.read(length)
         if len(payload) != length:
