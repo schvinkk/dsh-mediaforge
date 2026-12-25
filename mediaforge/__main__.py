@@ -18,7 +18,8 @@ from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_arti
 from .platforms import get_platform_profile, list_platform_profiles
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
-from .accounts import AccountRepository, TokenVault, TokenVaultError
+from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
+from .douyin import DouyinConfig, DouyinConnector, DouyinError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
@@ -217,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"configured": False, "error": str(exc)})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/oauth/douyin/callback":
+            return self._handle_douyin_callback(parsed)
         if path == "/api/accounts":
             try:
                 vault = TokenVault() if os.environ.get(TokenVault.ENV_KEY) else None
@@ -310,6 +313,36 @@ class Handler(BaseHTTPRequestHandler):
                         else "text/html; charset=utf-8")
         return self._send(200, target.read_bytes(), content_type)
 
+    def _handle_douyin_callback(self, parsed) -> None:
+        params = parse_qs(parsed.query)
+        state = params.get("state", [""])[0]
+        if not state:
+            return self._json(400, {"error": "Douyin callback is missing OAuth state"})
+        try:
+            config = DouyinConfig.from_env()
+            supplied_host = self.headers.get("Host", "").lower()
+            expected_host = urlparse(config.redirect_uri).netloc.lower()
+            if supplied_host != expected_host:
+                return self._json(403, {"error": "OAuth callback host does not match the configured redirect URI"})
+            if not os.environ.get(TokenVault.ENV_KEY):
+                return self._json(503, {"error": "Account token encryption is not configured"})
+            repository = AccountRepository(self.server.service.db, TokenVault())
+            transaction = repository.consume_oauth_transaction(state, "douyin")
+            if transaction is None or transaction["redirect_uri"] != config.redirect_uri:
+                return self._json(400, {"error": "OAuth state is invalid, expired or already used"})
+            if params.get("error"):
+                return self._json(400, {"error": "Douyin authorization was declined or cancelled"})
+            code = params.get("code", [""])[0]
+            account = DouyinConnector(config, repository).complete_authorization(code)
+            self.send_response(303)
+            self.send_header("Location", "/?douyin=connected")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        except (DouyinError, TokenVaultError, ValueError):
+            return self._json(400, {"error": "Douyin authorization could not be completed; check app permissions and retry"})
+
     def do_DELETE(self) -> None:
         path = urlparse(self.path).path
         if not self._guard_api_request():
@@ -373,6 +406,24 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guard_api_request():
             return
         try:
+            if path == "/api/accounts/douyin/oauth/start":
+                if not os.environ.get(TokenVault.ENV_KEY):
+                    return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})
+                config = DouyinConfig.from_env()
+                vault = TokenVault()
+                repository = AccountRepository(self.server.service.db, vault)
+                transaction = create_oauth_transaction(
+                    redirect_uri=config.redirect_uri,
+                    allowed_redirect_uris=[config.redirect_uri],
+                    ttl_seconds=600,
+                )
+                repository.save_oauth_transaction("douyin", transaction)
+                return self._json(200, {
+                    "authorization_url": config.authorization_url(transaction["state"]),
+                    "expires_at": transaction["expires_at"],
+                    "scopes": list(config.scopes),
+                    "notice": "请在抖音授权页核对账号和权限；MediaForge 不会接收或保存你的抖音密码。",
+                })
             if path == "/api/content/diagnose":
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
                 result = diagnose_content(body)
@@ -457,6 +508,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": str(exc)[:500]})
 
     def log_message(self, fmt: str, *args: object) -> None:
+        if urlparse(self.path).path == "/oauth/douyin/callback":
+            print("[mediaforge] Douyin OAuth callback received")
+            return
         print("[mediaforge] " + fmt % args)
 
 
