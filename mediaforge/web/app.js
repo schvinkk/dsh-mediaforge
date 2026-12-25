@@ -338,6 +338,118 @@ async function loadWeChatPublicationHistory(accountId) {
     return row;
   }));
 }
+function localDateInputValue(value) {
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"),
+    String(value.getDate()).padStart(2, "0")].join("-");
+}
+function initializeWeChatAnalyticsDates() {
+  const begin = $("#wechat-analytics-begin");
+  const end = $("#wechat-analytics-end");
+  if (!begin || !end || begin.value || end.value) return;
+  const lastComplete = new Date();
+  lastComplete.setDate(lastComplete.getDate() - 2);
+  const firstDay = new Date(lastComplete);
+  firstDay.setDate(firstDay.getDate() - 6);
+  begin.value = localDateInputValue(firstDay);
+  end.value = localDateInputValue(lastComplete);
+}
+function updateWeChatAnalyticsDateControls() {
+  const type = $("#wechat-analytics-type")?.value;
+  const begin = $("#wechat-analytics-begin");
+  const end = $("#wechat-analytics-end");
+  if (!begin || !end) return;
+  const singleDay = type !== "account_summary";
+  end.disabled = singleDay;
+  if (singleDay && begin.value) end.value = begin.value;
+}
+function renderWeChatAnalytics(report) {
+  const root = $("#wechat-analytics-results");
+  if (!root) return;
+  root.replaceChildren();
+  const records = Array.isArray(report.list) ? report.list : [];
+  const summary = document.createElement("p");
+  const delay = report.is_delay === true || report.is_delay === "true"
+    ? "微信标记统计延迟"
+    : report.is_delay === false || report.is_delay === "false"
+      ? "微信未标记统计延迟"
+      : "微信未返回延迟标记";
+  summary.textContent = report.begin_date + " 至 " + report.end_date
+    + " · 返回 " + records.length + " 条记录 · " + delay;
+  root.append(summary);
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "微信返回空 list。可能当天无指标变化、数据尚未入库或统计延迟；不能将空结果解释为 0 阅读、0 分享或账号无权限。";
+    root.append(empty);
+  } else {
+    const table = document.createElement("table");
+    table.className = "analytics-table";
+    const columns = Array.from(new Set(records.flatMap(item =>
+      item && typeof item === "object" && !Array.isArray(item) ? Object.keys(item) : ["record"]
+    ))).slice(0, 10);
+    const head = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    for (const key of columns) {
+      const cell = document.createElement("th");
+      cell.textContent = key;
+      headerRow.append(cell);
+    }
+    head.append(headerRow);
+    const body = document.createElement("tbody");
+    for (const record of records) {
+      const row = document.createElement("tr");
+      for (const key of columns) {
+        const cell = document.createElement("td");
+        const value = key === "record" ? record : record?.[key];
+        cell.textContent = value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.append(head, body);
+    root.append(table);
+  }
+  const details = document.createElement("details");
+  const caption = document.createElement("summary");
+  caption.textContent = "查看微信返回的完整原始数据";
+  const pre = document.createElement("pre");
+  pre.textContent = JSON.stringify(report, null, 2);
+  details.append(caption, pre);
+  root.append(details);
+}
+async function loadWeChatAnalytics() {
+  const accountId = $("#wechat-publish-account")?.value;
+  const type = $("#wechat-analytics-type")?.value;
+  const begin = $("#wechat-analytics-begin")?.value;
+  const end = $("#wechat-analytics-end")?.value;
+  const status = $("#wechat-analytics-status");
+  const button = $("#wechat-load-analytics");
+  if (!accountId || !type || !begin || !end) {
+    if (status) status.textContent = "请选择已连接的公众号和完整日期范围。";
+    return;
+  }
+  if (type !== "account_summary" && begin !== end) {
+    if (status) status.textContent = "该统计接口每次只能查询一天。";
+    return;
+  }
+  if (button) button.disabled = true;
+  if (status) status.textContent = "正在读取微信官方统计接口…";
+  try {
+    const query = new URLSearchParams({
+      report_type: type, begin_date: begin, end_date: end
+    });
+    const data = await api("/api/accounts/" + accountId + "/wechat/analytics?" + query.toString());
+    renderWeChatAnalytics(data.analytics);
+    if (status) status.textContent = data.analytics.notice || "微信数据读取完成。";
+  } catch (error) {
+    $("#wechat-analytics-results").textContent = error.message;
+    if (status) status.textContent = error.status === 403
+      ? "当前公众号没有获准使用该统计接口，请核对企业认证与微信后台接口权限。"
+      : error.message;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 async function loadAccounts() {
   const button = $("#douyin-connect");
   const messageEl = $("#account-message");
@@ -880,6 +992,10 @@ $("#wechat-connect-form")?.addEventListener("submit", async event => {
 $("#wechat-publish-account")?.addEventListener("change", async () => {
   wechatCoverMediaId = "";
   $("#wechat-cover-status").textContent = "请为当前公众号重新上传封面。";
+  const analyticsRoot = $("#wechat-analytics-results");
+  const analyticsStatus = $("#wechat-analytics-status");
+  if (analyticsRoot) analyticsRoot.textContent = "切换账号后，请重新读取该公众号的数据。";
+  if (analyticsStatus) analyticsStatus.textContent = "尚未读取当前公众号的统计数据。";
   const id = Number($("#wechat-publish-account").value);
   await loadWeChatDrafts(id);
   await loadWeChatPublicationHistory(id);
@@ -967,6 +1083,9 @@ $("#wechat-refresh-drafts")?.addEventListener("click", async () => {
   const id = Number($("#wechat-publish-account").value);
   await loadWeChatDrafts(id);
 });
+$("#wechat-analytics-type")?.addEventListener("change", updateWeChatAnalyticsDateControls);
+$("#wechat-analytics-begin")?.addEventListener("change", updateWeChatAnalyticsDateControls);
+$("#wechat-load-analytics")?.addEventListener("click", loadWeChatAnalytics);
 $("#wechat-draft-select")?.addEventListener("change", () => {
   const button = $("#wechat-submit-publish");
   if (button) button.disabled = wechatPublishOutcomeUnknown || !$("#wechat-draft-select").value;
@@ -1032,6 +1151,8 @@ $("#wechat-query-publish")?.addEventListener("click", async () => {
     }
   } catch (error) { root.textContent = error.message; }
 });
+initializeWeChatAnalyticsDates();
+updateWeChatAnalyticsDateControls();
 api("/api/health").then(data => {
   const el = $("#health");
   if (el) el.textContent = data.ok ? "● 本地服务正常 · v" + data.version : "服务异常";

@@ -11,7 +11,7 @@ import json
 import os
 import re
 import ssl
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
@@ -107,6 +107,13 @@ class WeChatConnector:
     FREEPUBLISH_GET_PATH = "/cgi-bin/freepublish/get"
     MATERIAL_ADD_PATH = "/cgi-bin/material/add_material"
     UPLOAD_IMAGE_PATH = "/cgi-bin/media/uploadimg"
+    ANALYTICS_ENDPOINTS = {
+        "daily_read": "/datacube/getarticleread",
+        "daily_share": "/datacube/getarticleshare",
+        "account_summary": "/datacube/getbizsummary",
+        "article_detail": "/datacube/getarticletotaldetail",
+    }
+    ANALYTICS_DATA_START = date(2025, 11, 1)
     MAX_JSON_RESPONSE = 2 * 1024 * 1024
     MAX_COVER_BYTES = 64 * 1024
     MAX_INLINE_IMAGE_BYTES = 1024 * 1024
@@ -156,6 +163,7 @@ class WeChatConnector:
         allowed = {
             self.STABLE_TOKEN_PATH, self.DRAFT_ADD_PATH,
             self.FREEPUBLISH_SUBMIT_PATH, self.FREEPUBLISH_GET_PATH,
+            *self.ANALYTICS_ENDPOINTS.values(),
         }
         if path not in allowed:
             raise ValueError("Untrusted WeChat API endpoint")
@@ -394,6 +402,58 @@ class WeChatConnector:
         if not isinstance(publish_id, str) or not publish_id:
             raise WeChatError("WeChat publish response did not contain a publish id", outcome_unknown=True)
         return {"media_id": media_id, "publish_id": publish_id, "msg_data_id": result.get("msg_data_id")}
+
+    @staticmethod
+    def _analytics_dates(begin_date: str, end_date: str) -> tuple[date, date]:
+        pattern = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+        if (not isinstance(begin_date, str) or not pattern.fullmatch(begin_date)
+                or not isinstance(end_date, str) or not pattern.fullmatch(end_date)):
+            raise ValueError("Analytics dates must use YYYY-MM-DD format")
+        try:
+            begin = date.fromisoformat(begin_date)
+            end = date.fromisoformat(end_date)
+        except ValueError as exc:
+            raise ValueError("Analytics dates must be valid calendar dates") from exc
+        if begin < WeChatConnector.ANALYTICS_DATA_START:
+            raise ValueError("WeChat published-content analytics are available from 2025-11-01")
+        # WeChat reporting dates follow China Standard Time, not the server's locale.
+        china_tz = timezone(timedelta(hours=8))
+        latest = datetime.now(china_tz).date() - timedelta(days=1)
+        if end > latest:
+            raise ValueError("WeChat analytics can be queried only through yesterday (China Standard Time)")
+        if end < begin:
+            raise ValueError("Analytics end_date must not be earlier than begin_date")
+        return begin, end
+
+    def get_analytics(self, account_id: int, report_type: str,
+                      begin_date: str, end_date: str) -> dict:
+        if report_type not in self.ANALYTICS_ENDPOINTS:
+            raise ValueError("Unsupported WeChat analytics report type")
+        begin, end = self._analytics_dates(begin_date, end_date)
+        if report_type in {"daily_read", "daily_share", "article_detail"} and begin != end:
+            raise ValueError("This WeChat analytics report accepts exactly one date per request")
+        if report_type == "account_summary" and (end - begin).days >= 30:
+            raise ValueError("Account summary date range must be no more than 30 calendar days")
+        access_token = self.access_token(account_id)
+        result = self._request_json(
+            self.ANALYTICS_ENDPOINTS[report_type],
+            {"begin_date": begin.isoformat(), "end_date": end.isoformat()},
+            access_token,
+        )
+        records = result.get("list", [])
+        if not isinstance(records, list):
+            raise WeChatError("WeChat analytics response did not contain a valid list", outcome_unknown=False)
+        return {
+            "report_type": report_type,
+            "begin_date": begin.isoformat(),
+            "end_date": end.isoformat(),
+            "list": records,
+            "is_delay": result.get("is_delay"),
+            "notice": (
+                "微信统计可能延迟；空 list 不等于零阅读，也不等于账号无权限。"
+                "请结合 is_delay 和微信公众平台后台判断。"
+            ),
+        }
 
     def get_publish_status(self, account_id: int, publish_id: str) -> dict:
         if not isinstance(publish_id, str) or not publish_id or len(publish_id) > 256:

@@ -82,6 +82,23 @@
           <label>发布任务 ID<input id="wechat-publish-id" placeholder="提交后自动填入 publish_id"></label>
           <button id="wechat-query-publish" type="button">查询微信发布状态</button>
           <div id="wechat-publish-status" class="publication-history"><span class="muted">尚无发布状态。</span></div>
+          <section class="wechat-analytics-panel" aria-labelledby="wechat-analytics-heading">
+            <div class="panel-head"><div><span class="eyebrow">ACCOUNT PERFORMANCE</span><h3 id="wechat-analytics-heading">公众号运营数据</h3></div><span class="tag">微信官方统计接口</span></div>
+            <p class="muted">仅读取当前连接账号自己的数据。新版统计数据自 2025-11-01 起；只能查询至中国时区昨日。阅读、分享和单篇详情每次查询一天，账号概况单次最多 30 天。需符合微信当前企业认证与接口权限要求。</p>
+            <p class="hint">指标口径：read_user / share_user 是人数，不是阅读次数或分享次数；按日数据不能当作区间去重人数。微信返回的统计可能延迟，系统会保留原始字段与延迟标记。</p>
+            <label>统计类型<select id="wechat-analytics-type">
+              <option value="account_summary">账号内容概况（最多 30 天）</option>
+              <option value="daily_read">每日文章阅读来源（单日）</option>
+              <option value="daily_share">每日文章分享（单日）</option>
+              <option value="article_detail">单日发表文章详细表现（单日）</option>
+            </select></label>
+            <div class="analytics-date-range">
+              <label>开始日期<input id="wechat-analytics-begin" type="date" min="2025-11-01" required></label>
+              <label>结束日期<input id="wechat-analytics-end" type="date" min="2025-11-01" required></label>
+            </div>
+            <div class="account-connect-actions"><button id="wechat-load-analytics" type="button">读取账号数据</button><span id="wechat-analytics-status" class="message" role="status">数据由微信接口实时返回；不会用模拟数填充。</span></div>
+            <div id="wechat-analytics-results" class="analytics-results" aria-live="polite"><span class="muted">选择统计类型和日期后读取。</span></div>
+          </section>
         </div>
         <form id="douyin-publish-form" class="douyin-publish-panel" hidden>
           <div class="panel-head"><div><span class="eyebrow">DOUYIN IMAGE-TEXT</span><h3>抖音图文投稿</h3></div><span class="tag">需发布权限</span></div>

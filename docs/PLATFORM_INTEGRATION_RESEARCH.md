@@ -8,7 +8,7 @@ This is an implementation-planning snapshot, not a promise that every capability
 
 | Platform | Account authorization / identity | Read own account or content data | Publish | Current engineering decision |
 |---|---|---|---|---|
-| WeChat Official Accounts | Direct AppID/AppSecret credentials (not OAuth); MediaForge encrypts AppSecret and access_token. Display name is user-supplied, not verified. | Local drafts and provider publish status are available; general account profile and analytics are not yet integrated. | Draft creation, media upload, freepublish submission and status polling are implemented; publish eligibility remains account-specific. | Connected service accounts can use the article workflow; account eligibility is never inferred from AppID. |
+| WeChat Official Accounts | Direct AppID/AppSecret credentials (not OAuth); MediaForge encrypts AppSecret and access_token. Display name is user-supplied, not verified. | Local drafts and provider publish status are available. The four maintained published-content analytics interfaces are integrated; each account must independently qualify for the relevant certified-enterprise API permissions. | Draft creation, media upload, freepublish submission and status polling are implemented; publish eligibility remains account-specific. | Connected service accounts can use the article workflow; account eligibility is never inferred from AppID. |
 | Douyin | OAuth authorization-code flow and open_id identity; MediaForge implements server-side authorization, basic profile read and image-text submission. | Basic public profile is implemented; other content/analytics endpoints remain permission-scoped and not yet integrated. | Image-text creation and video creation APIs exist; image-text submission requires application permission and user authorization. | Account OAuth/profile read and confirmed image-text submission are implemented. Video publishing, analytics and provider review-status polling remain separate work. |
 | Xiaohongshu | Official Open Platform documents authorization status, authorization page, code exchange, access-token refresh/validation, user info and revoke flows. | User basic profile is documented; further data scope must be checked per API. | The API reference inspected did not establish a generally available note-publishing endpoint. | Implement account authorization/profile only after app approval; keep publishing unavailable until a documented endpoint is confirmed. |
 | Weibo | Official Weibo CLI documents OAuth login and account/entitlement inspection. | Official services expose authorized account content, counts, statistics and analytics, with developer verification and service/credit prerequisites. | Official service catalog includes text and image publishing APIs; service permissions and quotas apply. | Consider an optional official CLI/provider adapter first, with explicit service/credit preflight and AI-content labeling. |
@@ -54,6 +54,12 @@ This is an implementation-planning snapshot, not a promise that every capability
 - [Official draft creation documentation](https://developers.weixin.qq.com/doc/offiaccount/Draft_Box/Add_draft.html)
 - [Official publish documentation](https://developers.weixin.qq.com/doc/offiaccount/Publish/Publish.html)
 - [Official graphic analysis data documentation](https://developers.weixin.qq.com/doc/offiaccount/Analytics/Graphic_Analysis_Data_Interface.html)
+- [Published-content daily read data](https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleread)
+- [Published-content daily share data](https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticleshare)
+- [Published-content account summary](https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getbizsummary)
+- [Published-content article detail](https://developers.weixin.qq.com/doc/service/api/wedata/news/api_getarticletotaldetail)
+
+The connector now implements the four current published-content analytics endpoints. Data begins 2025-11-01; requests must end no later than yesterday in China Standard Time. Daily read, daily share and article detail are single-day requests; account summary supports at most 30 calendar days per request. Empty lists are retained as provider responses and are not rewritten as zero metrics. The reviewed documentation limits this analytics set to eligible verified enterprise-subject accounts; a valid AppID/access_token does not establish permission. A provider permission error (48001/61007) is displayed as a permission issue, not as an empty report.
 
 The WeChat endpoints above are implementation references. The connector uses the stable-token, media, draft/add, freepublish/submit and freepublish/get endpoints. Publishing remains conditional on current account eligibility and actual API permissions; the connector does not claim that every connected account can publish.
 
@@ -76,7 +82,9 @@ The WeChat endpoints above are implementation references. The connector uses the
 2. [x] OAuth state validation, callback allowlist and encrypted token vault.
 3. [x] First provider connector end-to-end: Douyin OAuth, account identity, basic profile read and explicit access-token refresh.
 4. [x] Douyin image-text submission with media upload, preview, explicit confirmation and local idempotency; next hardening step is provider-side moderation-status reconciliation.
-5. [x] Second provider workflow: WeChat Official Account AppID/AppSecret, encrypted credentials, media upload, sanitized draft creation, explicit publish submission and remote status polling.\n6. Next: normalized analytics schema and comparison/diagnostic feedback loop.
+5. [x] Second provider workflow: WeChat Official Account AppID/AppSecret, encrypted credentials, media upload, sanitized draft creation, explicit publish submission and remote status polling.
+6. [x] WeChat published-content analytics: maintained daily reading, daily sharing, account summary and article-detail APIs with date/permission validation.
+7. Next: normalized cross-platform analytics schema and comparison/diagnostic feedback loop.
 
 
 ## Implemented connector slice: Douyin account identity and image-text submission
@@ -111,4 +119,4 @@ Implemented capabilities:
 
 **Eligibility boundary:** WeChat's publish-capability guidance states that personal-subject accounts, uncertified enterprise-subject accounts and accounts that cannot be certified lose access to the relevant publish APIs from July 2025. MediaForge does not infer publish permission from a successful token exchange. Draft creation, publish submission and actual publish status are separate capabilities.
 
-**Not implemented:** account profile verification, analytics, remote credential revoke, draft editing/deletion/listing from WeChat beyond locally tracked drafts, bulk publishing and automatic analytics feedback.
+**Not implemented:** verified account profile identity, remote credential revoke, remote draft editing/deletion/listing, bulk publishing and automated analytics-to-content feedback. The GET /wechat/drafts endpoint lists only locally tracked drafts; it does not fetch the complete remote WeChat draft box.
