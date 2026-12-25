@@ -61,7 +61,8 @@ function restUrl(table,params={}){
   return url;
 }
 async function db(table,method,accountId,params={},body=null,prefer="return=representation"){
-  const url=restUrl(table,{account_id:"eq."+accountId,...params});
+  const scopedParams=method==="POST"?params:{account_id:"eq."+accountId,...params};
+  const url=restUrl(table,scopedParams);
   const headers={apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,accept:"application/json"};
   if(body!==null) headers["content-type"]="application/json";
   if(prefer) headers.prefer=prefer;
@@ -72,7 +73,10 @@ async function db(table,method,accountId,params={},body=null,prefer="return=repr
   return data;
 }
 const list=(table,accountId,params={})=>db(table,"GET",accountId,{select:"*",order:"created_at.desc",...params});
-const insert=(table,accountId,rows,params={},prefer="return=representation")=>db(table,"POST",accountId,params,rows,prefer);
+const insert=(table,accountId,rows,params={},prefer="return=representation")=>{
+  const payload=Array.isArray(rows)?rows.map(row=>({...row,account_id:accountId})):{...rows,account_id:accountId};
+  return db(table,"POST",accountId,params,payload,prefer);
+};
 const patch=(table,accountId,params,body)=>db(table,"PATCH",accountId,params,body);
 const remove=(table,accountId,params)=>db(table,"DELETE",accountId,params,null,"return=representation");
 async function one(table,accountId,id,select="*"){
@@ -91,7 +95,8 @@ async function authenticate(request){
 }
 async function readJson(request,max=MAX_JSON_BYTES){
   const raw=await request.text();
-  if(!raw||new TextEncoder().encode(raw).byteLength>max) throw new Error("请求体为空或超过大小限制");
+  if(!raw) return {};
+  if(new TextEncoder().encode(raw).byteLength>max) throw new Error("请求体为空或超过大小限制");
   const value=JSON.parse(raw);
   if(!value||typeof value!=="object"||Array.isArray(value)) throw new Error("请求 JSON 必须是对象");
   return value;
@@ -353,6 +358,12 @@ async function handle(request){
         return json({accounts:rows},200,origin);
       }
       if(route==="/api/items")return json({items:[],count:0},200,origin);
+      if(route.startsWith("/api/accounts/")&&route.endsWith("/wechat/analytics")){
+        return json({available:false,records:[],notice:"公众号数据分析接口将在官方授权连接器迁移后开放；当前不会虚构指标。"},200,origin);
+      }
+      if(route.startsWith("/api/accounts/")&&route.endsWith("/wechat/drafts")){
+        return json({drafts:[],notice:"公众号草稿箱 API 尚未迁移；当前没有读取或修改远端草稿。"},200,origin);
+      }
       if(route.startsWith("/api/accounts/")&&route.endsWith("/publications")){
         const accountUuid=route.split("/")[3];
         const rows=await db("mf_publication_submissions","GET",accountId,{connected_account_id:"eq."+accountUuid,select:"id,provider,idempotency_key,content_hash,status,provider_item_id,provider_response,error_code,error_message,created_at,updated_at",order:"created_at.desc"});
