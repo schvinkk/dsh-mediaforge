@@ -25,6 +25,11 @@ jobs:
         run: python -m unittest discover -v
       - name: Validate JavaScript syntax
         run: node --check web/app.js && node --check mediaforge/web/app.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check hosted Supabase API
+        run: deno check supabase/functions/mediaforge-api/index.ts
       - name: Check packaged assets match source assets
         run: |
           python - <<'PY'
