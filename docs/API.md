@@ -229,7 +229,11 @@ The current published-content analytics data starts on 2025-11-01. end_date cann
 
 - `POST /api/analytics/import` accepts `{"records":[...]}` with at most 500 observations per request.
 - `GET /api/analytics?platform=wechat&start_date=2026-12-01&end_date=2026-12-31` filters the normalized archive.
+- `GET /api/analytics/performance?platform=wechat&start_date=2026-12-01&end_date=2026-12-31` returns explainable summaries for the selected imported observations.
 
 Each record requires a supported platform, ISO date, canonical metric (or supported Chinese alias), and a finite non-negative numeric value. Optional fields include account_label, post_id, post_title, unit, source and notes. Supported metrics: impressions, views, reads, readers, likes, comments, shares, sharers, saves, followers, profile_visits and clicks. Reader/sharer counts are people; read/share counts are events. The importer keeps these as separate metrics and defaults their units accordingly. Duplicate observations are skipped using a stable content hash.
 
 This is an import path for creator-provided exports and manually prepared JSON. It is not a live synchronization claim. Imported observations preserve their source label and metric unit; different platform definitions must not be compared as if they were identical. Raw source exports should be retained by the operator for audit and correction.
+
+
+The performance report groups observations only when platform, account, metric name and unit match exactly. It reports observation count, average, minimum, maximum and latest value/date; it deliberately does not sum snapshots across dates. Post-level grouping uses an explicit post_id when present, otherwise the exact supplied post_title. Account-level rows without either identifier are not attributed to posts. The report is descriptive, not causal: it cannot establish that a title or format caused a performance change, and cross-platform metric definitions may still differ.
