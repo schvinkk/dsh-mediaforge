@@ -274,7 +274,11 @@ function renderDraft(draft, noticeText) {
       const variant = document.createElement("pre"); variant.textContent = result.variant.body_markdown;
       const variantNote = document.createElement("small"); variantNote.textContent = result.notice;
       const exportVariant = document.createElement("a"); exportVariant.href = `/api/draft-variants/${result.variant.id}/export`; exportVariant.download = `mediaforge-${select.value}-${draft.id}.md`; exportVariant.textContent = "下载平台版本 Markdown";
-      output.replaceChildren(label, variant, variantNote, exportVariant);
+      const checklist = document.createElement("a");
+      checklist.href = `/api/publishing/checklist?platform=${encodeURIComponent(select.value)}`;
+      checklist.download = `mediaforge-${select.value}-publishing-checklist.md`;
+      checklist.textContent = "下载人工发布检查清单";
+      output.replaceChildren(label, variant, variantNote, exportVariant, checklist);
     } catch (error) { $("#topic-message").textContent = error.message; }
     finally { variantButton.disabled = false; }
   });
