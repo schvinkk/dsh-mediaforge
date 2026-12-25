@@ -884,6 +884,10 @@ class Handler(BaseHTTPRequestHandler):
                     "suggestion": suggestion,
                     "notice": "这是基于已导入文章的 AI 建议，不会自动覆盖账号画像；请核对后手动应用并保存。",
                 })
+            if path == "/api/calendar":
+                body = self._read_json()
+                entry = self.server.service.db.create_calendar_entry(body)
+                return self._json(201, {"entry": entry})
             if path == "/api/analytics/import":
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
                 records = normalize_analytics_records(body.get("records"))
