@@ -200,9 +200,11 @@ async function loadCalendar() {
   const start = $("#calendar-start")?.value;
   const end = $("#calendar-end")?.value;
   const status = $("#calendar-status")?.value;
+  const platform = $("#calendar-filter-platform")?.value;
   if (start) query.set("start_date", start);
   if (end) query.set("end_date", end);
   if (status) query.set("status", status);
+  if (platform) query.set("platform", platform);
   root.textContent = "正在读取内容计划…";
   try {
     const result = await api("/api/calendar" + (query.toString() ? "?" + query.toString() : ""));
