@@ -12,16 +12,16 @@ PLATFORMS = {
     "zhihu", "toutiao", "baijiahao", "other",
 }
 METRICS = {
-    "impressions": "次", "views": "次", "reads": "次",
-    "likes": "次", "comments": "条", "shares": "次",
+    "impressions": "次", "views": "次", "reads": "次", "readers": "人",
+    "likes": "次", "comments": "条", "shares": "次", "sharers": "人",
     "saves": "次", "followers": "人", "profile_visits": "次",
     "clicks": "次",
 }
 ALIASES = {
-    "阅读量": "reads", "阅读人数": "reads", "播放量": "views",
+    "阅读量": "reads", "阅读人数": "readers", "播放量": "views",
     "播放次数": "views", "曝光量": "impressions", "曝光次数": "impressions",
     "点赞": "likes", "点赞数": "likes", "评论": "comments", "评论数": "comments",
-    "分享": "shares", "分享数": "shares", "收藏": "saves", "收藏数": "saves",
+    "分享": "shares", "分享数": "shares", "分享人数": "sharers", "收藏": "saves", "收藏数": "saves",
     "粉丝": "followers", "粉丝数": "followers", "主页访问": "profile_visits",
     "主页访问量": "profile_visits", "点击": "clicks", "点击量": "clicks",
 }
