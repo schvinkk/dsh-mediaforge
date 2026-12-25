@@ -155,6 +155,17 @@ CREATE TABLE IF NOT EXISTS calendar_entries (
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_calendar_schedule ON calendar_entries(scheduled_at,status);
+CREATE TABLE IF NOT EXISTS research_analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id INTEGER NOT NULL REFERENCES topic_candidates(id) ON DELETE CASCADE,
+    model TEXT NOT NULL DEFAULT '',
+    source_observation_count INTEGER NOT NULL DEFAULT 0,
+    claim_count INTEGER NOT NULL DEFAULT 0,
+    result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_research_analyses_topic
+    ON research_analyses(topic_id,created_at DESC,id DESC);
 """
 
 
@@ -761,6 +772,59 @@ class Database:
         with self.connection() as conn:
             cur = conn.execute("DELETE FROM calendar_entries WHERE id=?", (entry_id,))
             return cur.rowcount > 0
+
+    def save_research_analysis(self, topic_id: int, model: str, result: dict) -> dict:
+        if not isinstance(result, dict):
+            raise ValueError("Research analysis result must be an object")
+        claims = result.get("claims", [])
+        source_count = result.get("source_observation_count", 0)
+        if not isinstance(claims, list):
+            raise ValueError("Research analysis claims must be a list")
+        try:
+            source_count = max(0, int(source_count))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Research analysis source count must be an integer") from exc
+        serialized = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+        if len(serialized.encode("utf-8")) > 2 * 1024 * 1024:
+            raise ValueError("Research analysis exceeds the 2 MiB storage limit")
+        with self.connection() as conn:
+            try:
+                cur = conn.execute(
+                    """INSERT INTO research_analyses
+                       (topic_id,model,source_observation_count,claim_count,result_json)
+                       VALUES(?,?,?,?,?)""",
+                    (int(topic_id), str(model or "")[:160], source_count, len(claims), serialized),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("Topic does not exist") from exc
+            row = conn.execute(
+                "SELECT id,topic_id,model,source_observation_count,claim_count,created_at "
+                "FROM research_analyses WHERE id=?",
+                (cur.lastrowid,),
+            ).fetchone()
+            return dict(row)
+
+    def list_research_analyses(self, topic_id: int, limit: int = 20) -> list[dict]:
+        limit = max(1, min(int(limit), 100))
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT id,topic_id,model,source_observation_count,claim_count,created_at
+                   FROM research_analyses WHERE topic_id=?
+                   ORDER BY created_at DESC,id DESC LIMIT ?""",
+                (int(topic_id), limit),
+            )
+            return [dict(row) for row in rows]
+
+    def get_research_analysis(self, analysis_id: int) -> dict | None:
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM research_analyses WHERE id=?", (int(analysis_id),)
+            ).fetchone()
+            if row is None:
+                return None
+            result = dict(row)
+            result["analysis"] = json.loads(result.pop("result_json"))
+            return result
 
     def export_creator_articles(self, limit: int = 500) -> list[dict]:
         limit = max(1, min(int(limit), 100))
