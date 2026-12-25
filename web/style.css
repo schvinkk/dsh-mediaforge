@@ -98,3 +98,23 @@
   .calendar-entry-heading { flex-direction: column; }
   .calendar-entry-controls { grid-template-columns: 1fr; }
 }
+
+
+.research-analysis-output {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.research-claim {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.research-claim:last-of-type { border-bottom: 0; }
+.research-claim p { margin: 4px 0; overflow-wrap: anywhere; }
+.research-claim small { color: var(--muted); }
