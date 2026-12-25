@@ -473,15 +473,26 @@ class Handler(BaseHTTPRequestHandler):
                 text_value = body.get("text")
                 image_ids = body.get("image_ids")
                 private_status = body.get("private_status", 1)
+                if not isinstance(text_value, str) or not text_value.strip() or len(text_value) > 1000:
+                    return self._json(400, {"error": "图文正文必须为 1–1000 个字符。"})
+                if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
+                        or any(not isinstance(item, str) or not item or len(item) > 4096 for item in image_ids)
+                        or len(set(image_ids)) != len(image_ids)):
+                    return self._json(400, {"error": "请选择 1–30 张已上传且不重复的图片。"})
+                if type(private_status) is not int or private_status not in {0, 1, 2}:
+                    return self._json(400, {"error": "可见范围参数无效。"})
                 if not repository.owns_uploaded_media(account_id, image_ids):
                     return self._json(400, {"error": "Every image must first be uploaded for this Douyin account"})
                 content_digest = hashlib.sha256(json.dumps({
                     "text": text_value, "image_ids": image_ids,
                     "private_status": private_status,
                 }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
-                submission, created = repository.begin_submission(
-                    account_id, "douyin", body.get("idempotency_key", ""), content_digest,
-                )
+                try:
+                    submission, created = repository.begin_submission(
+                        account_id, "douyin", body.get("idempotency_key", ""), content_digest,
+                    )
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
                 if not created:
                     if submission["status"] == "submitted_for_review":
                         return self._json(200, {
