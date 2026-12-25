@@ -202,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Unsupported analytics platform")
                 for value in (start_date, end_date):
                     if value is not None:
-                        if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+                        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
                             raise ValueError("Dates must use YYYY-MM-DD")
                         date.fromisoformat(value)
                 if start_date and end_date and start_date > end_date:
