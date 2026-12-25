@@ -4,10 +4,30 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .storage import Database
+from .articles import ArticleLibrary
 
 
 def _md(value: object) -> str:
     return str(value or "").replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+
+
+def attach_creator_context(database: Database, brief: dict, style_limit: int = 10) -> dict:
+    """Attach user-authored profile and aggregate style signals without article bodies."""
+    profile = database.get_profile()
+    brief["creator_profile"] = {
+        "niche": profile.get("niche", ""),
+        "audience": profile.get("audience", ""),
+        "tone": profile.get("tone", ""),
+        "keywords": profile.get("keywords", []),
+        "excluded_keywords": profile.get("excluded_keywords", []),
+    }
+    style = ArticleLibrary(database).analyze(limit=style_limit)
+    brief["creator_style_signature"] = style.get("style_signature", {})
+    brief["creator_context_notice"] = (
+        "Creator profile is user-authored; writing-style metrics are aggregate descriptive signals only. "
+        "Do not infer demographics, identity or writing quality, and do not copy source article wording."
+    )
+    return brief
 
 
 class ResearchBriefBuilder:
