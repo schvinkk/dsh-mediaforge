@@ -112,7 +112,11 @@ Supported platform identifiers: wechat, xiaohongshu, douyin, weibo, baijiahao, z
 
 AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PROVIDERS.md). The current adapter expects an OpenAI-compatible Chat Completions endpoint. Drafts and variants are saved locally and are never automatically published.
 
-## Local API security
+## Account integration catalog
+
+`GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Every entry currently reports `connector_status=not_implemented`. This endpoint is a research/status catalog only: it does not connect accounts, hold tokens or perform platform operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
+
+
 
 Default local use requires no token. Do not expose the process directly to the internet. For a controlled remote deployment, set both `MEDIAFORGE_HOST` (for example `0.0.0.0`) and a long random `MEDIAFORGE_AUTH_TOKEN`; send the token in the Authorization header on every API request. Use HTTPS at a trusted reverse proxy, firewall the service, and do not share the token. Static UI assets are not bearer-protected, but API routes are.
 
