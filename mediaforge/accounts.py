@@ -253,6 +253,46 @@ class AccountRepository:
                     if row["refresh_token_ciphertext"] else None,
             }
 
+    def update_tokens(self, account_id: int, access_token: str,
+                      refresh_token: str | None, expires_at: str | None) -> dict | None:
+        if self.vault is None:
+            raise TokenVaultError("Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before updating account tokens")
+        access_ciphertext = self.vault.encrypt(access_token)
+        with self.db.connection() as conn:
+            current = conn.execute(
+                "SELECT refresh_token_ciphertext FROM connected_accounts WHERE id=?",
+                (account_id,),
+            ).fetchone()
+            if current is None:
+                return None
+            refresh_ciphertext = (
+                self.vault.encrypt(refresh_token) if refresh_token
+                else current["refresh_token_ciphertext"]
+            )
+            conn.execute(
+                """UPDATE connected_accounts SET access_token_ciphertext=?,
+                   refresh_token_ciphertext=?,expires_at=?,status='connected',
+                   last_checked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),revoked_at=NULL
+                   WHERE id=?""",
+                (access_ciphertext, refresh_ciphertext, expires_at, account_id),
+            )
+            row = conn.execute(
+                """SELECT id,provider,platform_account_id,display_name,scopes_json,
+                          token_type,expires_at,connected_at,last_checked_at,revoked_at,status
+                   FROM connected_accounts WHERE id=?""", (account_id,)
+            ).fetchone()
+            return self._public_row(row)
+
+    def set_account_status(self, account_id: int, status: str) -> bool:
+        if status not in {"connected", "expired", "error"}:
+            raise ValueError("Unsupported connected-account status")
+        with self.db.connection() as conn:
+            cur = conn.execute(
+                "UPDATE connected_accounts SET status=?,last_checked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status!='revoked'",
+                (status, account_id),
+            )
+            return cur.rowcount == 1
+
     def revoke_local(self, account_id: int) -> bool:
         with self.db.connection() as conn:
             cur = conn.execute(
