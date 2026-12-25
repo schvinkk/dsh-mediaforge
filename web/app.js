@@ -214,6 +214,7 @@ $("#import-articles")?.addEventListener("click", async event => {
   if (files.length > 20) { $("#article-analysis").textContent = "一次最多选择 20 个文件；JSON 备份文件可包含最多 100 篇文章。"; return; }
   if (files.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024) { $("#article-analysis").textContent = "单次选择文件总大小不能超过 10 MiB。"; return; }
   button.disabled = true;
+  const totals = { received: 0, inserted: 0, duplicates: 0 };
   try {
     const articles = [];
     for (const file of files) {
@@ -274,7 +275,6 @@ $("#import-articles")?.addEventListener("click", async event => {
       }
     }
     if (batch.length) payloads.push(JSON.stringify({ articles: batch }));
-    const totals = { received: 0, inserted: 0, duplicates: 0 };
     for (const payload of payloads) {
       const result = await api("/api/articles/import", { method: "POST", body: payload });
       totals.received += result.received;
@@ -284,7 +284,12 @@ $("#import-articles")?.addEventListener("click", async event => {
     $("#article-analysis").textContent = `收到 ${totals.received} 篇，新增 ${totals.inserted} 篇，重复 ${totals.duplicates} 篇。`;
     $("#article-files").value = "";
     await loadArticleAnalysis();
-  } catch (error) { $("#article-analysis").textContent = error.message; }
+  } catch (error) {
+    const partial = totals.received
+      ? `已处理 ${totals.received} 篇（新增 ${totals.inserted} 篇，重复 ${totals.duplicates} 篇）；`
+      : "";
+    $("#article-analysis").textContent = partial + error.message;
+  }
   finally { button.disabled = false; }
 });
 $("#profile-form")?.addEventListener("submit", async event => {
