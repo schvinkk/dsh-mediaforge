@@ -491,7 +491,11 @@ async function loadTopics() {
           savedLink.target = "_blank";
           savedLink.rel = "noopener noreferrer";
           savedLink.textContent = "查看已保存的完整分析 JSON";
-          researchOutput.append(saved, savedLink);
+          const markdownLink = document.createElement("a");
+          markdownLink.href = `/api/research-analyses/${result.record.id}/export.md`;
+          markdownLink.download = `mediaforge-research-analysis-${result.record.id}.md`;
+          markdownLink.textContent = "下载研究分析 Markdown 报告";
+          researchOutput.append(saved, savedLink, markdownLink);
         }
         const labels = {
           excerpt_supports_multiple_sources: "多个来源摘要有摘录支持（仍需核验）",
