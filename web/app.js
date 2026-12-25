@@ -74,7 +74,7 @@ async function loadCreatorAnalytics() {
   if (start) query.set("start_date", start);
   if (end) query.set("end_date", end);
   try {
-    const data = await api("/api/analytics" + (query.size ? "?" + query.toString() : ""));
+    const data = await api("/api/analytics" + (query.toString() ? "?" + query.toString() : ""));
     renderCreatorAnalytics(data.records || []);
   } catch (error) {
     $("#analytics-archive-results").textContent = error.message;
