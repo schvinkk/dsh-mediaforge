@@ -19,7 +19,7 @@ from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
 from .briefs import ResearchBriefBuilder
-from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
+from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
 from .calendar_export import render_calendar_ics
@@ -933,6 +933,18 @@ class Handler(BaseHTTPRequestHandler):
                 variant = self.server.service.db.save_draft_variant(
                     draft_id, platform["id"], variant_text, client.config.model)
                 return self._json(201, {"variant": variant, "notice": "仅生成排版/改写版本，尚未发布。"})
+            if path.startswith("/api/topics/") and path.endswith("/brief/analyze"):
+                parts = path.strip("/").split("/")
+                if len(parts) != 5 or parts[0:2] != ["api", "topics"] or parts[3:] != ["brief", "analyze"]:
+                    return self._json(404, {"error": "Research analysis route not found"})
+                topic_id = int(parts[2])
+                brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
+                client = OpenAICompatibleClient(AIConfig.from_env())
+                analysis = analyze_research_brief(client, brief)
+                return self._json(200, {
+                    "analysis": analysis,
+                    "notice": "分析仅在你主动请求时调用已配置模型；引文经过本地逐字匹配，但不代表原文完整或事实已核验。",
+                })
             if path == "/api/drafts/generate":
                 body = self._read_json()
                 topic_id = int(body.get("topic_id", 0))
