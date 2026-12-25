@@ -7,7 +7,8 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError\nfrom urllib.parse import parse_qs, urlparse, urlencode
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse, urlencode
 
 from mediaforge.__main__ import Handler, ensure_safe_bind
 from mediaforge.ingestion import IngestionService
