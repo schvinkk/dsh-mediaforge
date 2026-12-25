@@ -9,11 +9,11 @@ const POLLINATIONS_BASE = "https://text.pollinations.ai/v1";
 const MAX_JSON_BYTES = 2_000_000;
 const MAX_ARTICLE_CHARS = 300_000;
 const ALLOWED_PLATFORMS = new Set(["wechat","xiaohongshu","douyin","weibo","baijiahao","zhihu","toutiao","other"]);
-const METRICS = {
+const METRICS: Record<string,string> = {
   impressions:"次",views:"次",reads:"次",readers:"人",likes:"次",comments:"条",
   shares:"次",sharers:"人",saves:"次",followers:"人",profile_visits:"次",clicks:"次"
 };
-const METRIC_ALIASES = {
+const METRIC_ALIASES: Record<string,string> = {
   "阅读量":"reads","阅读人数":"readers","播放量":"views","播放次数":"views",
   "曝光量":"impressions","曝光次数":"impressions","点赞":"likes","点赞数":"likes",
   "评论":"comments","评论数":"comments","分享":"shares","分享数":"shares",
@@ -39,31 +39,31 @@ const INTEGRATIONS = [
   {id:"baijiahao",label:"百度百家号",connector_status:"not_implemented",authorization:"尚未核实足够权威的官方 API。",publish:"人工发布/导出。",notes:"未接入。"}
 ];
 
-function json(data,status=200,origin="") {
-  const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
+function json(data: any,status: number=200,origin: string="") {
+  const headers: Record<string,string>={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
   if(origin && ["https://xiaokai-useful-box.us.ci","https://schvinkk.github.io"].includes(origin)) {
     headers["access-control-allow-origin"]=origin; headers.vary="Origin";
   }
   return new Response(JSON.stringify(data),{status,headers});
 }
-function text(value,max=5000){return String(value??"").trim().slice(0,max);}
-function asArray(value){return Array.isArray(value)?value:[];}
-function csvList(value){return String(value||"").split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean);}
-function clamp(n,min,max){return Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):min));}
-async function sha256(value){
+function text(value: unknown,max: number=5000){return String(value??"").trim().slice(0,max);}
+function asArray(value: unknown): any[]{return Array.isArray(value)?value:[];}
+function csvList(value: unknown): string[]{return String(value||"").split(/[,，、\n]/).map(x=>x.trim()).filter(Boolean);}
+function clamp(n: unknown,min: number,max: number): number{return Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):min));}
+async function sha256(value: unknown): Promise<string>{
   const bytes=new TextEncoder().encode(String(value));
   const digest=await crypto.subtle.digest("SHA-256",bytes);
   return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-function restUrl(table,params={}){
+function restUrl(table: string,params: Record<string,unknown>={}): URL{
   const url=new URL(SB_URL+"/rest/v1/"+table);
   for(const [key,value] of Object.entries(params)) if(value!==undefined&&value!==null) url.searchParams.set(key,String(value));
   return url;
 }
-async function db(table,method,accountId,params={},body=null,prefer="return=representation"){
+async function db(table: string,method: string,accountId: number,params: Record<string,unknown>={},body: any=null,prefer: string="return=representation"): Promise<any>{
   const scopedParams=method==="POST"?params:{account_id:"eq."+accountId,...params};
   const url=restUrl(table,scopedParams);
-  const headers={apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,accept:"application/json"};
+  const headers: Record<string,string>={apikey:SERVICE_KEY,authorization:"Bearer "+SERVICE_KEY,accept:"application/json"};
   if(body!==null) headers["content-type"]="application/json";
   if(prefer) headers.prefer=prefer;
   const response=await fetch(url,{method,headers,body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
@@ -72,18 +72,18 @@ async function db(table,method,accountId,params={},body=null,prefer="return=repr
   if(!response.ok) throw new Error("database_"+method.toLowerCase()+"_"+table+"_"+response.status);
   return data;
 }
-const list=(table,accountId,params={})=>db(table,"GET",accountId,{select:"*",order:"created_at.desc",...params});
-const insert=(table,accountId,rows,params={},prefer="return=representation")=>{
+const list=(table: string,accountId: number,params: Record<string,unknown>={}): Promise<any>=>db(table,"GET",accountId,{select:"*",order:"created_at.desc",...params});
+const insert=(table: string,accountId: number,rows: any,params: Record<string,unknown>={},prefer: string="return=representation"): Promise<any>=>{
   const payload=Array.isArray(rows)?rows.map(row=>({...row,account_id:accountId})):{...rows,account_id:accountId};
   return db(table,"POST",accountId,params,payload,prefer);
 };
-const patch=(table,accountId,params,body)=>db(table,"PATCH",accountId,params,body);
-const remove=(table,accountId,params)=>db(table,"DELETE",accountId,params,null,"return=representation");
-async function one(table,accountId,id,select="*"){
+const patch=(table: string,accountId: number,params: Record<string,unknown>,body: any): Promise<any>=>db(table,"PATCH",accountId,params,body);
+const remove=(table: string,accountId: number,params: Record<string,unknown>): Promise<any>=>db(table,"DELETE",accountId,params,null,"return=representation");
+async function one(table: string,accountId: number,id: string,select: string="*"): Promise<any|null>{
   const rows=await db(table,"GET",accountId,{id:"eq."+id,select,limit:"1"});
   return asArray(rows)[0]||null;
 }
-async function authenticate(request){
+async function authenticate(request: Request): Promise<{id:number;identity:any}|null>{
   if(!SERVICE_KEY) throw new Error("server_configuration_missing");
   const authorization=request.headers.get("authorization")||"";
   if(!authorization.startsWith("Bearer ")) return null;
@@ -93,7 +93,7 @@ async function authenticate(request){
   const id=Number(identity?.id??identity?.user_id);
   return Number.isSafeInteger(id)&&id>0?{id,identity}:null;
 }
-async function readJson(request,max=MAX_JSON_BYTES){
+async function readJson(request: Request,max: number=MAX_JSON_BYTES): Promise<Record<string,any>>{
   const raw=await request.text();
   if(!raw) return {};
   if(new TextEncoder().encode(raw).byteLength>max) throw new Error("请求体为空或超过大小限制");
@@ -101,7 +101,7 @@ async function readJson(request,max=MAX_JSON_BYTES){
   if(!value||typeof value!=="object"||Array.isArray(value)) throw new Error("请求 JSON 必须是对象");
   return value;
 }
-function isSafeFeedUrl(raw){
+function isSafeFeedUrl(raw: string): boolean{
   let u; try{u=new URL(raw);}catch{return false;}
   if(!["http:","https:"].includes(u.protocol)||u.username||u.password||!u.hostname) return false;
   const h=u.hostname.toLowerCase();
@@ -110,7 +110,7 @@ function isSafeFeedUrl(raw){
     /^127\./.test(h)||/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
   return true;
 }
-function canonicalUrl(raw){
+function canonicalUrl(raw: string): string{
   try{
     const u=new URL(raw); for(const key of [...u.searchParams.keys()]){
       if(/^utm_/i.test(key)||["fbclid","gclid","mc_cid","mc_eid","ref","spm"].includes(key.toLowerCase())) u.searchParams.delete(key);
@@ -119,17 +119,17 @@ function canonicalUrl(raw){
     return u.toString();
   }catch{return String(raw||"").slice(0,2048);}
 }
-function decodeXml(value){
+function decodeXml(value: string): string{
   return String(value||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
     .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
     .replace(/&apos;/g,"'").replace(/&amp;/g,"&").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)))
     .replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 }
-function tagValue(block,name){
+function tagValue(block: string,name: string): string{
   const re=new RegExp("<"+name+"\\b[^>]*>([\\s\\S]*?)</"+name+"\\s*>","i");
   const match=block.match(re); return match?decodeXml(match[1]):"";
 }
-function parseFeed(xml,source){
+function parseFeed(xml: string,source: any): any[]{
   const isAtom=/<feed[\s>]/i.test(xml);
   const blocks=isAtom?[...xml.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map(x=>x[0]):
     [...xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)].map(x=>x[0]);
@@ -151,17 +151,17 @@ function parseFeed(xml,source){
   }
   return out;
 }
-function tokenize(value){
+function tokenize(value: string): string[]{
   const textValue=String(value||"").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g," ");
   return [...new Set(textValue.split(/\s+/).filter(x=>x.length>1))];
 }
-function titleSimilarity(a,b){
+function titleSimilarity(a: string,b: string): number{
   const aa=tokenize(a),bb=tokenize(b);if(!aa.length||!bb.length)return 0;
   const set=new Set(bb);const overlap=aa.filter(x=>set.has(x)).length;
   return overlap/Math.max(1,new Set([...aa,...bb]).size);
 }
-function markdownEscape(v){return String(v||"").replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\n/g," ");}
-function toBriefMarkdown(brief){
+function markdownEscape(v: unknown): string{return String(v||"").replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\n/g," ");}
+function toBriefMarkdown(brief: any): string{
   const lines=["# "+brief.title,"","**选题角度：** "+brief.suggested_angle,
     "**规则排序分：** "+brief.rule_score+"/100（不是流量预测）",
     "**证据状态：** "+brief.evidence_status,"","## 来源证据",""];
@@ -174,7 +174,7 @@ function toBriefMarkdown(brief){
     "","## 限制与注意事项","",...brief.limitations.map(x=>"- "+x),"","---","MediaForge Research Brief · Source-grounded draft");
   return lines.join("\n")+"\n";
 }
-async function getTopicBrief(accountId,topicId){
+async function getTopicBrief(accountId: number,topicId: string): Promise<any|null>{
   const topics=await db("mf_topic_candidates","GET",accountId,{id:"eq."+topicId,select:"*",limit:"1"});
   const topic=asArray(topics)[0];if(!topic)return null;
   const evidence=await db("mf_topic_evidence","GET",accountId,{topic_candidate_id:"eq."+topicId,select:"content_item_id"});
@@ -185,7 +185,7 @@ async function getTopicBrief(accountId,topicId){
     items=asArray(await db("mf_content_items","GET",accountId,{id:inValue,select:"id,title,url,summary,author,published_at,primary_source_id"}));
   }
   const sourceIds=[...new Set(items.map(x=>x.primary_source_id).filter(Boolean))];
-  const sourceMap={};
+  const sourceMap: Record<string,string>={};
   if(sourceIds.length){
     const rows=asArray(await db("mf_sources","GET",accountId,{id:"in.("+sourceIds.join(",")+")",select:"id,name"}));
     for(const row of rows)sourceMap[row.id]=row.name;
@@ -201,7 +201,7 @@ async function getTopicBrief(accountId,topicId){
     generated_at:new Date().toISOString()
   };
 }
-async function aiChat(systemPrompt,userPrompt,opts={}){
+async function aiChat(systemPrompt: string,userPrompt: string,opts: {temperature?:number;max_tokens?:number;timeout_ms?:number}={}): Promise<{content:string;provider:string}>{
   const messages=[{role:"system",content:systemPrompt},{role:"user",content:userPrompt}];
   const providers=[
     {id:"kilo",base:KILO_BASE,models:["kilo-auto/free","openrouter/free","nvidia/nemotron-3.5-lightning:free"]},
@@ -211,7 +211,7 @@ async function aiChat(systemPrompt,userPrompt,opts={}){
   for(const provider of providers){
     for(const model of provider.models){
       try{
-        const headers={"content-type":"application/json","accept":"application/json"};
+        const headers: Record<string,string>={"content-type":"application/json","accept":"application/json"};
         if(provider.id==="kilo"){headers["http-referer"]="https://kilo.ai/";headers["x-title"]="DSH MediaForge";}
         const response=await fetch(provider.base+"/chat/completions",{method:"POST",headers,
           body:JSON.stringify({model,messages,temperature:opts.temperature??0.4,max_tokens:opts.max_tokens??3500}),
@@ -226,8 +226,8 @@ async function aiChat(systemPrompt,userPrompt,opts={}){
   }
   throw new Error("免费 AI 通道暂时不可用："+errors.join("；"));
 }
-function csvEscape(value){const s=String(value??"");return /[\",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
-function normalizeAnalytics(raw){
+function csvEscape(value: unknown): string{const s=String(value??"");return /[\",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function normalizeAnalytics(raw: any[]): Array<Record<string,any>>{
   if(!Array.isArray(raw)||!raw.length||raw.length>500)throw new Error("records 必须是 1–500 条记录");
   return raw.map((item,i)=>{
     const platform=text(item.platform,32).toLowerCase(),date=text(item.date??item.published_date,10);
@@ -235,14 +235,14 @@ function normalizeAnalytics(raw){
     const value=Number(item.value??item.metric_value);
     if(!ALLOWED_PLATFORMS.has(platform)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!METRICS[metric]||!Number.isFinite(value)||value<0)
       throw new Error("analytics.records["+i+"] 无效");
-    const row={platform,account_label:text(item.account_label??item.account,128),published_date:date,
+    const row: Record<string,any>={platform,account_label:text(item.account_label??item.account,128),published_date:date,
       post_id:text(item.post_id,256),post_title:text(item.post_title??item.title,500),metric_name:metric,
       metric_value:value,metric_unit:text(item.unit||METRICS[metric],24),source:text(item.source||"manual_import",128),
       notes:text(item.notes,1000)};
     return row;
   });
 }
-function performanceReport(records){
+function performanceReport(records: any[]): any{
   const groups=new Map();
   for(const r of records){
     const key=[r.platform,r.metric_name,r.metric_unit].join("|");
@@ -252,7 +252,7 @@ function performanceReport(records){
   return {groups:[...groups.values()].map(g=>({...g,records_count:g.records.length,total:Number(g.total.toFixed(4))})),
     notice:"分析仅基于已导入观测数据；不会跨平台、跨指标或跨单位混算。"};
 }
-async function handle(request){
+async function handle(request: Request): Promise<Response>{
   const origin=request.headers.get("origin")||"";
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"authorization,content-type","vary":"Origin"}});
   const url=new URL(request.url),route=url.searchParams.get("route")||"";
@@ -279,7 +279,7 @@ async function handle(request){
       }
       if(route==="/api/topics"){
         const status=url.searchParams.get("status");
-        const params={select:"*",order:"score.desc,created_at.desc",limit:"100"};
+        const params: Record<string,unknown>={select:"*",order:"score.desc,created_at.desc",limit:"100"};
         if(status)params.status="eq."+status;
         return json({topics:await list("mf_topic_candidates",accountId,params)},200,origin);
       }
@@ -308,34 +308,42 @@ async function handle(request){
         return json({articles:articles.map(x=>({title:x.title,source_url:x.source_url,platform:x.platform,content:x.content_text}))},200,origin);
       }
       if(route==="/api/analytics"){
-        const rows=await list("mf_creator_analytics",accountId,{select:"*",order:"published_date.desc",limit:"500"});
-        const filters=["platform","account_label","start_date","end_date"];
-        const filtered=asArray(rows).filter(x=>(!url.searchParams.get("platform")||x.platform===url.searchParams.get("platform"))&&
-          (!url.searchParams.get("account_label")||x.account_label===url.searchParams.get("account_label"))&&
-          (!url.searchParams.get("start_date")||x.published_date>=url.searchParams.get("start_date"))&&
-          (!url.searchParams.get("end_date")||x.published_date<=url.searchParams.get("end_date")));
+        const rows=asArray(await list("mf_creator_analytics",accountId,{select:"*",order:"published_date.desc",limit:"500"}));
+        const platformFilter=url.searchParams.get("platform")||"";
+        const accountFilter=url.searchParams.get("account_label")||"";
+        const startDate=url.searchParams.get("start_date")||"";
+        const endDate=url.searchParams.get("end_date")||"";
+        const filtered=rows.filter((x:any)=>(!platformFilter||x.platform===platformFilter)&&
+          (!accountFilter||x.account_label===accountFilter)&&
+          (!startDate||x.published_date>=startDate)&&(!endDate||x.published_date<=endDate));
         return json({records:filtered.slice(0,clamp(url.searchParams.get("limit")||200,1,500)),count:filtered.length},200,origin);
       }
       if(route==="/api/analytics/performance"){
         const rows=asArray(await list("mf_creator_analytics",accountId,{select:"*",order:"published_date.desc",limit:"500"}));
-        const filtered=rows.filter(x=>(!url.searchParams.get("platform")||x.platform===url.searchParams.get("platform"))&&
-          (!url.searchParams.get("account_label")||x.account_label===url.searchParams.get("account_label"))&&
-          (!url.searchParams.get("start_date")||x.published_date>=url.searchParams.get("start_date"))&&
-          (!url.searchParams.get("end_date")||x.published_date<=url.searchParams.get("end_date")));
+        const platformFilter=url.searchParams.get("platform")||"";
+        const accountFilter=url.searchParams.get("account_label")||"";
+        const startDate=url.searchParams.get("start_date")||"";
+        const endDate=url.searchParams.get("end_date")||"";
+        const filtered=rows.filter((x:any)=>(!platformFilter||x.platform===platformFilter)&&
+          (!accountFilter||x.account_label===accountFilter)&&
+          (!startDate||x.published_date>=startDate)&&(!endDate||x.published_date<=endDate));
         return json({...performanceReport(filtered),filters:Object.fromEntries(["platform","account_label","start_date","end_date"].map(k=>[k,url.searchParams.get(k)]))},200,origin);
       }
       if(route==="/api/calendar"){
         const rows=asArray(await list("mf_calendar_entries",accountId,{select:"*",order:"scheduled_at.asc",limit:"500"}));
-        const filtered=rows.filter(x=>(!url.searchParams.get("start_date")||x.scheduled_at.slice(0,10)>=url.searchParams.get("start_date"))&&
-          (!url.searchParams.get("end_date")||x.scheduled_at.slice(0,10)<=url.searchParams.get("end_date"))&&
-          (!url.searchParams.get("platform")||x.platform===url.searchParams.get("platform"))&&
-          (!url.searchParams.get("status")||x.status===url.searchParams.get("status")));
+        const startDate=url.searchParams.get("start_date")||"";
+        const endDate=url.searchParams.get("end_date")||"";
+        const platformFilter=url.searchParams.get("platform")||"";
+        const statusFilter=url.searchParams.get("status")||"";
+        const filtered=rows.filter((x:any)=>(!startDate||x.scheduled_at.slice(0,10)>=startDate)&&
+          (!endDate||x.scheduled_at.slice(0,10)<=endDate)&&
+          (!platformFilter||x.platform===platformFilter)&&(!statusFilter||x.status===statusFilter));
         return json({entries:filtered,count:filtered.length},200,origin);
       }
       if(route==="/api/calendar/export.ics"){
         const rows=asArray(await list("mf_calendar_entries",accountId,{select:"*",order:"scheduled_at.asc",limit:"500"}));
-        const stamp=x=>new Date(x).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
-        const escape=x=>String(x||"").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");
+        const stamp=(x: string): string=>new Date(x).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+        const escape=(x: unknown): string=>String(x||"").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");
         const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//DSH MediaForge//CN","CALSCALE:GREGORIAN"];
         for(const row of rows)body.push("BEGIN:VEVENT","UID:"+row.id+"@mediaforge","DTSTAMP:"+stamp(new Date().toISOString()),"DTSTART:"+stamp(row.scheduled_at),"SUMMARY:"+escape(row.title),"DESCRIPTION:"+escape(row.notes),"END:VEVENT");
         body.push("END:VCALENDAR");
@@ -418,7 +426,7 @@ async function handle(request){
         const opml=text(body.opml,500000);const matches=[...opml.matchAll(/<outline\b([^>]*)>/gi)];
         const imported=[];
         for(const match of matches){
-          const attrs=match[1],get=name=>{const m=attrs.match(new RegExp(name+"=[\"']([^\"']+)[\"']","i"));return m?m[1]:"";};
+          const attrs=match[1],get=(name: string): string=>{const m=attrs.match(new RegExp(name+"=[\"']([^\"']+)[\"']","i"));return m?m[1]:"";};
           const feedUrl=get("xmlUrl"),name=get("title")||get("text")||feedUrl;
           if(!feedUrl||!isSafeFeedUrl(feedUrl))continue;
           const rows=await insert("mf_sources",accountId,{name:text(name,160),url:feedUrl,kind:"rss",enabled:true},{on_conflict:"account_id,url"},"resolution=ignore-duplicates,return=representation");
@@ -434,7 +442,7 @@ async function handle(request){
           if(!isSafeFeedUrl(source.url)){errors.push({source_id:source.id,error:"Source URL blocked"});continue;}
           checked++;
           try{
-            const headers={"user-agent":"DSH MediaForge RSS reader/1.0","accept":"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5"};
+            const headers: Record<string,string>={"user-agent":"DSH MediaForge RSS reader/1.0","accept":"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5"};
             if(source.etag)headers["if-none-match"]=source.etag;if(source.last_modified)headers["if-modified-since"]=source.last_modified;
             const response=await fetch(source.url,{headers,redirect:"follow",signal:AbortSignal.timeout(15000)});
             if(response.status===304){await patch("mf_sources",accountId,{id:"eq."+source.id},{last_fetched_at:new Date().toISOString(),last_error:null});continue;}
@@ -544,7 +552,8 @@ async function handle(request){
       if(route==="/api/analytics/import"){
         const records=normalizeAnalytics(body.records);let inserted=0;
         for(const item of records){
-          item.record_hash=await sha256(JSON.stringify(item));
+          const typedItem: Record<string,any> = item;
+          typedItem.record_hash=await sha256(JSON.stringify(typedItem));
           const rows=await insert("mf_creator_analytics",accountId,item,{on_conflict:"account_id,record_hash"},"resolution=ignore-duplicates,return=representation");
           inserted+=asArray(rows).length;
         }
@@ -656,11 +665,11 @@ async function handle(request){
     return json({error:message.includes("免费 AI 通道")?message:"MediaForge 请求处理失败，请重试或检查输入。",details:message},500,origin);
   }
 }
-function analyzeStyle(articles){
+function analyzeStyle(articles: any[]): any{
   const rows=asArray(articles),texts=rows.map(x=>String(x.content_text||""));
   const lengths=texts.map(x=>x.length),count=texts.length;
   const paragraphs=texts.flatMap(x=>x.split(/\n\s*\n+/).map(p=>p.trim()).filter(Boolean));
-  const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+  const mean=(a: number[]): number=>a.length?Math.round(a.reduce((x:number,y:number)=>x+y,0)/a.length):0;
   const cta=["欢迎留言","评论区","告诉我","你怎么看","欢迎讨论","记得关注","点赞","收藏","转发","分享给"];
   return {sample_count:count,article_count:count,total_chars:lengths.reduce((a,b)=>a+b,0),
     length:{count,min:lengths.length?Math.min(...lengths):0,median:mean(lengths),average:mean(lengths),max:lengths.length?Math.max(...lengths):0},
