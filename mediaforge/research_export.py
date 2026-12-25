@@ -1,7 +1,7 @@
 """Markdown export for saved, source-grounded AI research analyses."""
 from __future__ import annotations
 
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 
 def _plain(value: object) -> str:
@@ -9,6 +9,20 @@ def _plain(value: object) -> str:
 
 
 def _markdown(value: object) -> str:
+    text = _plain(value)
+    for char in ("\\", "|", "[", "]", "*", "_", "`", "#"):
+        text = text.replace(char, "\\" + char)
+    return text
+
+
+def _source_link(evidence: dict) -> str:
+    title = _markdown(evidence.get("title") or evidence.get("source_name") or "来源")
+    url = str(evidence.get("url") or "").strip()
+    parts = urlsplit(url)
+    if (parts.scheme in {"http", "https"} and parts.hostname
+            and not parts.username and not parts.password
+            and not any(char.isspace() for char in url)):
+        safe_url = quote(url, safe=":/?#@!def _markdown(value: object) -> str:
     return _plain(value).replace("\\", "\\\\").replace("|", "\\|")
 
 
@@ -18,6 +32,8 @@ def _source_link(evidence: dict) -> str:
     parts = urlsplit(url)
     if parts.scheme in {"http", "https"} and parts.hostname:
         safe_url = url.replace("(", "%28").replace(")", "%29").replace(" ", "%20")
+        return f"[{title}]({safe_url})"
+    return title'*+,;=%")
         return f"[{title}]({safe_url})"
     return title
 
