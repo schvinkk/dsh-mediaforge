@@ -252,10 +252,34 @@ async function loadDouyinPublicationHistory(accountId) {
     const labels = { submitting: "提交处理中", submitted_for_review: "已提交，待平台审核", unknown: "结果待核对", failed: "提交失败" };
     root.replaceChildren(...rows.map(item => {
       const row = document.createElement("div"); row.className = "publication-history-row";
-      const title = document.createElement("b"); title.textContent = "投稿 #" + item.id + " · " + (labels[item.status] || item.status);
+      const title = document.createElement("b");
+      const statusLabel = item.status === "failed" && item.error_code === -1 ? "已人工确认未投稿" : (labels[item.status] || item.status);
+      title.textContent = "投稿 #" + item.id + " · " + statusLabel;
       const meta = document.createElement("small");
       meta.textContent = [item.provider_item_id ? "item_id: " + item.provider_item_id : "", item.provider_video_id ? "video_id: " + item.provider_video_id : "", item.created_at].filter(Boolean).join(" · ");
-      row.append(title, meta); return row;
+      row.append(title, meta);
+      if (item.status === "unknown" || item.status === "submitting") {
+        const resolve = document.createElement("button"); resolve.type = "button";
+        resolve.textContent = "我已核对抖音，确认没有这条投稿";
+        resolve.addEventListener("click", async () => {
+          if (!window.confirm("请先登录抖音创作中心，确认不存在这条投稿。只有确认未投稿后才能解除重复提交保护。确定继续？")) return;
+          resolve.disabled = true;
+          try {
+            await api("/api/accounts/" + accountId + "/publications/" + item.id + "/resolve", {
+              method: "POST", body: JSON.stringify({ confirmed_not_published: true })
+            });
+            douyinPendingIdempotencyKey = null;
+            douyinPublishOutcomeUnknown = false;
+            $("#douyin-publication-message").textContent = "已记录人工核对结果，可以重新发起投稿。";
+            await loadDouyinPublicationHistory(accountId);
+          } catch (error) {
+            $("#douyin-publication-message").textContent = error.message;
+            resolve.disabled = false;
+          }
+        });
+        row.append(resolve);
+      }
+      return row;
     }));
   } catch (error) {
     root.textContent = error.message;
