@@ -938,6 +938,82 @@ class APIServerTests(unittest.TestCase):
             urlopen(req, timeout=3)
         self.assertEqual(ctx.exception.code, 403)
 
+    def test_owner_session_login_protects_workspace_and_rejects_cross_site_writes(self):
+        self.server.auth_token = "owner-session-test-secret"
+        self.server.login_password = "correct-horse-battery-staple"
+        try:
+            payload = json.dumps({"password": "correct-horse-battery-staple"}).encode()
+            login = Request(
+                self.base + "/api/auth/login",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Origin": self.base,
+                },
+                method="POST",
+            )
+            with urlopen(login, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                cookie_header = response.headers.get("Set-Cookie", "")
+            self.assertIn("mediaforge_session=", cookie_header)
+            self.assertIn("HttpOnly", cookie_header)
+            self.assertIn("SameSite=Strict", cookie_header)
+
+            cookie = cookie_header.split(";", 1)[0]
+            unauthorized = Request(self.base + "/api/sources")
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(unauthorized, timeout=3)
+            self.assertEqual(denied.exception.code, 401)
+
+            authenticated = Request(
+                self.base + "/api/sources",
+                headers={"Cookie": cookie},
+            )
+            with urlopen(authenticated, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+
+            payload = json.dumps({"name": "Session Source", "url": "https://example.org/feed.xml"}).encode()
+            cross_site = Request(
+                self.base + "/api/sources",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Cookie": cookie,
+                    "Origin": "https://attacker.example",
+                },
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as blocked:
+                urlopen(cross_site, timeout=3)
+            self.assertEqual(blocked.exception.code, 403)
+
+            same_site = Request(
+                self.base + "/api/sources",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Cookie": cookie,
+                    "Origin": self.base,
+                },
+                method="POST",
+            )
+            with urlopen(same_site, timeout=3) as response:
+                self.assertEqual(response.status, 201)
+        finally:
+            self.server.auth_token = ""
+            self.server.login_password = ""
+
+    def test_public_health_probe_does_not_expose_protected_api(self):
+        with urlopen(self.base + "/healthz", timeout=3) as response:
+            self.assertEqual(response.status, 200)
+        self.server.auth_token = "health-test-secret"
+        try:
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(self.base + "/api/health", timeout=3)
+            self.assertEqual(denied.exception.code, 401)
+        finally:
+            self.server.auth_token = ""
+
     def test_api_requires_bearer_token_when_configured(self):
         self.server.auth_token = "test-secret-token"
         try:
