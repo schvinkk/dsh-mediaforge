@@ -251,6 +251,20 @@ async function loadAccounts() {
       const meta = document.createElement("small");
       meta.textContent = safeText(account.provider) + " · " + safeText(account.status) + " · 权限：" + ((account.scopes || []).join("、") || "未返回");
       info.append(name, meta);
+      const actions = document.createElement("div"); actions.className = "account-row-actions";
+      if (account.provider === "douyin" && account.status === "connected") {
+        const refresh = document.createElement("button"); refresh.type = "button"; refresh.textContent = "刷新授权令牌";
+        refresh.addEventListener("click", async () => {
+          refresh.disabled = true;
+          try {
+            const result = await api("/api/accounts/" + account.id + "/refresh", { method: "POST" });
+            messageEl.textContent = result.notice;
+            await loadAccounts();
+          } catch (error) { messageEl.textContent = error.message; }
+          finally { refresh.disabled = false; }
+        });
+        actions.append(refresh);
+      }
       const disconnect = document.createElement("button"); disconnect.type = "button"; disconnect.textContent = "清除本地令牌";
       disconnect.addEventListener("click", async () => {
         disconnect.disabled = true;
@@ -261,7 +275,7 @@ async function loadAccounts() {
         } catch (error) { messageEl.textContent = error.message; }
         finally { disconnect.disabled = false; }
       });
-      row.append(info, disconnect); return row;
+      actions.append(disconnect);\n      row.append(info, actions); return row;
     }));
   } catch (error) {
     if (button) button.disabled = true;
