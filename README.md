@@ -95,7 +95,8 @@ mediaforge
 - `GET /api/profile/analysis` / `POST /api/profile/analyze`
 - `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
 - `GET /api/platforms` / `GET /api/ai/status` / `GET /api/accounts`
-- `DELETE /api/accounts/{id}`（清除本地令牌；不代表远端平台撤销授权）
+- `POST /api/accounts/douyin/oauth/start` / `GET /oauth/douyin/callback`
+- `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
 - `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
 - `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
 - `GET /api/drafts/{id}/export` / `GET /api/draft-variants/{id}/export?format=html`
