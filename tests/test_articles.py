@@ -51,7 +51,7 @@ class ArticleLibraryTests(unittest.TestCase):
     def test_json_export_can_be_imported_without_losing_article_fields(self):
         self.library.import_articles([{
             "title": "Archive article",
-            "content": "# 标题\\n\\n保留正文与段落。",
+            "content": "# 标题\n\n保留正文与段落。",
             "source_url": "https://example.org/archive",
             "platform": "wechat",
         }])
@@ -64,7 +64,7 @@ class ArticleLibraryTests(unittest.TestCase):
 
         self.assertEqual(result["inserted"], 1)
         self.assertEqual(imported[0]["title"], "Archive article")
-        self.assertEqual(imported[0]["content_text"], "标题\\n\\n保留正文与段落。")
+        self.assertEqual(imported[0]["content_text"], "标题\n\n保留正文与段落。")
         self.assertEqual(imported[0]["source_url"], "https://example.org/archive")
         self.assertEqual(imported[0]["platform"], "wechat")
         self.assertEqual(target_library.import_articles(exported)["duplicates"], 1)
