@@ -573,13 +573,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before refreshing account tokens"})
                 account_id = int(path[len("/api/accounts/"):-len("/refresh")].strip("/"))
-                config = DouyinConfig.from_env()
                 repository = AccountRepository(self.server.service.db, TokenVault())
-                account = DouyinConnector(config, repository).refresh_account(account_id)
-                return self._json(200, {
-                    "account": account,
-                    "notice": "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。",
-                })
+                account_record = repository.get_account(account_id)
+                if account_record is None:
+                    return self._json(404, {"error": "Connected account not found"})
+                if account_record["provider"] == "douyin":
+                    account = DouyinConnector(DouyinConfig.from_env(), repository).refresh_account(account_id)
+                    notice = "抖音访问令牌已刷新；账号信息仍不包含任何令牌值。"
+                elif account_record["provider"] == "wechat_official_account":
+                    account = WeChatConnector(repository).refresh_access_token(account_id)
+                    notice = "微信公众号 access_token 已刷新；AppSecret 和令牌不会返回给浏览器。"
+                else:
+                    return self._json(400, {"error": "This provider does not expose a manual token refresh operation"})
+                return self._json(200, {"account": account, "notice": notice})
             if path == "/api/accounts/douyin/oauth/start":
                 if not os.environ.get(TokenVault.ENV_KEY):
                     return self._json(503, {"error": "Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY before connecting accounts"})
