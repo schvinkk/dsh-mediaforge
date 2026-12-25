@@ -71,6 +71,18 @@ Generation body:
 
 The topic score is deterministic rule ranking based on keyword relevance, recency, evidence count and excerpt completeness. Similar headlines are clustered heuristically. Neither the score nor the cluster proves independent factual corroboration or predicts traffic.
 
+## Content diagnostics
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /api/content/diagnose | Run explainable editorial checks on a supplied title/body and optional target platform |
+
+Request example:
+
+    {"title":"Example title","body":"Article text...","platform":"wechat","source_urls":["https://example.org/source"]}
+
+The endpoint returns issue codes, severity, evidence snippets, recommendations and limitations. Checks include title clarity heuristics, sensational/absolute phrasing, numeric or time-bound claims that need source review, paragraph structure and visible source markers. It does not fetch or verify the supplied URLs, determine legal compliance, predict reach, or reproduce a platform's official moderation decision. It is an editorial preflight, not a substitute for human review.
+
 ## AI writing and platform variants
 
 | Method | Path | Purpose |
