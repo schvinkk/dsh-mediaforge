@@ -82,7 +82,9 @@ The WeChat endpoints above are implementation references. The connector uses the
 2. [x] OAuth state validation, callback allowlist and encrypted token vault.
 3. [x] First provider connector end-to-end: Douyin OAuth, account identity, basic profile read and explicit access-token refresh.
 4. [x] Douyin image-text submission with media upload, preview, explicit confirmation and local idempotency; next hardening step is provider-side moderation-status reconciliation.
-5. [x] Second provider workflow: WeChat Official Account AppID/AppSecret, encrypted credentials, media upload, sanitized draft creation, explicit publish submission and remote status polling.\n6. Next: normalized analytics schema and comparison/diagnostic feedback loop.
+5. [x] Second provider workflow: WeChat Official Account AppID/AppSecret, encrypted credentials, media upload, sanitized draft creation, explicit publish submission and remote status polling.
+6. [x] WeChat published-content analytics: maintained daily reading, daily sharing, account summary and article-detail APIs with date/permission validation.
+7. Next: normalized cross-platform analytics schema and comparison/diagnostic feedback loop.
 
 
 ## Implemented connector slice: Douyin account identity and image-text submission
