@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <base href="./">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111827">
   <meta name="description" content="DSH MediaForge：AI 全平台自媒体情报、选题、创作与排版工作台。">
@@ -9,6 +10,17 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <section id="auth-gate" class="auth-gate" hidden aria-labelledby="auth-title">
+    <form id="auth-form" class="auth-card">
+      <span class="eyebrow">PRIVATE CREATOR WORKSPACE</span>
+      <h1 id="auth-title">解锁 MediaForge</h1>
+      <p>这是你的私有创作工作台。登录后才能查看账号、内容和授权数据。</p>
+      <label for="auth-password">工作台访问密码</label>
+      <input id="auth-password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+      <button type="submit">进入工作台</button>
+      <p id="auth-message" class="auth-message" role="status"></p>
+    </form>
+  </section>
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark">M</span><div><b>MediaForge</b><small>by DSH</small></div></div>
     <div class="nav-label">创作工作台</div>
@@ -20,7 +32,9 @@
     <a class="nav" href="#format">▣ <span>多平台排版</span></a>
     <a class="nav" href="#review">⌕ <span>内容诊断</span></a>
     <a class="nav" href="#publish">↗ <span>发布与复盘</span></a>
-    <div class="sidebar-bottom"><span class="dot"></span> 本地工作台 · MVP</div>
+    <div class="sidebar-bottom"><span class="dot"></span> MediaForge · 私有工作台
+      <button id="lock-workspace" class="lock-button" type="button" hidden>锁定工作台</button>
+    </div>
   </aside>
   <main>
     <header><div><span class="eyebrow">CREATOR INTELLIGENCE WORKSPACE</span><h1>让每一次创作，都有据可依。</h1><p>从热点发现、赛道判断到多平台内容生产。</p></div><div class="status" id="health">正在检查服务…</div></header>
