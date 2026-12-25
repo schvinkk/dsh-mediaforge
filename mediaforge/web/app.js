@@ -546,6 +546,41 @@ async function loadTopics() {
         researchOutput.textContent = error.message;
       } finally { researchButton.disabled = false; }
     });
+    const researchHistoryButton = document.createElement("button");
+    researchHistoryButton.type = "button";
+    researchHistoryButton.textContent = "查看分析历史";
+    const researchHistory = document.createElement("div");
+    researchHistory.className = "research-analysis-history";
+    researchHistoryButton.addEventListener("click", async () => {
+      researchHistoryButton.disabled = true;
+      researchHistory.textContent = "正在读取本地分析历史…";
+      try {
+        const history = await api(`/api/topics/${topic.id}/brief/analyses`);
+        researchHistory.replaceChildren();
+        if (!history.analyses.length) {
+          researchHistory.textContent = "该选题还没有保存过 AI 证据分析。";
+          return;
+        }
+        const heading = document.createElement("b");
+        heading.textContent = `已保存 ${history.count} 次分析`;
+        researchHistory.append(heading);
+        for (const record of history.analyses) {
+          const item = document.createElement("div");
+          item.className = "research-history-item";
+          const details = document.createElement("small");
+          details.textContent = `#${record.id} · ${record.created_at} · ${record.model} · ${record.source_observation_count} 条来源 · ${record.claim_count} 条主张`;
+          const open = document.createElement("a");
+          open.href = `/api/research-analyses/${record.id}`;
+          open.target = "_blank";
+          open.rel = "noopener noreferrer";
+          open.textContent = "打开完整分析记录";
+          item.append(details, open);
+          researchHistory.append(item);
+        }
+      } catch (error) {
+        researchHistory.textContent = error.message;
+      } finally { researchHistoryButton.disabled = false; }
+    });
     const scheduleButton = document.createElement("button");
     scheduleButton.type = "button";
     scheduleButton.textContent = "加入内容日历";
@@ -555,7 +590,7 @@ async function loadTopics() {
       $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
       $("#calendar-scheduled-at").focus();
     });
-    row.append(heading, status, angle, why, source, brief, draftButton, researchButton, researchOutput, scheduleButton, actions); return row;
+    row.append(heading, status, angle, why, source, brief, draftButton, researchButton, researchOutput, researchHistoryButton, researchHistory, scheduleButton, actions); return row;
   }));
 }
 async function loadArticleAnalysis() {
