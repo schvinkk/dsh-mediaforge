@@ -1,7 +1,8 @@
 import json
 import os
 import unittest
-from unittest.mock import patch\nfrom urllib.error import URLError
+from unittest.mock import patch
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlparse
 
 from mediaforge.accounts import AccountRepository, TokenVault
