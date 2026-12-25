@@ -233,7 +233,11 @@ async function loadAccounts() {
   try {
     const data = await api("/api/accounts");
     if (button) button.disabled = !(data.token_encryption_configured && data.douyin_app_configured);
-    if (!data.token_encryption_configured) {
+    if (douyinResult === "connected") {
+      messageEl.textContent = "抖音账号授权完成，账号资料已同步。";
+    } else if (douyinResult === "cancelled") {
+      messageEl.textContent = "你已取消抖音授权。";
+    } else if (!data.token_encryption_configured) {
       messageEl.textContent = "尚未配置令牌加密密钥。先设置 MEDIAFORGE_TOKEN_ENCRYPTION_KEY。";
     } else if (!data.douyin_app_configured) {
       messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
