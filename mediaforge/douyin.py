@@ -43,7 +43,7 @@ class DouyinConfig:
         if not scopes or any(scope not in allowed for scope in scopes):
             raise DouyinError("MEDIAFORGE_DOUYIN_SCOPES supports only user_info and video.create.bind")
         parsed = urlparse(redirect_uri)
-        if (parsed.scheme != "https" or not parsed.netloc or parsed.query or parsed.fragment
+        if (parsed.scheme != "https" or not parsed.netloc or parsed.path != "/oauth/douyin/callback" or parsed.query or parsed.fragment
                 or parsed.username or parsed.password):
             raise DouyinError("Douyin redirect URI must be an HTTPS URL without query or fragment")
         return cls(client_key, client_secret, redirect_uri, scopes)
