@@ -177,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
         request_host = (forwarded_host.split(",", 1)[0].strip() if forwarded_host
                         else self.headers.get("Host", "").strip())
         forwarded_proto = self.headers.get("X-Forwarded-Proto", "")
-        request_scheme = forwarded_proto.split(",", 1)[0].strip() if forwarded_proto else "https"
+        request_scheme = forwarded_proto.split(",", 1)[0].strip() if forwarded_proto else parsed.scheme
         return bool(parsed.netloc and parsed.netloc.lower() == request_host.lower()
                     and parsed.scheme == request_scheme)
 
