@@ -92,7 +92,8 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |
 | GET | /api/accounts | List connected-account metadata without returning credentials |
 | DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
-| POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |\n| POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
+| POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |
+| POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
 | GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
