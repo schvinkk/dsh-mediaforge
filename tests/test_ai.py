@@ -107,10 +107,36 @@ class AIClientTests(unittest.TestCase):
             suggestion = analyze_creator_profile(client, articles, {"voice": {"first_person_mentions_per_1000_chars": 2.5}})
         self.assertEqual(suggestion["niche"], "AI productivity")
         self.assertEqual(suggestion["keywords"], ["AI", "workflow"])
+        self.assertEqual(suggestion["sample_count"], 1)
+        self.assertEqual(suggestion["confidence"], "low")
         self.assertIn("AI tools", chat.call_args.args[1])
         self.assertIn("sensitive personal attributes", chat.call_args.args[0])
         self.assertIn("first_person_mentions_per_1000_chars", chat.call_args.args[1])
         self.assertIn("2.5", chat.call_args.args[1])
+
+    def test_profile_analysis_filters_invented_evidence_titles(self):
+        client = OpenAICompatibleClient(AIConfig(
+            base_url=self.url, model="test-model", allow_local_http=True
+        ))
+        articles = [
+            {"title": "真实文章标题", "content_text": "这是一篇真实导入的文章。"},
+            {"title": "第二篇真实文章", "content_text": "另一个真实样本。"},
+        ]
+        response = {
+            "niche": "AI", "audience": "Readers", "tone": "Practical",
+            "keywords": ["AI"], "excluded_keywords": [],
+            "evidence": [
+                {"observation": "Claim with fabricated examples",
+                 "examples": ["不存在的文章", "真实文章标题"]},
+                {"observation": "Unsupported evidence", "examples": ["另一篇不存在的文章"]},
+            ],
+            "confidence": "high", "caveats": [],
+        }
+        with patch.object(client, "chat", return_value=json.dumps(response)):
+            suggestion = analyze_creator_profile(client, articles)
+        self.assertEqual(suggestion["confidence"], "medium")
+        self.assertEqual(len(suggestion["evidence"]), 1)
+        self.assertEqual(suggestion["evidence"][0]["examples"], ["真实文章标题"])
 
     def test_profile_analysis_rejects_invalid_json(self):
         client = OpenAICompatibleClient(AIConfig(
