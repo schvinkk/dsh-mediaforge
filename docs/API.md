@@ -92,7 +92,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |
 | GET | /api/accounts | List connected-account metadata without returning credentials |
 | DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
-| POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |
+| POST | /api/accounts/douyin/oauth/start | Create a short-lived Douyin OAuth authorization URL and server-side state |\n| POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
 | GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
@@ -169,4 +169,4 @@ Configure these environment variables on the MediaForge server only:
 
 The browser calls POST /api/accounts/douyin/oauth/start and navigates to the returned authorization_url. Douyin redirects to the configured callback. MediaForge validates the single-use state, exchanges the authorization code server-side, fetches the public profile and verifies the returned open_id before storing encrypted tokens. The callback query is redacted from application request logs. The browser and account inventory APIs never receive access_token or refresh_token values.
 
-The provider documentation reviewed for the website-app flow describes OAuth state and the authorization-code exchange; it does not document PKCE parameters, so MediaForge does not send PKCE parameters to Douyin. Account token refresh, remote provider-side revoke, content listing, analytics, image upload and publishing are not yet implemented. DELETE /api/accounts/{id} clears local token ciphertext only; it does not revoke the authorization in Douyin.
+The provider documentation reviewed for the website-app flow describes OAuth state and the authorization-code exchange; it does not document PKCE parameters, so MediaForge does not send PKCE parameters to Douyin. Access-token refresh is available as an explicit user-triggered operation through POST /api/accounts/{id}/refresh. Automatic background refresh and refresh-token renewal are not implemented. Remote provider-side revoke, content listing, analytics, image upload and publishing are also not yet implemented. DELETE /api/accounts/{id} clears local token ciphertext only; it does not revoke the authorization in Douyin.
