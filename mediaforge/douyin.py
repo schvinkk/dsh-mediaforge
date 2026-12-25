@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import (
-    HTTPRedirectHandler, Request, build_opener, HTTPSHandler,
+    HTTPRedirectHandler, Request, build_opener, HTTPSHandler, ProxyHandler,
 )
 
 
@@ -41,6 +41,8 @@ class DouyinConfig:
             raise DouyinError(
                 "Configure MEDIAFORGE_DOUYIN_CLIENT_KEY, MEDIAFORGE_DOUYIN_CLIENT_SECRET and MEDIAFORGE_DOUYIN_REDIRECT_URI"
             )
+        if len(client_key) > 256 or len(client_secret) > 512 or len(redirect_uri) > 2048:
+            raise DouyinError("Douyin application configuration exceeds supported length limits")
         raw_scopes = os.environ.get("MEDIAFORGE_DOUYIN_SCOPES", "user_info")
         scopes = tuple(dict.fromkeys(item.strip() for item in raw_scopes.split(",") if item.strip()))
         allowed = {"user_info", "video.create.bind"}
@@ -80,6 +82,7 @@ class DouyinConnector:
         self.config = config
         self.accounts = account_repository
         self.opener = opener or build_opener(
+            ProxyHandler({}),
             HTTPSHandler(context=ssl.create_default_context()),
             _RejectRedirects(),
         )
