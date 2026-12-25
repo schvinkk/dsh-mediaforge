@@ -55,6 +55,34 @@
         <p>这里展示各平台已核实的官方接口能力。抖音 OAuth、基础资料读取和图文投稿已接通，是否已授权以账号列表为准；视频发布及其他平台授权仍在开发。不会要求你提供平台密码，也不会把审核中的投稿说成已经公开发布。</p>
         <div id="integration-list" class="integration-list"><span class="muted">正在读取平台能力目录…</span></div>
         <div class="account-connect-panel"><div class="account-connect-actions"><button id="douyin-connect" type="button" disabled>连接抖音账号</button><span id="account-message" class="message" role="status">正在检查账号授权配置…</span></div><div id="connected-account-list" class="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
+        <form id="wechat-connect-form" class="wechat-connect-form">
+          <div class="panel-head"><div><span class="eyebrow">WECHAT OFFICIAL ACCOUNT</span><h3>连接微信公众号</h3></div><span class="tag">AppID / AppSecret</span></div>
+          <p class="muted">此方式不是 OAuth 登录。请从微信公众平台后台获取 AppID 和 AppSecret；MediaForge 只在服务端加密保存 AppSecret，不会读取你的微信密码。请先配置服务器 IP 白名单。</p>
+          <label>AppID<input id="wechat-app-id" autocomplete="off" required maxlength="128" placeholder="wx..."></label>
+          <label>AppSecret<input id="wechat-app-secret" type="password" autocomplete="new-password" required maxlength="512" placeholder="仅在此表单提交，不会回显"></label>
+          <label>公众号显示名称（自定义标记）<input id="wechat-display-name" maxlength="128" placeholder="例如：我的公众号"></label>
+          <button type="submit">验证并安全连接</button>
+          <p id="wechat-connect-message" class="message" role="status">请勿在聊天中发送 AppSecret。</p>
+        </form>
+        <div id="wechat-compose-panel" class="wechat-compose-panel" hidden>
+          <div class="panel-head"><div><span class="eyebrow">WECHAT ARTICLE WORKFLOW</span><h3>公众号文章工作流</h3></div><span class="tag">草稿 / 发布 / 回查</span></div>
+          <label>公众号账号<select id="wechat-publish-account" required></select></label>
+          <label>文章标题<input id="wechat-article-title" maxlength="64" required placeholder="1–64 个字符"></label>
+          <label>作者<input id="wechat-article-author" maxlength="16" placeholder="可选"></label>
+          <label>摘要<input id="wechat-article-digest" maxlength="120" placeholder="可选，最多 120 个字符"></label>
+          <label>原文链接<input id="wechat-article-source" type="url" placeholder="https://..."></label>
+          <label>封面 JPEG（不超过 64 KiB）<input id="wechat-cover-file" type="file" accept="image/jpeg" required></label>
+          <div class="account-connect-actions"><button id="wechat-upload-cover" type="button">上传封面</button><span id="wechat-cover-status" class="message">尚未上传封面。</span></div>
+          <label>正文 HTML<textarea id="wechat-article-content" rows="12" placeholder="<p>文章正文...</p>"></textarea></label>
+          <label>正文图片（JPG/PNG，每张小于 1 MiB）<input id="wechat-inline-files" type="file" accept="image/jpeg,image/png" multiple></label>
+          <div class="account-connect-actions"><button id="wechat-upload-inline" type="button">上传并插入正文图片</button><span id="wechat-inline-status" class="message">正文图片需先上传到微信，不能直接使用外部图片链接。</span></div>
+          <div class="account-connect-actions"><button id="wechat-create-draft" type="button">保存到微信草稿箱</button><button id="wechat-refresh-drafts" type="button">刷新草稿</button></div>
+          <label>已保存草稿<select id="wechat-draft-select"></select></label>
+          <div class="account-connect-actions"><button id="wechat-submit-publish" type="button" disabled>预览并确认提交发布</button><span id="wechat-publish-message" class="message" role="status">保存草稿不会公开发布；提交发布需要再次确认。</span></div>
+          <label>发布任务 ID<input id="wechat-publish-id" placeholder="提交后自动填入 publish_id"></label>
+          <button id="wechat-query-publish" type="button">查询微信发布状态</button>
+          <div id="wechat-publish-status" class="publication-history"><span class="muted">尚无发布状态。</span></div>
+        </div>
         <form id="douyin-publish-form" class="douyin-publish-panel" hidden>
           <div class="panel-head"><div><span class="eyebrow">DOUYIN IMAGE-TEXT</span><h3>抖音图文投稿</h3></div><span class="tag">需发布权限</span></div>
           <label>发布账号<select id="douyin-publish-account" required></select></label>
