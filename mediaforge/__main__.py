@@ -22,6 +22,7 @@ from .briefs import ResearchBriefBuilder
 from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
+from .calendar_export import render_calendar_ics
 from .content_review import diagnose_content, validate_source_urls
 from .integrations import list_platform_integrations
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
@@ -171,6 +172,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sources/export-opml":
             xml = render_opml(self.server.service.db.list_sources()).encode("utf-8")
             return self._send(200, xml, "text/x-opml; charset=utf-8")
+        if path == "/api/calendar/export.ics":
+            entries = self.server.service.db.list_calendar_entries(limit=1000)
+            body = render_calendar_ics(entries).encode("utf-8")
+            return self._send(200, body, "text/calendar; charset=utf-8")
         if path == "/api/calendar":
             params = parse_qs(parsed.query)
             start_date = params.get("start_date", [None])[0]
