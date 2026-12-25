@@ -20,8 +20,8 @@ async function api(path, options = {}) {
 }
 function safeText(value) { return String(value ?? ""); }
 const analyticsMetricLabels = {
-  impressions: "曝光", views: "播放", reads: "阅读", likes: "点赞",
-  comments: "评论", shares: "分享", saves: "收藏",
+  impressions: "曝光", views: "播放", reads: "阅读量", readers: "阅读人数", likes: "点赞",
+  comments: "评论", shares: "分享次数", sharers: "分享人数", saves: "收藏",
   followers: "粉丝", profile_visits: "主页访问", clicks: "点击"
 };
 function renderCreatorAnalytics(records) {
