@@ -20,6 +20,10 @@ from urllib.request import (
 class DouyinError(RuntimeError):
     """Safe, credential-redacted provider error."""
 
+    def __init__(self, message: str, error_code: int | None = None):
+        super().__init__(message)
+        self.error_code = error_code
+
 
 @dataclass(frozen=True)
 class DouyinConfig:
@@ -69,6 +73,7 @@ class _RejectRedirects(HTTPRedirectHandler):
 class DouyinConnector:
     TOKEN_URL = "https://open.douyin.com/oauth/access_token/"
     USERINFO_URL = "https://open.douyin.com/oauth/userinfo/"
+    REFRESH_URL = "https://open.douyin.com/oauth/refresh_token/"
     MAX_RESPONSE_BYTES = 1024 * 1024
 
     def __init__(self, config: DouyinConfig, account_repository, opener=None):
@@ -80,7 +85,7 @@ class DouyinConnector:
         )
 
     def _request_json(self, url: str, payload: dict, *, form: bool = False) -> dict:
-        if url not in {self.TOKEN_URL, self.USERINFO_URL}:
+        if url not in {self.TOKEN_URL, self.USERINFO_URL, self.REFRESH_URL}:
             raise ValueError("Untrusted Douyin API endpoint")
         if form:
             data = urlencode(payload).encode("utf-8")
@@ -110,8 +115,47 @@ class DouyinConnector:
         except (TypeError, ValueError):
             raise DouyinError("Douyin API returned an invalid status code")
         if error_code != 0:
-            raise DouyinError(f"Douyin API rejected the request (error_code={error_code})")
+            raise DouyinError(f"Douyin API rejected the request (error_code={error_code})", error_code=error_code)
         return data_obj
+
+    def refresh_account(self, account_id: int) -> dict:
+        account = self.accounts.get_account(account_id)
+        if account is None or account.get("provider") != "douyin":
+            raise ValueError("Douyin account was not found")
+        tokens = self.accounts.get_tokens(account_id)
+        if not tokens or not tokens.get("refresh_token"):
+            self.accounts.set_account_status(account_id, "expired")
+            raise DouyinError("Douyin refresh token is unavailable; reconnect the account")
+        try:
+            token_data = self._request_json(self.REFRESH_URL, {
+                "client_key": self.config.client_key,
+                "grant_type": "refresh_token",
+                "refresh_token": tokens["refresh_token"],
+            }, form=True)
+        except DouyinError as exc:
+            if exc.error_code == 10010:
+                self.accounts.set_account_status(account_id, "expired")
+                raise DouyinError("Douyin refresh token expired; reconnect the account", error_code=10010) from exc
+            raise
+        access_token = token_data.get("access_token")
+        if not isinstance(access_token, str) or not access_token:
+            raise DouyinError("Douyin refresh response is missing an access token")
+        new_refresh = token_data.get("refresh_token")
+        if not isinstance(new_refresh, str) or not new_refresh:
+            new_refresh = tokens["refresh_token"]
+        try:
+            expires_in = max(0, int(token_data.get("expires_in", 0)))
+        except (TypeError, ValueError):
+            expires_in = 0
+        expires_at = (
+            datetime.now(timezone.utc) + timedelta(seconds=expires_in)
+        ).isoformat(timespec="seconds").replace("+00:00", "Z") if expires_in else None
+        updated = self.accounts.update_tokens(
+            account_id, access_token, new_refresh, expires_at,
+        )
+        if updated is None:
+            raise DouyinError("Douyin account disappeared during token refresh")
+        return updated
 
     def complete_authorization(self, code: str) -> dict:
         if not isinstance(code, str) or not code or len(code) > 2048:
