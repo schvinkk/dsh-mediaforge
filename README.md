@@ -97,7 +97,7 @@ mediaforge
 - `GET /api/platforms` / `GET /api/ai/status` / `GET /api/accounts`
 - `POST /api/accounts/douyin/oauth/start` / `GET /oauth/douyin/callback`
 - `POST /api/accounts/{id}/douyin/images` / `POST /api/accounts/{id}/douyin/publish-image-text`
-- `GET /api/accounts/{id}/publications`
+- `GET /api/accounts/{id}/publications` / `POST /api/accounts/{id}/publications/{submission_id}/resolve`（仅在人工确认抖音中不存在该投稿后解锁重试）
 - `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
 - `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
 - `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
