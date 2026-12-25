@@ -97,7 +97,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | POST | /api/accounts/{id}/wechat/covers | Upload a JPEG permanent thumbnail cover (64 KiB maximum) |
 | POST | /api/accounts/{id}/wechat/images | Upload a JPEG/PNG inline article image (less than 1 MiB) |
 | POST | /api/accounts/{id}/wechat/drafts | Create a sanitized WeChat draft |
-| GET | /api/accounts/{id}/wechat/drafts | List locally tracked drafts |
+| GET | /api/accounts/{id}/wechat/drafts | List locally tracked drafts (not a remote WeChat draft-box listing) |\n| GET | /api/accounts/{id}/wechat/analytics?report_type=account_summary&begin_date=YYYY-MM-DD&end_date=YYYY-MM-DD | Read current WeChat published-content analytics for the connected account |
 | POST | /api/accounts/{id}/wechat/publish | Explicitly submit a tracked draft with local idempotency protection |
 | POST | /api/accounts/{id}/wechat/publish-status | Query the provider-side publish task status |
 | POST | /api/accounts/{id}/refresh | Explicitly refresh a connected Douyin access token; never returns token material |
@@ -130,7 +130,7 @@ AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PR
 
 ## Account integration catalog
 
-`GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Douyin reports `connector_status=account_and_image_text_publish_implemented` for Douyin OAuth, profile reads and confirmed image-text submission; `wechat` reports `direct_api_draft_publish_status_implemented` for encrypted AppSecret credentials, drafts, publishing submission and status polling. Other providers remain `not_implemented`. This endpoint is a capability/status catalog only and does not itself authorize accounts or perform provider operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
+`GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Douyin reports `connector_status=account_and_image_text_publish_implemented` for Douyin OAuth, profile reads and confirmed image-text submission; `wechat` reports `direct_api_publish_and_analytics_implemented` for encrypted AppSecret credentials, drafts, publishing submission, status polling and the four maintained published-content analytics interfaces. Other providers remain `not_implemented`. This endpoint is a capability/status catalog only and does not itself authorize accounts or perform provider operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
 
 ## Local API security
 
@@ -204,3 +204,21 @@ The workspace supports permanent JPEG thumbnail cover upload (64 KiB maximum), a
 Saving a draft does not publish it. The user must review the selected draft and explicitly confirm the publish request; the API independently requires confirm_publish=true and an idempotency_key. A successful freepublish/submit response is only a publish task acceptance, not proof that the article is public. Query freepublish/get and treat publish_status=0 as success; other states remain processing or failure/review outcomes. If the submission result is unknown, the workspace blocks another attempt until the user checks the WeChat backend and explicitly confirms that no article was published.
 
 **Eligibility limitation:** WeChat's reviewed publishing-capability guidance states that from July 2025 personal-subject accounts, uncertified enterprise-subject accounts and accounts that cannot be certified lose access to the relevant publish APIs. MediaForge does not infer eligibility from the AppID or display name; the actual API response and account-console permissions decide. Draft creation and publish submission are separate capabilities.
+
+
+## WeChat account analytics
+
+The read-only endpoint is:
+
+    GET /api/accounts/{id}/wechat/analytics?report_type=account_summary&begin_date=2026-12-01&end_date=2026-12-07
+
+Supported report_type values and upstream interfaces:
+
+| report_type | WeChat endpoint | Date window |
+|---|---|---|
+| daily_read | POST /datacube/getarticleread | Exactly one day |
+| daily_share | POST /datacube/getarticleshare | Exactly one day |
+| account_summary | POST /datacube/getbizsummary | Up to 30 calendar days, inclusive |
+| article_detail | POST /datacube/getarticletotaldetail | Exactly one publication date |
+
+The current published-content analytics data starts on 2025-11-01. end_date cannot be later than yesterday in China Standard Time (UTC+08:00). The connector validates dates and per-endpoint ranges before calling WeChat. The returned list and is_delay value are preserved instead of being converted into synthetic totals. An empty list can indicate no metric change, delayed/not-yet-available data, or no records; it does not prove zero readership or missing permission. Error codes 48001 and 61007 are surfaced as HTTP 403 with a permission-specific explanation. Under the currently reviewed API documentation, these statistics require an eligible certified enterprise-subject account; a valid AppID/access_token alone does not grant analytics access. No reader-level personal data is fetched by this feature.
