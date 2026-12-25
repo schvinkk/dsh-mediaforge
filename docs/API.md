@@ -89,7 +89,9 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 |---|---|---|
 | GET | /api/ai/status | Check whether a provider is configured; never returns the API key |
 | GET | /api/platforms | List platform output contracts |
-| GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |\n| GET | /api/accounts | List connected-account metadata without returning credentials |\n| DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
+| GET | /api/integrations | Return researched platform authorization/read/publish capability boundaries; does not imply live connectors |
+| GET | /api/accounts | List connected-account metadata without returning credentials |
+| DELETE | /api/accounts/{id} | Revoke local account record and erase locally stored token ciphertext |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
 | GET | /api/drafts | List draft metadata |
 | GET | /api/drafts/{id} | Read a saved draft |
