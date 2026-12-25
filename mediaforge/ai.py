@@ -373,7 +373,9 @@ def analyze_research_brief(client: OpenAICompatibleClient, brief: dict) -> dict:
             if not claim:
                 continue
             claim_type = item.get("claim_type")
-            if claim_type not in {"fact", "opinion", "prediction", "unknown"}:
+            if not isinstance(claim_type, str) or claim_type not in {
+                "fact", "opinion", "prediction", "unknown"
+            }:
                 claim_type = "unknown"
             supporting = verified_quotes(item.get("supporting_evidence"))
             contradicting = verified_quotes(item.get("contradicting_evidence"))
