@@ -46,12 +46,12 @@
     const feedback = document.querySelector("#auth-message");
     if (feedback) feedback.textContent = accountKey
       ? "主站登录凭据暂不可用，请返回主站重新登录后再打开工作台。"
-      : "请先登录「小K的小匣子」主站账号，再重新打开 MediaForge。";
+      : "请先登录「小K的小匣子」主站账号，再重新打开 小K自媒体工坊。";
     const form = document.querySelector("#auth-form");
     if (form) {
       const notice = document.createElement("p");
       notice.className = "auth-message";
-      notice.textContent = "MediaForge 使用主站账号身份，不设第二套工作台密码。";
+      notice.textContent = "小K自媒体工坊 使用主站账号身份，不设第二套工作台密码。";
       form.replaceChildren(
         Object.assign(document.createElement("span"), { className: "eyebrow", textContent: "MAIN SITE ACCOUNT" }),
         Object.assign(document.createElement("h1"), { textContent: "请先登录主站" }),
@@ -781,7 +781,7 @@ async function loadIntegrations() {
       }
       card.append(links);
     }
-    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "MediaForge：抖音 OAuth、基础资料读取与图文投稿已实现；视频发布和数据分析尚未接通。" : provider.connector_status === "direct_api_publish_and_analytics_implemented" ? "MediaForge：微信公众号直连、草稿、发布提交与统计接口已实现；实际权限取决于公众号主体、认证及平台接口资格。" : provider.connector_status === "configuration_required" ? "连接器代码已部署，但缺少平台应用配置或加密服务。" : "MediaForge 适配器：尚未实现"; card.append(footer);
+    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "小K自媒体工坊：抖音 OAuth、基础资料读取与图文投稿已实现；视频发布和数据分析尚未接通。" : provider.connector_status === "direct_api_publish_and_analytics_implemented" ? "小K自媒体工坊：微信公众号直连、草稿、发布提交与统计接口已实现；实际权限取决于公众号主体、认证及平台接口资格。" : provider.connector_status === "configuration_required" ? "连接器代码已部署，但缺少平台应用配置或加密服务。" : "小K自媒体工坊 适配器：尚未实现"; card.append(footer);
     return card;
   });
   root.replaceChildren(...cards);
