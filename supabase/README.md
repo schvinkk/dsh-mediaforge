@@ -6,7 +6,7 @@ This directory tracks the Supabase backend used by the hosted MediaForge module.
 - Edge Function: `mediaforge-api`
 - Deployed function version audited on 2026-12-26: `1`
 - JWT gateway verification: disabled intentionally; the function validates the main-site account credential through the existing `ai-auth` service before reading or writing account-scoped data.
-- The service-role credential must remain a Supabase Edge Function secret. Never put it in browser code, GitHub, or Cloudflare Worker variables.
+- The service-role credential is supplied to the Edge Function by Supabase as `SUPABASE_SERVICE_ROLE_KEY`; it must never be copied into browser code, GitHub, or Cloudflare Worker variables. `SUPABASE_URL` defaults to this project URL. `MEDIAFORGE_AUTH_URL` is optional and defaults to `SUPABASE_URL/functions/v1/ai-auth/ai`.
 
 ## Hosted feature boundary
 
