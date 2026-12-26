@@ -1,0 +1,4 @@
+project_id = "kcbnsjcrhnekkltdxuhi"
+
+[functions.mediaforge-api]
+verify_jwt = false
