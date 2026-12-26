@@ -3,82 +3,64 @@
   const mfPath = (path) => MF_BASE && typeof path === "string" && path.startsWith("/api/")
     ? MF_BASE + path
     : path;
-  const readSiteAccountKey = () => {
+  const siteAccountKey = () => {
     try {
       const account = JSON.parse(localStorage.getItem("xz_acct") || "null");
       return account && typeof account.key === "string" ? account.key : "";
-    } catch {
-      return "";
-    }
+    } catch (_) { return ""; }
   };
-  let SITE_ACCOUNT_KEY = readSiteAccountKey();
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => {
-    const target = typeof input === "string" ? input
+  window.fetch = (input, init = {}) => {
+    let target = typeof input === "string" ? input
       : (input instanceof URL ? input.href : (input instanceof Request ? input.url : ""));
-    const rewritten = target.startsWith("/api/") ? mfPath(target) : target;
-    let request = input instanceof Request ? new Request(rewritten, input) : new Request(rewritten, init || {});
-    if (input instanceof Request && init) request = new Request(request, init);
-    const requestUrl = new URL(request.url);
-    const apiPrefix = (MF_BASE || "") + "/api/";
-    if (requestUrl.origin === location.origin && requestUrl.pathname.startsWith(apiPrefix) && SITE_ACCOUNT_KEY) {
-      const headers = new Headers(request.headers);
-      headers.set("Authorization", "Bearer " + SITE_ACCOUNT_KEY);
-      request = new Request(request, { headers });
+    if (target.startsWith("/api/")) {
+      const rewritten = mfPath(target);
+      input = input instanceof Request ? new Request(rewritten, input) : rewritten;
+      target = rewritten;
     }
-    return nativeFetch(request);
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init.headers || {}).forEach((value, key) => headers.set(key, value));
+    if (target.startsWith("/mediaforge/api/") || target.startsWith("/api/")) {
+      const key = siteAccountKey();
+      if (key) headers.set("Authorization", "Bearer " + key);
+    }
+    return nativeFetch(input, { ...init, headers, credentials: "same-origin" });
   };
 
   const authGate = document.querySelector("#auth-gate");
   const sidebar = document.querySelector(".sidebar");
   const workspaceMain = document.querySelector("main");
-  const checkSiteAccount = async () => {
-    SITE_ACCOUNT_KEY = readSiteAccountKey();
-    if (!SITE_ACCOUNT_KEY) return { authenticated: false, message: "请先登录小K的小匣子主站账号，再返回 MediaForge。" };
-    const response = await nativeFetch(mfPath("/api/auth/status"), {
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "Authorization": "Bearer " + SITE_ACCOUNT_KEY }
-    }).catch(() => null);
-    const result = response && response.ok ? await response.json().catch(() => ({})) : {};
-    return {
-      authenticated: Boolean(response && response.ok && result.authenticated),
-      message: response && response.status === 401 ? "主站登录状态已失效，请重新登录主站。" : "未能验证主站账号，请检查登录状态后重试。"
-    };
-  };
-  let authStatus = await checkSiteAccount();
-  if (!authStatus.authenticated && authGate) {
+  const accountKey = siteAccountKey();
+  const authStatusResponse = await nativeFetch(mfPath("/api/auth/status"), {
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: accountKey ? { Authorization: "Bearer " + accountKey } : {}
+  }).catch(() => null);
+  const authStatus = authStatusResponse && authStatusResponse.ok
+    ? await authStatusResponse.json().catch(() => ({}))
+    : { required: true, authenticated: false };
+  if (authStatus.required && !authStatus.authenticated) {
     if (sidebar) sidebar.hidden = true;
     if (workspaceMain) workspaceMain.hidden = true;
-    authGate.hidden = false;
+    if (authGate) authGate.hidden = false;
     const feedback = document.querySelector("#auth-message");
-    if (feedback) feedback.textContent = authStatus.message;
-    await new Promise((resolve) => {
-      const form = document.querySelector("#auth-form");
-      const button = form && form.querySelector('button[type="submit"]');
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (button) button.disabled = true;
-        if (feedback) feedback.textContent = "正在检查主站账号…";
-        try {
-          authStatus = await checkSiteAccount();
-          if (!authStatus.authenticated) throw new Error(authStatus.message);
-          authGate.hidden = true;
-          if (sidebar) sidebar.hidden = false;
-          if (workspaceMain) workspaceMain.hidden = false;
-          resolve();
-        } catch (error) {
-          if (feedback) feedback.textContent = error.message || "请先登录主站账号。";
-        } finally {
-          if (button) button.disabled = false;
-        }
-      });
-    });
-  } else if (authGate) {
-    authGate.hidden = true;
+    if (feedback) feedback.textContent = accountKey
+      ? "主站登录凭据暂不可用，请返回主站重新登录后再打开工作台。"
+      : "请先登录「小K的小匣子」主站账号，再重新打开 MediaForge。";
+    const form = document.querySelector("#auth-form");
+    if (form) {
+      const notice = document.createElement("p");
+      notice.className = "auth-message";
+      notice.textContent = "MediaForge 使用主站账号身份，不设第二套工作台密码。";
+      form.replaceChildren(
+        Object.assign(document.createElement("span"), { className: "eyebrow", textContent: "MAIN SITE ACCOUNT" }),
+        Object.assign(document.createElement("h1"), { textContent: "请先登录主站" }),
+        notice,
+        Object.assign(document.createElement("a"), { href: "/", textContent: "返回小K的小匣子" })
+      );
+    }
+    return;
   }
-
-  // MediaForge shares the main site's account session; sign-out is managed by the main site.
   const lockButton = document.querySelector("#lock-workspace");
   if (lockButton) lockButton.hidden = true;
 
