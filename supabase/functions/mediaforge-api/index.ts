@@ -89,7 +89,7 @@ let mediaforgeTokenKeyCache: CryptoKey | null = null;
 function encodeBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function decodeBase64Url(value: string): Uint8Array {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -139,7 +139,11 @@ async function tokenVaultConfigured(): Promise<boolean> {
     const probe = "dsh-mediaforge-vault-health";
     const encrypted = await encryptProviderSecret(probe);
     return (await decryptProviderSecret(encrypted)) === probe;
-  } catch { return false; }
+  } catch (error) {
+    const message = String(error || "unknown").slice(0, 120);
+    console.error("mediaforge_vault_health_check_failed", message);
+    return false;
+  }
 }
 async function dbGlobal(table: string, method: string, params: Record<string,unknown> = {}, body: any = null, prefer: string = "return=representation"): Promise<any> {
   const url = restUrl(table, params);
