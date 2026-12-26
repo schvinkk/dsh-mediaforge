@@ -30,7 +30,7 @@ The hosted API supports account-scoped creator profiles, sources, content ingest
 - The Worker proxies `/mediaforge/oauth/douyin/callback` to the Edge Function. Register that exact HTTPS redirect URI in the Douyin Open Platform application.
 - Image-text submission requires explicit confirmation and an idempotency key. The official endpoint enters platform review; during review the post is only visible to the creator. The current image-text API does not expose a controllable visibility parameter. Video publishing and Douyin analytics are not implemented.
 
-The browser never receives platform access tokens or AppSecrets. OAuth state is short-lived, single-use, and stored as a hash. The public health route reports only non-sensitive Vault/app-configuration booleans; account and publication data routes still require the main-site account credential. Connected-account IDs are UUIDs and must be treated as opaque strings by clients.
+The browser never receives platform access tokens or AppSecrets. OAuth state is short-lived, single-use, and stored as a hash. The public health route verifies a real AES-256-GCM encrypt/decrypt round-trip against the Vault key and reports only non-sensitive configuration booleans; account and publication data routes still require the main-site account credential. The Base64URL encoder was corrected in deployed version 11; a live smoke check returned HTTP 200 for health and HTTP 401 for unauthenticated account listing. Connected-account IDs are UUIDs and must be treated as opaque strings by clients.
 
 ## Supabase database migrations
 
