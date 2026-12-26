@@ -87,10 +87,10 @@
         <div id="content-review-result" class="profile-suggestions muted" role="status">诊断会明确区分警告、需要人工核验的项目和一般优化建议。</div>
       </article>
             <article class="panel" id="publish">
-        <div class="panel-head"><div><span class="eyebrow">08 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方能力调研中</span></div>
+        <div class="panel-head"><div><span class="eyebrow">08 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方 API 连接器</span></div>
         <p>这里展示各平台已核实的官方接口能力。微信公众号直连接口和抖音 OAuth/图文投稿已接入；实际可用性取决于你配置的平台应用、账号权限和官方审核。不会收集平台登录密码，也不会把审核中的投稿说成已经公开发布。</p>
         <div id="integration-list" class="integration-list"><span class="muted">正在读取平台能力目录…</span></div>
-        <div class="account-connect-panel"><div class="account-connect-actions"><button id="douyin-connect" type="button" disabled>连接抖音账号</button><span id="account-message" class="message" role="status">正在检查账号授权配置…</span></div><div id="connected-account-list" class="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
+        <div class="account-connect-panel"><div class="account-connect-actions"><button id="douyin-connect" type="button" disabled>连接抖音账号</button><span id="account-message" class="message" role="status">正在检查账号授权配置…</span></div><p class="muted">抖音开放平台需登记此 HTTPS 回调地址：<code>https://xiaokai-useful-box.us.ci/mediaforge/oauth/douyin/callback</code>。申请并授权 <code>user_info</code>；图文投稿还需应用获批 <code>video.create</code>。</p><div id="connected-account-list" class="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
         <form id="wechat-connect-form" class="wechat-connect-form">
           <div class="panel-head"><div><span class="eyebrow">WECHAT OFFICIAL ACCOUNT</span><h3>连接微信公众号</h3></div><span class="tag">AppID / AppSecret</span></div>
           <p class="muted">此方式不是 OAuth 登录。请从微信公众平台后台获取 AppID 和 AppSecret；MediaForge 只在服务端加密保存 AppSecret，不会读取你的微信密码。请先配置服务器 IP 白名单。</p>
