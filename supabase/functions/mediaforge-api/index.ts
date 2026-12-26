@@ -72,7 +72,15 @@ async function db(table: string,method: string,accountId: number,params: Record<
   if(!response.ok) throw new Error("database_"+method.toLowerCase()+"_"+table+"_"+response.status);
   return data;
 }
-const list=(table: string,accountId: number,params: Record<string,unknown>={}): Promise<any>=>db(table,"GET",accountId,{select:"*",order:"created_at.desc",...params});
+const DEFAULT_ORDER: Record<string,string> = {
+  mf_creator_profiles: "updated_at.desc",
+  mf_connected_accounts: "updated_at.desc",
+};
+const list=(table: string,accountId: number,params: Record<string,unknown>={}): Promise<any>=>{
+  const merged: Record<string,unknown> = {select:"*",...params};
+  if (merged.order === undefined && DEFAULT_ORDER[table]) merged.order = DEFAULT_ORDER[table];
+  return db(table,"GET",accountId,merged);
+};
 const insert=(table: string,accountId: number,rows: any,params: Record<string,unknown>={},prefer: string="return=representation"): Promise<any>=>{
   const payload=Array.isArray(rows)?rows.map(row=>({...row,account_id:accountId})):{...rows,account_id:accountId};
   return db(table,"POST",accountId,params,payload,prefer);
