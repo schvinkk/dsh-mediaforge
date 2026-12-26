@@ -742,6 +742,8 @@ async function loadIntegrations() {
   const labels = {
     not_verified: "尚未核实",
     account_and_image_text_publish_implemented: "OAuth、基础资料读取与图文投稿已接通",
+    direct_api_publish_and_analytics_implemented: "公众号 API、草稿发布与统计接口已接通",
+    configuration_required: "等待平台应用配置", 
     not_confirmed: "尚未确认",
     documented: "官方文档已记录",
     official_api_review_required: "需要核对官方权限",
@@ -764,7 +766,7 @@ async function loadIntegrations() {
     const card = document.createElement("section"); card.className = "integration-card";
     const heading = document.createElement("div"); heading.className = "integration-card-head";
     const name = document.createElement("b"); name.textContent = provider.label;
-    const status = document.createElement("span"); status.className = "tag"; status.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "账号与图文投稿适配器已接通" : "尚未连接";
+    const status = document.createElement("span"); status.className = "tag"; status.textContent = ["account_and_image_text_publish_implemented","direct_api_publish_and_analytics_implemented"].includes(provider.connector_status) ? "平台连接器已实现" : provider.connector_status === "configuration_required" ? "等待配置" : "尚未连接";
     heading.append(name, status); card.append(heading);
     const auth = document.createElement("p"); auth.textContent = "授权方式：" + provider.authorization; card.append(auth);
     const list = document.createElement("ul");
@@ -779,7 +781,7 @@ async function loadIntegrations() {
       }
       card.append(links);
     }
-    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "MediaForge：账号 OAuth、基础资料读取与图文投稿已实现；视频发布和数据分析仍未接通" : "MediaForge 适配器：尚未实现"; card.append(footer);
+    const footer = document.createElement("small"); footer.textContent = provider.connector_status === "account_and_image_text_publish_implemented" ? "MediaForge：抖音 OAuth、基础资料读取与图文投稿已实现；视频发布和数据分析尚未接通。" : provider.connector_status === "direct_api_publish_and_analytics_implemented" ? "MediaForge：微信公众号直连、草稿、发布提交与统计接口已实现；实际权限取决于公众号主体、认证及平台接口资格。" : provider.connector_status === "configuration_required" ? "连接器代码已部署，但缺少平台应用配置或加密服务。" : "MediaForge 适配器：尚未实现"; card.append(footer);
     return card;
   });
   root.replaceChildren(...cards);
@@ -1010,13 +1012,13 @@ async function loadAccounts() {
     if (button) button.disabled = !(data.token_encryption_configured && data.douyin_app_configured);
     const wechatConnectButton = $("#wechat-connect-form button[type=submit]");
     if (wechatConnectButton) wechatConnectButton.disabled = !data.token_encryption_configured;
-    if (!data.token_encryption_configured) $("#wechat-connect-message").textContent = "请先配置 MEDIAFORGE_TOKEN_ENCRYPTION_KEY，公众号 AppSecret 才能安全保存。";
+    if (!data.token_encryption_configured) $("#wechat-connect-message").textContent = "Supabase Vault 加密服务暂不可用，平台凭据连接已暂停。";
     if (douyinResult === "connected") {
       messageEl.textContent = "抖音账号授权完成，账号资料已同步。";
     } else if (douyinResult === "cancelled") {
       messageEl.textContent = "你已取消抖音授权。";
     } else if (!data.token_encryption_configured) {
-      messageEl.textContent = "尚未配置令牌加密密钥。先设置 MEDIAFORGE_TOKEN_ENCRYPTION_KEY。";
+      messageEl.textContent = "Supabase Vault 加密服务暂不可用，平台账号连接已暂停。";
     } else if (!data.douyin_app_configured) {
       messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
     } else {
@@ -1090,7 +1092,7 @@ async function loadAccounts() {
       row.append(info, actions); return row;
     }));
     if (publishAccounts.length) {
-      await loadDouyinPublicationHistory(Number(accountSelect.value || publishAccounts[0].id));
+      await loadDouyinPublicationHistory(String(accountSelect.value || publishAccounts[0].id));
     } else {
       douyinPublishOutcomeUnknown = false;
       for (const url of douyinImagePreviews.values()) URL.revokeObjectURL(url);
@@ -1099,7 +1101,7 @@ async function loadAccounts() {
       const uploadList = $("#douyin-uploaded-images"); if (uploadList) uploadList.textContent = "尚未上传图片。";
     }
     if (wechatAccounts.length) {
-      const wechatAccountId = Number(wechatSelect.value || wechatAccounts[0].id);
+      const wechatAccountId = String(wechatSelect.value || wechatAccounts[0].id);
       await loadWeChatDrafts(wechatAccountId);
       await loadWeChatPublicationHistory(wechatAccountId);
     } else {
@@ -1412,7 +1414,7 @@ $("#douyin-publish-account")?.addEventListener("change", async () => {
   douyinImagePreviews.clear(); 
   douyinUploadedImages.clear(); douyinPendingIdempotencyKey = null;
   renderDouyinUploadedImages();
-  await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
+  await loadDouyinPublicationHistory(String($("#douyin-publish-account").value));
 });
 $("#douyin-image-files")?.addEventListener("change", () => {
   if (douyinPublishOutcomeUnknown) return;
@@ -1534,7 +1536,7 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
     douyinPublishOutcomeUnknown = false;
     $("#douyin-publication-message").textContent = result.notice
       + (result.submission?.provider_item_id ? " 投稿编号：" + result.submission.provider_item_id : "");
-    await loadDouyinPublicationHistory(Number(accountId));
+    await loadDouyinPublicationHistory(String(accountId));
   } catch (error) {
     if (error.data?.status === "failed" || error.data?.submission?.status === "failed") {
       douyinPendingIdempotencyKey = null;
@@ -1542,7 +1544,7 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
     } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
       douyinPublishOutcomeUnknown = true;
       $("#douyin-publication-message").textContent = "提交结果暂不确定。请先核对抖音创作中心，系统已锁定本次请求，避免重复投稿。";
-      await loadDouyinPublicationHistory(Number(accountId));
+      await loadDouyinPublicationHistory(String(accountId));
     } else {
       douyinPendingIdempotencyKey = null;
       $("#douyin-publication-message").textContent = error.message;
@@ -1552,7 +1554,7 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
   }
 });
 $("#douyin-refresh-history")?.addEventListener("click", async () => {
-  await loadDouyinPublicationHistory(Number($("#douyin-publish-account").value));
+  await loadDouyinPublicationHistory(String($("#douyin-publish-account").value));
 });
 $("#wechat-connect-form")?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -1583,7 +1585,7 @@ $("#wechat-publish-account")?.addEventListener("change", async () => {
   const analyticsStatus = $("#wechat-analytics-status");
   if (analyticsRoot) analyticsRoot.textContent = "切换账号后，请重新读取该公众号的数据。";
   if (analyticsStatus) analyticsStatus.textContent = "尚未读取当前公众号的统计数据。";
-  const id = Number($("#wechat-publish-account").value);
+  const id = String($("#wechat-publish-account").value);
   await loadWeChatDrafts(id);
   await loadWeChatPublicationHistory(id);
 });
@@ -1661,13 +1663,13 @@ $("#wechat-create-draft")?.addEventListener("click", async event => {
       })
     });
     $("#wechat-publish-message").textContent = result.notice + " 草稿 ID：" + result.draft.media_id;
-    await loadWeChatDrafts(Number(accountId));
+    await loadWeChatDrafts(String(accountId));
     $("#wechat-draft-select").value = result.draft.media_id;
   } catch (error) { $("#wechat-publish-message").textContent = error.message; }
   finally { button.disabled = false; }
 });
 $("#wechat-refresh-drafts")?.addEventListener("click", async () => {
-  const id = Number($("#wechat-publish-account").value);
+  const id = String($("#wechat-publish-account").value);
   await loadWeChatDrafts(id);
 });
 $("#wechat-analytics-type")?.addEventListener("change", updateWeChatAnalyticsDateControls);
@@ -1699,13 +1701,13 @@ $("#wechat-submit-publish")?.addEventListener("click", async event => {
     wechatPendingIdempotencyKey = null;
     $("#wechat-publish-id").value = result.submission.provider_video_id || "";
     $("#wechat-publish-message").textContent = result.notice;
-    await loadWeChatPublicationHistory(Number(accountId));
+    await loadWeChatPublicationHistory(String(accountId));
   } catch (error) {
     if (error.data?.status === "failed") {
       wechatPendingIdempotencyKey = null;
     } else if (error.status == null || error.status === 409 || error.data?.status === "unknown" || error.data?.status === "submitting" || error.status >= 500) {
       $("#wechat-publish-message").textContent = "微信提交结果暂不确定。请先查询公众号后台，系统已锁定本次请求，避免重复发布。";
-      await loadWeChatPublicationHistory(Number(accountId));
+      await loadWeChatPublicationHistory(String(accountId));
     } else {
       wechatPendingIdempotencyKey = null;
       $("#wechat-publish-message").textContent = error.message;
