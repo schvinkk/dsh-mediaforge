@@ -725,7 +725,11 @@ async function handle(request: Request): Promise<Response>{
     catch (error) { return json({error:"douyin_oauth_failed",details:String(error).slice(0,180)},400,origin); }
   }
   if(!route.startsWith("/api/"))return json({error:"route_not_found"},404,origin);
-  if(route==="/api/health"&&request.method==="GET")return json({ok:true,name:"DSH MediaForge",version:"cloudflare-supabase-mvp",stage:"hosted_mvp"},200,origin);
+  if(route==="/api/health"&&request.method==="GET"){
+    const vaultConfigured=await tokenVaultConfigured();
+    const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
+    return json({ok:true,name:"DSH MediaForge",version:"connectors-v6",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
+  }
   const account=await authenticate(request).catch(()=>null);
   if(route==="/api/auth/status"&&request.method==="GET")return json({required:true,authenticated:Boolean(account)},200,origin);
   if(!account)return json({error:"请先登录小K的小匣子主站账号，然后重新打开 MediaForge。"},401,origin);
