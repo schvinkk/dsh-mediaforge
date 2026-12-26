@@ -48,9 +48,9 @@ class DouyinConfig:
             raise DouyinError("Douyin application configuration exceeds supported length limits")
         raw_scopes = os.environ.get("MEDIAFORGE_DOUYIN_SCOPES", "user_info")
         scopes = tuple(dict.fromkeys(item.strip() for item in raw_scopes.split(",") if item.strip()))
-        allowed = {"user_info", "video.create.bind"}
+        allowed = {"user_info", "video.create"}
         if not scopes or any(scope not in allowed for scope in scopes):
-            raise DouyinError("MEDIAFORGE_DOUYIN_SCOPES supports only user_info and video.create.bind")
+            raise DouyinError("MEDIAFORGE_DOUYIN_SCOPES supports only user_info and video.create")
         parsed = urlparse(redirect_uri)
         if (parsed.scheme != "https" or not parsed.netloc or parsed.path != "/oauth/douyin/callback" or parsed.query or parsed.fragment
                 or parsed.username or parsed.password):
@@ -79,8 +79,8 @@ class DouyinConnector:
     TOKEN_URL = "https://open.douyin.com/oauth/access_token/"
     USERINFO_URL = "https://open.douyin.com/oauth/userinfo/"
     REFRESH_URL = "https://open.douyin.com/oauth/refresh_token/"
-    IMAGE_UPLOAD_URL = "https://open.douyin.com/api/douyin/v1/video/upload_image/"
-    CREATE_IMAGE_TEXT_URL = "https://open.douyin.com/api/douyin/v1/video/create_image_text/"
+    IMAGE_UPLOAD_URL = "https://open.douyin.com/image/upload/"
+    CREATE_IMAGE_TEXT_URL = "https://open.douyin.com/image_text/create/"
     MAX_RESPONSE_BYTES = 1024 * 1024
     MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
@@ -146,8 +146,8 @@ class DouyinConnector:
         account = self.accounts.get_account(account_id)
         if account is None or account.get("provider") != "douyin":
             raise ValueError("Douyin account was not found")
-        if "video.create.bind" not in account.get("scopes", []):
-            raise DouyinError("This Douyin account has not granted the video.create.bind publishing scope")
+        if "video.create" not in account.get("scopes", []):
+            raise DouyinError("This Douyin account has not granted the video.create publishing scope")
         if not isinstance(image_bytes, bytes) or not image_bytes or len(image_bytes) > self.MAX_IMAGE_BYTES:
             raise ValueError("Each image must be between 1 byte and 20 MiB")
         signatures = {
@@ -170,7 +170,7 @@ class DouyinConnector:
             + image_bytes + ("\r\n--" + boundary + "--\r\n").encode()
         )
         request = Request(
-            self.IMAGE_UPLOAD_URL + "?" + urlencode({"open_id": account["platform_account_id"]}),
+            self.IMAGE_UPLOAD_URL,
             data=body,
             headers={
                 "Content-Type": "multipart/form-data; boundary=" + boundary,
@@ -197,8 +197,7 @@ class DouyinConnector:
             "content_type": content_type,
         }
 
-    def publish_image_text(self, account_id: int, text: str, image_ids: list[str],
-                           private_status: int = 1) -> dict:
+    def publish_image_text(self, account_id: int, text: str, image_ids: list[str]) -> dict:
         account = self.accounts.get_account(account_id)
         if account is None or account.get("provider") != "douyin":
             raise ValueError("Douyin account was not found")
@@ -210,8 +209,6 @@ class DouyinConnector:
                 or any(not isinstance(item, str) or not item or len(item) > 4096 for item in image_ids)
                 or len(set(image_ids)) != len(image_ids)):
             raise ValueError("Choose 1–30 unique images uploaded for this Douyin account")
-        if type(private_status) is not int or private_status not in {0, 1, 2}:
-            raise ValueError("private_status must be 0 (public), 1 (private) or 2 (friends)")
         if not self.accounts.owns_uploaded_media(account_id, image_ids):
             raise ValueError("Every image must first be uploaded for this Douyin account")
         tokens = self.accounts.get_tokens(account_id)
@@ -219,7 +216,7 @@ class DouyinConnector:
             raise DouyinError("Douyin account token is unavailable; reconnect the account")
         result = self._request_json(
             self.CREATE_IMAGE_TEXT_URL,
-            {"text": text.strip(), "image_list": image_ids, "private_status": private_status},
+            {"text": text.strip(), "image_list": image_ids},
             query={"open_id": account["platform_account_id"]},
             extra_headers={"access-token": tokens["access_token"]},
         )
