@@ -30,8 +30,8 @@ const PLATFORM_PROFILES = [
   {id:"toutiao",label:"今日头条",format:"资讯/解读文章",structure:"标题候选、导语、分段正文、背景和来源说明。",style:"易读、结构清晰，避免标题党和无来源数字。"}
 ];
 const INTEGRATIONS = [
-  {id:"wechat",label:"微信公众号",connector_status:"direct_api_connector_needs_redeployment",authorization:"AppID/AppSecret 服务端加密；不收集微信密码。",publish:"草稿与发布流程有独立适配器，但新托管 API 尚未接入，暂不可用。",notes:"迁移完成前不要连接或发布。"},
-  {id:"douyin",label:"抖音",connector_status:"oauth_connector_needs_redeployment",authorization:"官方 OAuth 用户授权；不收集抖音密码。",publish:"图文投稿需官方权限、逐次确认和审核状态回查；新托管 API 尚未接入。",notes:"迁移完成前不要连接或发布。"},
+  {id:"wechat",label:"微信公众号",connector_status:"direct_api_connector_implemented",authorization:"AppID/AppSecret 服务端加密；不收集微信密码。",publish:"托管 API 支持草稿创建、用户确认后提交发布、状态查询与 Data Cube 分析；受公众号主体和接口权限限制。",notes:"需配置有效 AppID/AppSecret 并满足微信账号认证、IP 白名单和接口权限。"},
+  {id:"douyin",label:"抖音",connector_status:"official_oauth_and_image_text_connector_implemented",authorization:"官方 OAuth 用户授权；不收集抖音密码。",publish:"托管 API 支持图文投稿，逐次确认、幂等提交；视频发布和数据分析未实现。",notes:"需配置抖音 Client Key/Secret、HTTPS 回调和已获批的 video.create 权限。"},
   {id:"xiaohongshu",label:"小红书",connector_status:"not_implemented",authorization:"官方开放平台 OAuth；当前公开 API 尚未确认笔记发布能力。",publish:"人工发布/导出。",notes:"未接入自动发布。"},
   {id:"weibo",label:"微博",connector_status:"not_implemented",authorization:"官方 OAuth / API 服务需开发者认证和服务开通。",publish:"权限和配额待核实。",notes:"未接入。"},
   {id:"zhihu",label:"知乎",connector_status:"not_implemented",authorization:"官方 OAuth 2.0。",publish:"未确认文章发布 API。",notes:"未接入。"},
@@ -732,7 +732,7 @@ async function handle(request: Request): Promise<Response>{
   if(route==="/api/health"&&request.method==="GET"){
     const vaultConfigured=await tokenVaultConfigured();
     const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
-    return json({ok:true,name:"DSH MediaForge",version:"connectors-v6",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
+    return json({ok:true,name:"DSH MediaForge",version:"connectors-v9",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
   }
   const account=await authenticate(request).catch(()=>null);
   if(route==="/api/auth/status"&&request.method==="GET")return json({required:true,authenticated:Boolean(account)},200,origin);
