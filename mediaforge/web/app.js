@@ -1036,7 +1036,7 @@ async function loadAccounts() {
       }));
       if (wechatAccounts.some(account => String(account.id) === previousWechat)) wechatSelect.value = previousWechat;
     }
-    const publishAccounts = data.accounts.filter(account => account.provider === "douyin" && account.status === "connected" && (account.scopes || []).includes("video.create.bind"));
+    const publishAccounts = data.accounts.filter(account => account.provider === "douyin" && account.status === "connected" && (account.scopes || []).includes("video.create"));
     const publishForm = $("#douyin-publish-form");
     const accountSelect = $("#douyin-publish-account");
     if (publishForm) publishForm.hidden = publishAccounts.length === 0;
@@ -1049,7 +1049,7 @@ async function loadAccounts() {
       if (publishAccounts.some(account => String(account.id) === previous)) accountSelect.value = previous;
     }
     if (!publishAccounts.length && data.accounts.some(account => account.provider === "douyin")) {
-      messageEl.textContent = "抖音账号已连接，但未授予 video.create.bind。需先在开放平台申请该能力，并将 MEDIAFORGE_DOUYIN_SCOPES 加入 video.create.bind 后重新授权。";
+      messageEl.textContent = "抖音账号已连接，但未授予 video.create。需先在开放平台申请该能力，并将 MEDIAFORGE_DOUYIN_SCOPES 加入 video.create 后重新授权。";
     }
     if (!data.accounts.length) {
       root.innerHTML = '<span class="muted">暂无已连接账号。</span>';
@@ -1506,12 +1506,12 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
   const accountId = $("#douyin-publish-account").value;
   const textValue = $("#douyin-publish-text").value.trim();
   const imageIds = Array.from(douyinUploadedImages.values());
-  const privateStatus = Number($("#douyin-private-status").value);
+
   if (!accountId || !textValue || textValue.length > 1000 || imageIds.length < 1 || imageIds.length > 30) {
     $("#douyin-publication-message").textContent = "请填写 1–1000 字正文，并上传 1–30 张图片。";
     return;
   }
-  const visibility = privateStatus === 0 ? "公开可见" : privateStatus === 2 ? "好友可见" : "仅自己可见";
+  const visibility = "审核期间仅自己可见；审核通过后的展示状态由抖音平台决定";
   const fileNames = Array.from(douyinUploadedImages.keys()).map(key => key.split("|")[0]).join("、");
   const preview = "即将向抖音提交图文：\n\n账号：" + $("#douyin-publish-account").selectedOptions[0].textContent
     + "\n可见范围：" + visibility + "\n图片：" + imageIds.length + " 张（" + fileNames + "）\n\n正文：\n" + textValue
@@ -1529,7 +1529,6 @@ $("#douyin-publish-form")?.addEventListener("submit", async event => {
         idempotency_key: douyinPendingIdempotencyKey,
         text: textValue,
         image_ids: imageIds,
-        private_status: privateStatus
       })
     });
     douyinPendingIdempotencyKey = null;
