@@ -83,6 +83,459 @@ async function one(table: string,accountId: number,id: string,select: string="*"
   const rows=await db(table,"GET",accountId,{id:"eq."+id,select,limit:"1"});
   return asArray(rows)[0]||null;
 }
+
+const TOKEN_AAD = new TextEncoder().encode("dsh-mediaforge:account-token:v1");
+let mediaforgeTokenKeyCache: CryptoKey | null = null;
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), ch => ch.charCodeAt(0));
+}
+async function mediaforgeTokenKey(): Promise<CryptoKey> {
+  if (mediaforgeTokenKeyCache) return mediaforgeTokenKeyCache;
+  const response = await fetch(SB_URL + "/rest/v1/rpc/get_mediaforge_token_encryption_key", {
+    method: "POST",
+    headers: { apikey: SERVICE_KEY, authorization: "Bearer " + SERVICE_KEY, "content-type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("mediaforge_token_vault_unavailable");
+  const encoded = await response.json().catch(() => null);
+  if (typeof encoded !== "string") throw new Error("mediaforge_token_vault_unavailable");
+  const raw = decodeBase64Url(encoded);
+  if (raw.length !== 32) throw new Error("mediaforge_token_vault_key_invalid");
+  mediaforgeTokenKeyCache = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  return mediaforgeTokenKeyCache;
+}
+async function encryptProviderSecret(value: string): Promise<string> {
+  if (!value) throw new Error("credential_empty");
+  const key = await mediaforgeTokenKey();
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce, additionalData: TOKEN_AAD }, key, new TextEncoder().encode(value)
+  ));
+  const packed = new Uint8Array(nonce.length + cipher.length);
+  packed.set(nonce, 0); packed.set(cipher, nonce.length);
+  return "v1." + encodeBase64Url(packed);
+}
+async function decryptProviderSecret(envelope: string): Promise<string> {
+  if (!envelope || !envelope.startsWith("v1.")) throw new Error("credential_ciphertext_invalid");
+  const packed = decodeBase64Url(envelope.slice(3));
+  if (packed.length < 29) throw new Error("credential_ciphertext_invalid");
+  const key = await mediaforgeTokenKey();
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: packed.slice(0, 12), additionalData: TOKEN_AAD },
+    key, packed.slice(12)
+  );
+  return new TextDecoder().decode(plain);
+}
+async function tokenVaultConfigured(): Promise<boolean> {
+  try { await mediaforgeTokenKey(); return true; } catch { return false; }
+}
+async function dbGlobal(table: string, method: string, params: Record<string,unknown> = {}, body: any = null, prefer: string = "return=representation"): Promise<any> {
+  const url = restUrl(table, params);
+  const headers: Record<string,string> = { apikey: SERVICE_KEY, authorization: "Bearer " + SERVICE_KEY, accept: "application/json" };
+  if (body !== null) headers["content-type"] = "application/json";
+  if (prefer) headers.prefer = prefer;
+  const response = await fetch(url, { method, headers, body: body === null ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  const raw = await response.text();
+  let data: any = null; try { data = raw ? JSON.parse(raw) : null; } catch {}
+  if (!response.ok) throw new Error("database_global_" + method.toLowerCase() + "_" + response.status);
+  return data;
+}
+async function getConnectedAccount(accountId: number, connectedId: string): Promise<any|null> {
+  const rows = asArray(await list("mf_connected_accounts", accountId, { id: "eq." + connectedId, select: "*", limit: "1" }));
+  return rows[0] || null;
+}
+async function upsertConnectedAccount(accountId: number, provider: string, platformId: string, displayName: string, scopes: string[], accessToken: string, refreshToken: string|null, expiresAt: string|null): Promise<any> {
+  const rows = await insert("mf_connected_accounts", accountId, {
+    provider, platform_account_id: platformId, display_name: text(displayName, 200),
+    scopes: [...new Set(scopes)], access_token_ciphertext: await encryptProviderSecret(accessToken),
+    refresh_token_ciphertext: refreshToken ? await encryptProviderSecret(refreshToken) : null,
+    token_type: "Bearer", expires_at: expiresAt, status: "connected", revoked_at: null,
+    last_checked_at: new Date().toISOString()
+  }, { on_conflict: "account_id,provider,platform_account_id" }, "resolution=merge-duplicates,return=representation");
+  const row = asArray(rows)[0];
+  if (!row?.id) throw new Error("connected_account_save_failed");
+  return row;
+}
+async function getConnectedTokens(accountId: number, connectedId: string): Promise<any|null> {
+  const account = await getConnectedAccount(accountId, connectedId);
+  if (!account || account.status !== "connected" || !account.access_token_ciphertext) return null;
+  return {
+    access_token: await decryptProviderSecret(account.access_token_ciphertext),
+    refresh_token: account.refresh_token_ciphertext ? await decryptProviderSecret(account.refresh_token_ciphertext) : null
+  };
+}
+async function updateConnectedTokens(accountId: number, connectedId: string, accessToken: string, refreshToken: string|null, expiresAt: string|null): Promise<any> {
+  const current = await getConnectedAccount(accountId, connectedId);
+  if (!current) throw new Error("connected_account_not_found");
+  const patchBody: Record<string,any> = {
+    access_token_ciphertext: await encryptProviderSecret(accessToken),
+    expires_at: expiresAt, status: "connected", revoked_at: null, last_checked_at: new Date().toISOString()
+  };
+  if (refreshToken) patchBody.refresh_token_ciphertext = await encryptProviderSecret(refreshToken);
+  const rows = await patch("mf_connected_accounts", accountId, { id: "eq." + connectedId }, patchBody);
+  if (!asArray(rows).length) throw new Error("connected_account_update_failed");
+  return asArray(rows)[0];
+}
+async function saveProviderCredential(accountId: number, connectedId: string, name: string, value: string): Promise<void> {
+  await insert("mf_provider_credentials", accountId, {
+    connected_account_id: connectedId, credential_name: name, encrypted_value: await encryptProviderSecret(value),
+    updated_at: new Date().toISOString()
+  }, { on_conflict: "account_id,connected_account_id,credential_name" }, "resolution=merge-duplicates,return=minimal");
+}
+async function getProviderCredential(accountId: number, connectedId: string, name: string): Promise<string|null> {
+  const rows = asArray(await db("mf_provider_credentials", "GET", accountId, {
+    connected_account_id: "eq." + connectedId, credential_name: "eq." + name, select: "encrypted_value", limit: "1"
+  }));
+  return rows[0]?.encrypted_value ? await decryptProviderSecret(rows[0].encrypted_value) : null;
+}
+async function deleteProviderCredentials(accountId: number, connectedId: string): Promise<void> {
+  await remove("mf_provider_credentials", accountId, { connected_account_id: "eq." + connectedId });
+}
+async function getDouyinConfig(): Promise<any> {
+  const clientKey = Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY") || "";
+  const clientSecret = Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET") || "";
+  const redirectUri = Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI") || "";
+  if (!clientKey || !clientSecret || !redirectUri) throw new Error("douyin_app_not_configured");
+  const parsed = new URL(redirectUri);
+  if (parsed.protocol !== "https:" || parsed.pathname !== "/mediaforge/oauth/douyin/callback" || parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error("douyin_redirect_uri_invalid");
+  }
+  const scopes = [...new Set((Deno.env.get("MEDIAFORGE_DOUYIN_SCOPES") || "user_info").split(",").map(x => x.trim()).filter(Boolean))];
+  if (!scopes.length || scopes.some(x => !["user_info", "video.create"].includes(x))) throw new Error("douyin_scopes_invalid");
+  return { clientKey, clientSecret, redirectUri, scopes };
+}
+async function douyinRequest(url: string, payload: Record<string,any>, mode: "json"|"form" = "json", headersExtra: Record<string,string> = {}): Promise<any> {
+  const headers: Record<string,string> = { ...headersExtra };
+  let body: BodyInit;
+  if (mode === "form") {
+    headers["content-type"] = "application/x-www-form-urlencoded";
+    body = new URLSearchParams(Object.entries(payload).map(([k,v]) => [k, String(v)]));
+  } else {
+    headers["content-type"] = "application/json";
+    body = JSON.stringify(payload);
+  }
+  const response = await fetch(url, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(20000) });
+  if (response.status >= 300 && response.status < 400) throw new Error("douyin_redirect_rejected");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || typeof data !== "object") throw new Error("douyin_http_" + response.status);
+  const detail = data.data && typeof data.data === "object" ? data.data : {};
+  const extra = data.extra && typeof data.extra === "object" ? data.extra : {};
+  const errorCode = Number(detail.error_code || extra.error_code || 0);
+  if (errorCode !== 0) throw Object.assign(new Error("douyin_api_error_" + errorCode), { providerCode: errorCode });
+  return detail;
+}
+async function wechatRequest(path: string, payload: Record<string,any>, accessToken: string|null = null): Promise<any> {
+  const allowed = new Set([
+    "/cgi-bin/stable_token", "/cgi-bin/draft/add", "/cgi-bin/freepublish/submit", "/cgi-bin/freepublish/get",
+    "/cgi-bin/material/add_material", "/cgi-bin/media/uploadimg",
+    "/datacube/getarticleread", "/datacube/getarticleshare", "/datacube/getbizsummary", "/datacube/getarticletotaldetail"
+  ]);
+  if (!allowed.has(path)) throw new Error("wechat_endpoint_not_allowed");
+  const target = new URL("https://api.weixin.qq.com" + path);
+  if (accessToken) target.searchParams.set("access_token", accessToken);
+  const response = await fetch(target, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+    redirect: "manual", signal: AbortSignal.timeout(20000)
+  });
+  if (response.status >= 300 && response.status < 400) throw new Error("wechat_redirect_rejected");
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result || typeof result !== "object") throw new Error("wechat_http_" + response.status);
+  const code = Number(result.errcode || 0);
+  if (code) throw Object.assign(new Error("wechat_api_error_" + code), { providerCode: code });
+  return result;
+}
+async function wechatToken(accountId: number, connectedId: string): Promise<string> {
+  const account = await getConnectedAccount(accountId, connectedId);
+  if (!account || account.provider !== "wechat_official_account" || account.status !== "connected") throw new Error("wechat_account_not_found");
+  const expiry = account.expires_at ? Date.parse(account.expires_at) : 0;
+  if (account.access_token_ciphertext && expiry > Date.now() + 300000) return await decryptProviderSecret(account.access_token_ciphertext);
+  const appSecret = await getProviderCredential(accountId, connectedId, "app_secret");
+  if (!appSecret) throw new Error("wechat_app_secret_missing");
+  const result = await wechatRequest("/cgi-bin/stable_token", {
+    grant_type: "client_credential", appid: account.platform_account_id, secret: appSecret, force_refresh: false
+  });
+  if (typeof result.access_token !== "string" || !result.access_token) throw new Error("wechat_token_missing");
+  const expiresIn = Math.max(300, Math.min(Number(result.expires_in) || 7200, 86400));
+  await updateConnectedTokens(accountId, connectedId, result.access_token, null, new Date(Date.now() + expiresIn * 1000).toISOString());
+  return result.access_token;
+}
+async function douyinToken(accountId: number, connectedId: string): Promise<any> {
+  const account = await getConnectedAccount(accountId, connectedId);
+  if (!account || account.provider !== "douyin" || account.status !== "connected") throw new Error("douyin_account_not_found");
+  const tokens = await getConnectedTokens(accountId, connectedId);
+  if (!tokens) throw new Error("douyin_token_missing");
+  const expiry = account.expires_at ? Date.parse(account.expires_at) : 0;
+  if (expiry > Date.now() + 300000) return { ...tokens, account };
+  if (!tokens.refresh_token) {
+    await patch("mf_connected_accounts", accountId, { id:"eq."+connectedId }, { status:"expired", last_checked_at:new Date().toISOString() });
+    throw new Error("douyin_refresh_token_missing_reconnect_required");
+  }
+  const config = await getDouyinConfig();
+  const refreshed = await douyinRequest("https://open.douyin.com/oauth/refresh_token/", {
+    client_key: config.clientKey, grant_type: "refresh_token", refresh_token: tokens.refresh_token
+  }, "form");
+  if (typeof refreshed.access_token !== "string" || !refreshed.access_token) throw new Error("douyin_refresh_missing_token");
+  const refresh = typeof refreshed.refresh_token === "string" && refreshed.refresh_token ? refreshed.refresh_token : tokens.refresh_token;
+  const expiresIn = Math.max(0, Number(refreshed.expires_in) || 0);
+  const expiresAt = expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
+  await updateConnectedTokens(accountId, connectedId, refreshed.access_token, refresh, expiresAt);
+  return { access_token: refreshed.access_token, refresh_token: refresh, account };
+}
+async function saveUploadedMedia(accountId: number, connectedId: string, imageId: string, filename: string, contentType: string, digest: string): Promise<any> {
+  const rows = await insert("mf_uploaded_media", accountId, {
+    connected_account_id: connectedId, provider_image_id: imageId, filename: text(filename,255),
+    content_type: text(contentType,100), sha256: digest
+  }, { on_conflict: "account_id,connected_account_id,provider_image_id" }, "resolution=ignore-duplicates,return=representation");
+  if (asArray(rows)[0]) return asArray(rows)[0];
+  const existing = asArray(await db("mf_uploaded_media", "GET", accountId, {
+    connected_account_id: "eq." + connectedId, provider_image_id: "eq." + imageId, select: "*", limit: "1"
+  }));
+  return existing[0] || null;
+}
+async function mediaOwned(accountId: number, connectedId: string, ids: string[], contentType?: string): Promise<boolean> {
+  if (!ids.length || new Set(ids).size !== ids.length) return false;
+  const rows = asArray(await db("mf_uploaded_media", "GET", accountId, {
+    connected_account_id: "eq." + connectedId,
+    ...(contentType ? { content_type: "eq." + contentType } : {}), select: "provider_image_id", limit: "500"
+  }));
+  const owned = new Set(rows.map(row => String(row.provider_image_id)));
+  return ids.every(id => owned.has(id));
+}
+async function beginPublication(accountId: number, connectedId: string, provider: string, key: string, digest: string): Promise<{row:any,created:boolean}> {
+  if (!key || key.length > 128 || !/^[a-f0-9]{64}$/.test(digest)) throw new Error("invalid_idempotency_request");
+  const existing = asArray(await db("mf_publication_submissions", "GET", accountId, {
+    connected_account_id: "eq." + connectedId, provider: "eq." + provider, idempotency_key: "eq." + key, select: "*", limit: "1"
+  }))[0];
+  if (existing) {
+    if (existing.content_hash !== digest) throw new Error("idempotency_key_reused_for_different_content");
+    return { row: existing, created: false };
+  }
+  try {
+    const rows = await insert("mf_publication_submissions", accountId, {
+      connected_account_id: connectedId, provider, idempotency_key: key, content_hash: digest,
+      status: "submitting", provider_response: {}
+    }, {}, "return=representation");
+    return { row: asArray(rows)[0], created: true };
+  } catch {
+    const raced = asArray(await db("mf_publication_submissions", "GET", accountId, {
+      connected_account_id: "eq." + connectedId, provider: "eq." + provider, idempotency_key: "eq." + key, select: "*", limit: "1"
+    }))[0];
+    if (!raced || raced.content_hash !== digest) throw new Error("idempotency_key_conflict");
+    return { row: raced, created: false };
+  }
+}
+async function updatePublication(accountId: number, connectedId: string, id: string, fields: Record<string,any>): Promise<any> {
+  const rows = await patch("mf_publication_submissions", accountId, { id: "eq." + id, connected_account_id: "eq." + connectedId }, {
+    ...fields, updated_at: new Date().toISOString()
+  });
+  return asArray(rows)[0] || null;
+}
+async function oauthCallback(request: Request, origin: string, url: URL): Promise<Response> {
+  const state = url.searchParams.get("state") || "";
+  const code = url.searchParams.get("code") || "";
+  const providerError = url.searchParams.get("error") || "";
+  if (!state || state.length > 128) return json({ error: "oauth_state_invalid" }, 400, origin);
+  const config = await getDouyinConfig();
+  const stateHash = await sha256(state);
+  const now = new Date().toISOString();
+  const transactions = asArray(await dbGlobal("mf_oauth_transactions", "GET", {
+    state_hash: "eq." + stateHash, provider: "eq.douyin", consumed_at: "is.null",
+    expires_at: "gte." + now, select: "*", limit: "1"
+  }));
+  const tx = transactions[0];
+  if (!tx || tx.redirect_uri !== config.redirectUri) return json({ error: "oauth_state_expired_or_invalid" }, 400, origin);
+  const consumed = asArray(await dbGlobal("mf_oauth_transactions", "PATCH", {
+    state_hash: "eq." + stateHash, provider: "eq.douyin", consumed_at: "is.null"
+  }, { consumed_at: now }));
+  if (!consumed.length) return json({ error: "oauth_state_already_used" }, 400, origin);
+  const publicBase = new URL(config.redirectUri).origin;
+  if (providerError) return Response.redirect(publicBase + "/mediaforge/?douyin=cancelled", 303);
+  if (!code || code.length > 2048) return json({ error: "oauth_code_invalid" }, 400, origin);
+  const tokenData = await douyinRequest("https://open.douyin.com/oauth/access_token/", {
+    client_key: config.clientKey, client_secret: config.clientSecret, code, grant_type: "authorization_code"
+  }, "form");
+  const accessToken = tokenData.access_token, openId = tokenData.open_id;
+  if (typeof accessToken !== "string" || !accessToken || typeof openId !== "string" || !openId) throw new Error("douyin_oauth_identity_missing");
+  const profile = await douyinRequest("https://open.douyin.com/oauth/userinfo/", { access_token: accessToken, open_id: openId });
+  if (profile.open_id !== openId) throw new Error("douyin_oauth_identity_mismatch");
+  const rawScopes = typeof tokenData.scope === "string" && tokenData.scope ? tokenData.scope.split(",").map((x:string)=>x.trim()).filter(Boolean) : config.scopes;
+  const expiresIn = Math.max(0, Number(tokenData.expires_in) || 0);
+  const expiresAt = expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
+  await upsertConnectedAccount(Number(tx.account_id), "douyin", openId, String(profile.nickname || openId), rawScopes, accessToken,
+    typeof tokenData.refresh_token === "string" ? tokenData.refresh_token : null, expiresAt);
+  return Response.redirect(publicBase + "/mediaforge/?douyin=connected", 303);
+}
+
+
+async function sha256Bytes(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,"0")).join("");
+}
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function sanitizeWeChatHtml(input: string, uploadedImages: Set<string>): string {
+  const allowed = new Set(["p","br","strong","b","em","i","u","s","h1","h2","h3","h4","h5","h6","blockquote","ul","ol","li","div","section","span","table","thead","tbody","tr","td","th","hr","pre","code","a","img"]);
+  const blocked = new Set(["script","style","iframe","object","embed","form","svg","video","audio"]);
+  const voidTags = new Set(["br","hr","img"]);
+  const tokens = input.match(/<[^>]*>|[^<]+/g) || [];
+  const stack: string[] = [];
+  let output = "";
+  for (const token of tokens) {
+    if (!token.startsWith("<")) {
+      if (!stack.length) output += escapeHtml(token);
+      continue;
+    }
+    if (/^<!--/.test(token)) continue;
+    const close = token.match(/^<\s*\/\s*([a-z0-9]+)\s*>$/i);
+    const open = token.match(/^<\s*([a-z0-9]+)([\s\S]*?)\/?\s*>$/i);
+    if (!close && !open) { if (!stack.length) output += escapeHtml(token); continue; }
+    const tag = String((close || open)![1]).toLowerCase();
+    if (blocked.has(tag)) {
+      if (close) { const index = stack.lastIndexOf(tag); if (index >= 0) stack.splice(index, 1); }
+      else stack.push(tag);
+      continue;
+    }
+    if (stack.length || !allowed.has(tag)) continue;
+    if (close) { if (!voidTags.has(tag)) output += "</" + tag + ">"; continue; }
+    const attrsText = open![2] || "";
+    const attrs: Record<string,string> = {};
+    const attrPattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g;
+    let match: RegExpExecArray | null;
+    while ((match = attrPattern.exec(attrsText)) !== null) {
+      const name = match[1].toLowerCase();
+      const value = match[2] ?? match[3] ?? match[4] ?? "";
+      if (value.length > 256 || /[\r\n]/.test(value)) continue;
+      if (tag === "a" && name === "href") {
+        try { const u = new URL(value); if (u.protocol === "https:" && !u.username && !u.password) attrs.href = value; } catch {}
+      } else if (tag === "img" && name === "src") {
+        if (!uploadedImages.has(value)) throw new Error("公众号正文图片必须先通过 MediaForge 上传，不能引用外部图片。");
+        attrs.src = value;
+      } else if (["alt","title","width","height","align","colspan","rowspan","border"].includes(name)) {
+        attrs[name] = value;
+      }
+    }
+    if (tag === "img" && !attrs.src) throw new Error("公众号正文包含未上传或无效的图片。");
+    const rendered = Object.entries(attrs).map(([k,v]) => " " + k + '="' + escapeHtml(v) + '"').join("");
+    output += "<" + tag + rendered + ">";
+  }
+  if (stack.length) throw new Error("正文包含未闭合的危险 HTML 标签。");
+  return output;
+}
+function imageSignature(bytes: Uint8Array, contentType: string): boolean {
+  if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (contentType === "image/png") return bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  if (contentType === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
+  return false;
+}
+function safeUploadFilename(request: Request): string {
+  let name = request.headers.get("x-file-name") || "image";
+  try { name = decodeURIComponent(name); } catch {}
+  return name.split(/[\\/]/).pop()!.replace(/[^A-Za-z0-9._-]/g, "_").slice(0,120) || "image";
+}
+async function uploadWeChatMedia(accountId: number, connectedId: string, request: Request, kind: "cover"|"inline"): Promise<any> {
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  const max = kind === "cover" ? 64 * 1024 : 1024 * 1024 - 1;
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > max) throw new Error(kind === "cover" ? "公众号封面 JPEG 不得超过 64 KiB。" : "公众号正文图片必须小于 1 MiB。");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > max || !imageSignature(bytes, contentType)) throw new Error("图片格式或大小不符合微信公众号接口要求。");
+  if (kind === "cover" && contentType !== "image/jpeg") throw new Error("公众号永久封面仅接受 JPEG。");
+  if (kind === "inline" && !["image/jpeg","image/png"].includes(contentType)) throw new Error("公众号正文图片仅接受 JPEG 或 PNG。");
+  const accessToken = await wechatToken(accountId, connectedId);
+  const path = kind === "cover" ? "/cgi-bin/material/add_material" : "/cgi-bin/media/uploadimg";
+  const target = new URL("https://api.weixin.qq.com" + path);
+  target.searchParams.set("access_token", accessToken);
+  if (kind === "cover") target.searchParams.set("type", "thumb");
+  const form = new FormData();
+  form.append("media", new Blob([bytes], { type: contentType }), safeUploadFilename(request));
+  const response = await fetch(target, { method:"POST", body:form, redirect:"manual", signal:AbortSignal.timeout(30000) });
+  if (response.status >= 300 && response.status < 400) throw new Error("wechat_media_redirect_rejected");
+  const result = await response.json().catch(()=>null);
+  if (!response.ok || !result || Number(result.errcode || 0)) throw new Error("wechat_media_api_error_" + Number(result?.errcode || response.status));
+  const id = kind === "cover" ? result.media_id : result.url;
+  if (typeof id !== "string" || !id) throw new Error("wechat_media_response_missing_id");
+  if (kind === "inline") {
+    const parsed = new URL(id);
+    if (!["mmbiz.qpic.cn","mmbiz.qlogo.cn"].includes(parsed.hostname) || !["https:","http:"].includes(parsed.protocol)) throw new Error("wechat_inline_image_url_invalid");
+  }
+  const digest = await sha256Bytes(bytes);
+  await saveUploadedMedia(accountId, connectedId, id, safeUploadFilename(request),
+    kind === "cover" ? "wechat_thumb_jpeg" : "wechat_inline_image", digest);
+  return kind === "cover" ? { media_id:id, filename:safeUploadFilename(request) } : { url:id, filename:safeUploadFilename(request) };
+}
+async function uploadDouyinImage(accountId: number, connectedId: string, request: Request): Promise<any> {
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 20 * 1024 * 1024) throw new Error("抖音单张图片不得超过 20 MiB。");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > 20 * 1024 * 1024 || !imageSignature(bytes, contentType)) throw new Error("仅支持有效的 JPEG、PNG 或 WebP 图片，单张不超过 20 MiB。");
+  const { account, access_token } = await douyinToken(accountId, connectedId);
+  if (!(account.scopes || []).includes("video.create")) throw new Error("该抖音账号尚未授权 video.create 发布权限，请重新授权。");
+  const form = new FormData();
+  form.append("image", new Blob([bytes], { type:contentType }), safeUploadFilename(request));
+  const response = await fetch("https://open.douyin.com/image/upload/", {
+    method:"POST", headers:{ "access-token":access_token }, body:form, redirect:"manual", signal:AbortSignal.timeout(30000)
+  });
+  if (response.status >= 300 && response.status < 400) throw new Error("douyin_image_redirect_rejected");
+  const result = await response.json().catch(()=>null);
+  const detail = result?.data || {};
+  const extra = result?.extra || {};
+  const errorCode = Number(detail.error_code || extra.error_code || 0);
+  if (!response.ok || !result || errorCode) throw new Error("douyin_image_api_error_" + (errorCode || response.status));
+  const image = detail.image || {};
+  if (typeof image.image_id !== "string" || !image.image_id) throw new Error("douyin_image_id_missing");
+  const digest = await sha256Bytes(bytes);
+  const stored = await saveUploadedMedia(accountId, connectedId, image.image_id, safeUploadFilename(request), contentType, digest);
+  return { media:stored, width:image.width || null, height:image.height || null, notice:"图片已上传至抖音素材服务，尚未发布。" };
+}
+async function connectWeChatAccount(accountId: number, body: any): Promise<any> {
+  const appId = text(body.app_id,128), appSecret = text(body.app_secret,512), displayName = text(body.display_name,128);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(appId) || !appSecret) throw new Error("请输入有效的微信公众号 AppID 和 AppSecret。");
+  const token = await wechatRequest("/cgi-bin/stable_token", {
+    grant_type:"client_credential", appid:appId, secret:appSecret, force_refresh:false
+  });
+  if (typeof token.access_token !== "string" || !token.access_token) throw new Error("微信未返回 access_token。");
+  const expiresIn = Math.max(300,Math.min(Number(token.expires_in)||7200,86400));
+  const account = await upsertConnectedAccount(accountId,"wechat_official_account",appId,displayName||("微信公众号 "+appId),["direct_api"],token.access_token,null,new Date(Date.now()+expiresIn*1000).toISOString());
+  try { await saveProviderCredential(accountId,account.id,"app_secret",appSecret); }
+  catch (error) {
+    await patch("mf_connected_accounts",accountId,{id:"eq."+account.id},{status:"error",access_token_ciphertext:"",refresh_token_ciphertext:null});
+    throw error;
+  }
+  return {account,notice:"微信公众号 AppID 已验证；AppSecret 与 access_token 已使用 Supabase Vault 派生密钥加密保存。实际草稿/发布/统计权限仍由微信账号主体、认证和接口权限决定。"};
+}
+async function wechatAnalytics(accountId: number, connectedId: string, url: URL): Promise<any> {
+  const type = url.searchParams.get("report_type") || "";
+  const begin = url.searchParams.get("begin_date") || "";
+  const end = url.searchParams.get("end_date") || "";
+  const endpoints: Record<string,string> = {
+    daily_read:"/datacube/getarticleread", daily_share:"/datacube/getarticleshare",
+    account_summary:"/datacube/getbizsummary", article_detail:"/datacube/getarticletotaldetail"
+  };
+  if (!endpoints[type] || !/^\d{4}-\d{2}-\d{2}$/.test(begin) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error("请选择有效的微信统计类型和日期。");
+  const startDate = new Date(begin+"T00:00:00Z"), endDate = new Date(end+"T00:00:00Z");
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || end < begin) throw new Error("微信统计日期无效。");
+  const todayChina = new Date(Date.now()+8*3600000); todayChina.setUTCHours(0,0,0,0);
+  const yesterday = new Date(todayChina.getTime()-86400000).toISOString().slice(0,10);
+  if (end > yesterday) throw new Error("微信统计仅能查询到中国标准时间的昨天。");
+  if (type !== "account_summary" && begin !== end) throw new Error("该微信统计接口每次只能查询一天。");
+  if (type === "account_summary" && (endDate.getTime()-startDate.getTime())/86400000 >= 30) throw new Error("公众号概况统计日期范围不得超过 30 天。");
+  if (begin < "2025-11-01") throw new Error("该组微信公众号已发布内容统计接口从 2025-11-01 起可查询。");
+  const token = await wechatToken(accountId,connectedId);
+  const result = await wechatRequest(endpoints[type],{begin_date:begin,end_date:end},token);
+  return {report_type:type,begin_date:begin,end_date:end,list:Array.isArray(result.list)?result.list:[],is_delay:result.is_delay,
+    notice:"微信统计可能延迟；空 list 不等于零阅读，也不等于账号无权限。请结合 is_delay 和微信后台判断。"};
+}
+
 async function authenticate(request: Request): Promise<{id:number;identity:any}|null>{
   if(!SERVICE_KEY) throw new Error("server_configuration_missing");
   const authorization=request.headers.get("authorization")||"";
@@ -267,6 +720,10 @@ async function handle(request: Request): Promise<Response>{
     return new Response(null,{status:204,headers});
   }
   const url=new URL(request.url),route=url.searchParams.get("route")||"";
+  if(route==="/oauth/douyin/callback"&&request.method==="GET") {
+    try { return await oauthCallback(request, origin, url); }
+    catch (error) { return json({error:"douyin_oauth_failed",details:String(error).slice(0,180)},400,origin); }
+  }
   if(!route.startsWith("/api/"))return json({error:"route_not_found"},404,origin);
   if(route==="/api/health"&&request.method==="GET")return json({ok:true,name:"DSH MediaForge",version:"cloudflare-supabase-mvp",stage:"hosted_mvp"},200,origin);
   const account=await authenticate(request).catch(()=>null);
@@ -367,26 +824,45 @@ async function handle(request: Request): Promise<Response>{
       }
       if(route==="/api/ai/status")return json({configured:true,provider:"Kilo free-first with Pollinations fallback",credential_storage:"provider-side free tier",paid_relay:false},200,origin);
       if(route==="/api/platforms")return json({platforms:PLATFORM_PROFILES},200,origin);
-      if(route==="/api/integrations")return json({integrations:INTEGRATIONS},200,origin);
+      if(route==="/api/integrations"){
+        const tokenConfigured=await tokenVaultConfigured();
+        const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
+        const integrations=INTEGRATIONS.map(item=>item.id==="wechat"
+          ? {...item,connector_status:"direct_api_publish_and_analytics_implemented",account_read:"documented",content_read:"documented",analytics_read:"documented_with_account_permissions",draft_create:"documented",media_upload:"documented",publish:"documented_account_eligibility_required",notes:tokenConfigured?"微信公众号直连接口已接入；需填写 AppID/AppSecret 并满足微信账号认证、IP 白名单和接口权限。":"Supabase Vault 加密服务不可用。"}
+          : item.id==="douyin"
+          ? {...item,connector_status:douyinConfigured&&tokenConfigured?"account_and_image_text_publish_implemented":"configuration_required",account_read:"documented_basic_profile",content_read:"not_confirmed",analytics_read:"not_confirmed",draft_create:"not_confirmed",media_upload:"documented_application_permission_and_user_consent",publish:"documented_application_permission_and_user_consent",notes:douyinConfigured?"抖音 OAuth 与图文投稿适配器已接入；发布需 video.create 应用审核与用户授权。":"需配置抖音 Client Key、Client Secret、HTTPS 回调地址及 Vault 加密服务。"}
+          : item);
+        return json({integrations},200,origin);
+      }
       if(route==="/api/publishing/checklist"){
         const platform=url.searchParams.get("platform")||"";
         return json({platform,steps:["核对目标平台的当前官方投稿规则和账号权限。","确认标题、正文、图片、版权与来源。","预览后由账号所有者逐次确认发布。","提交后回查平台状态；审核中不等于已公开。"]},200,origin);
       }
       if(route==="/api/accounts"){
         const rows=asArray(await list("mf_connected_accounts",accountId,{select:"id,provider,platform_account_id,display_name,scopes,token_type,expires_at,connected_at,last_checked_at,revoked_at,status",order:"connected_at.desc"}));
-        return json({accounts:rows},200,origin);
+        const tokenConfigured=await tokenVaultConfigured();
+        const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
+        return json({accounts:rows,token_encryption_configured:tokenConfigured,douyin_app_configured:douyinConfigured,
+          notice:"平台令牌由 Supabase Vault 派生密钥以 AES-256-GCM 加密保存；不会向浏览器返回平台令牌或 AppSecret。"},200,origin);
       }
       if(route==="/api/items")return json({items:[],count:0},200,origin);
       if(route.startsWith("/api/accounts/")&&route.endsWith("/wechat/analytics")){
-        return json({available:false,records:[],notice:"公众号数据分析接口将在官方授权连接器迁移后开放；当前不会虚构指标。"},200,origin);
+        const connectedId=route.split("/")[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
+        try { return json({analytics:await wechatAnalytics(accountId,connectedId,url)},200,origin); }
+        catch(error){return json({error:String(error).slice(0,220)},502,origin);}
       }
       if(route.startsWith("/api/accounts/")&&route.endsWith("/wechat/drafts")){
-        return json({drafts:[],notice:"公众号草稿箱 API 尚未迁移；当前没有读取或修改远端草稿。"},200,origin);
+        const connectedId=route.split("/")[3];
+        const account=await getConnectedAccount(accountId,connectedId);
+        if(!account||account.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
+        const drafts=await list("mf_wechat_drafts",accountId,{connected_account_id:"eq."+connectedId,select:"*",order:"created_at.desc",limit:"100"});
+        return json({drafts},200,origin);
       }
       if(route.startsWith("/api/accounts/")&&route.endsWith("/publications")){
         const accountUuid=route.split("/")[3];
-        const rows=await db("mf_publication_submissions","GET",accountId,{connected_account_id:"eq."+accountUuid,select:"id,provider,idempotency_key,content_hash,status,provider_item_id,provider_response,error_code,error_message,created_at,updated_at",order:"created_at.desc"});
-        return json({publications:rows},200,origin);
+        const rows=await db("mf_publication_submissions","GET",accountId,{connected_account_id:"eq."+accountUuid,select:"*",order:"created_at.desc"});
+        return json({submissions:rows},200,origin);
       }
       if(route.startsWith("/api/drafts/")&&route.endsWith("/revisions")){
         const id=route.split("/")[3];return json({revisions:await db("mf_draft_revisions","GET",accountId,{draft_id:"eq."+id,select:"*",order:"saved_at.desc",limit:"100"})},200,origin);
@@ -423,7 +899,169 @@ async function handle(request: Request): Promise<Response>{
       if(route==="/api/items?")return json({items:[],count:0},200,origin);
     }
     if(request.method==="POST"){
+      // Handle binary uploads before JSON parsing; connected account IDs are UUID strings.
+      const routeParts=route.split("/");
+      if(routeParts.length===6&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="wechat"&&["covers","images"].includes(routeParts[5])){
+        const connectedId=routeParts[3],kind=routeParts[5]==="covers"?"cover":"inline";
+        const connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="wechat_official_account"||connected.status!=="connected")return json({error:"WeChat account not found"},404,origin);
+        try{return json(kind==="cover"?{cover:await uploadWeChatMedia(accountId,connectedId,request,"cover")}:{image:await uploadWeChatMedia(accountId,connectedId,request,"inline")},201,origin);}
+        catch(error){return json({error:String(error).slice(0,220)},502,origin);}
+      }
+      if(routeParts.length===5&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="images"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="douyin"||connected.status!=="connected")return json({error:"Douyin account not found"},404,origin);
+        try{return json(await uploadDouyinImage(accountId,connectedId,request),201,origin);}
+        catch(error){return json({error:String(error).slice(0,220)},502,origin);}
+      }
       const body=await readJson(request);
+      if(route==="/api/accounts/douyin/oauth/start"){
+        if(!(await tokenVaultConfigured()))return json({error:"Supabase Vault token encryption is unavailable."},503,origin);
+        const config=await getDouyinConfig();
+        const state=encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        const verifier=encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        const stateHash=await sha256(state),expiresAt=new Date(Date.now()+10*60*1000).toISOString();
+        await dbGlobal("mf_oauth_transactions","POST",{},{
+          state_hash:stateHash,account_id:accountId,provider:"douyin",redirect_uri:config.redirectUri,
+          code_verifier_ciphertext:await encryptProviderSecret(verifier),expires_at:expiresAt
+        });
+        const authUrl=new URL("https://open.douyin.com/platform/oauth/connect/");
+        authUrl.searchParams.set("client_key",config.clientKey);
+        authUrl.searchParams.set("response_type","code");
+        authUrl.searchParams.set("scope",config.scopes.join(","));
+        authUrl.searchParams.set("redirect_uri",config.redirectUri);
+        authUrl.searchParams.set("state",state);
+        return json({authorization_url:authUrl.toString(),notice:"即将跳转到抖音官方授权页；MediaForge 不会收集抖音密码。"},200,origin);
+      }
+      if(route==="/api/accounts/wechat/connect"){
+        if(!(await tokenVaultConfigured()))return json({error:"Supabase Vault token encryption is unavailable."},503,origin);
+        try{return json(await connectWeChatAccount(accountId,body),201,origin);}
+        catch(error){return json({error:String(error).slice(0,220)},502,origin);}
+      }
+      if(routeParts.length===5&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="refresh"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected)return json({error:"Connected account not found"},404,origin);
+        if(connected.provider==="wechat_official_account"){
+          const token=await wechatToken(accountId,connectedId);
+          return json({account:await getConnectedAccount(accountId,connectedId),refreshed:Boolean(token),notice:"微信公众号 access_token 已刷新。"},200,origin);
+        }
+        if(connected.provider==="douyin"){
+          const refreshed=await douyinToken(accountId,connectedId);
+          return json({account:await getConnectedAccount(accountId,connectedId),refreshed:Boolean(refreshed.access_token),notice:"抖音授权令牌已刷新。"},200,origin);
+        }
+        return json({error:"Unsupported connected-account provider"},400,origin);
+      }
+      if(routeParts.length===6&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="wechat"&&routeParts[5]==="drafts"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
+        const title=text(body.title,64),author=text(body.author,16),digest=text(body.digest,120),content=String(body.content||"");
+        const mediaId=text(body.thumb_media_id,512),sourceUrl=text(body.content_source_url,2048);
+        if(!title||!content.trim()||content.length>=20000||new TextEncoder().encode(content).length>=1024*1024)return json({error:"标题需为 1–64 字，正文需小于 20,000 字且小于 1 MiB。"},400,origin);
+        if(body.author!=null&&String(body.author).length>16)return json({error:"作者名称不得超过 16 字。"},400,origin);
+        if(body.digest!=null&&String(body.digest).length>120)return json({error:"摘要不得超过 120 字。"},400,origin);
+        if(sourceUrl){try{const parsed=new URL(sourceUrl);if(parsed.protocol!=="https:"||parsed.username||parsed.password)return json({error:"原文链接必须是无凭据的 HTTPS 地址。"},400,origin);}catch{return json({error:"原文链接无效。"},400,origin);}}
+        const covers=asArray(await db("mf_uploaded_media","GET",accountId,{connected_account_id:"eq."+connectedId,provider_image_id:"eq."+mediaId,content_type:"eq.wechat_thumb_jpeg",select:"id",limit:"1"}));
+        if(!mediaId||!covers.length)return json({error:"请先为当前公众号上传 JPEG 封面。"},400,origin);
+        const imageRows=asArray(await list("mf_uploaded_media",accountId,{connected_account_id:"eq."+connectedId,content_type:"eq.wechat_inline_image",select:"provider_image_id",limit:"500"}));
+        const safeContent=sanitizeWeChatHtml(content,new Set(imageRows.map(x=>String(x.provider_image_id))));
+        if(!safeContent.trim()||new TextEncoder().encode(safeContent).length>=1024*1024)return json({error:"正文清理后为空或超过 1 MiB。"},400,origin);
+        const needOpenComment=Number(body.need_open_comment||0),fansOnly=Number(body.only_fans_can_comment||0);
+        if(![0,1].includes(needOpenComment)||![0,1].includes(fansOnly))return json({error:"评论设置值无效。"},400,origin);
+        const token=await wechatToken(accountId,connectedId);
+        const article:any={title,author,digest,content:safeContent,thumb_media_id:mediaId,need_open_comment:needOpenComment,only_fans_can_comment:fansOnly};
+        if(sourceUrl)article.content_source_url=sourceUrl;
+        const result=await wechatRequest("/cgi-bin/draft/add",{articles:[article]},token);
+        if(typeof result.media_id!=="string"||!result.media_id)return json({error:"微信未返回草稿 media_id，不能确认草稿已创建。"},502,origin);
+        const saved=await insert("mf_wechat_drafts",accountId,{connected_account_id:connectedId,media_id:result.media_id,title},
+          {on_conflict:"account_id,connected_account_id,media_id"},"resolution=merge-duplicates,return=representation");
+        return json({draft:{media_id:result.media_id,title,created_at:asArray(saved)[0]?.created_at||new Date().toISOString()},
+          notice:"微信草稿已创建；尚未发布。"},201,origin);
+      }
+      if(routeParts.length===6&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="wechat"&&routeParts[5]==="publish"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
+        if(body.confirm_publish!==true)return json({error:"需要明确确认发布。"},400,origin);
+        const mediaId=text(body.media_id,512),key=text(body.idempotency_key,128);
+        const drafts=asArray(await db("mf_wechat_drafts","GET",accountId,{connected_account_id:"eq."+connectedId,media_id:"eq."+mediaId,select:"media_id",limit:"1"}));
+        if(!mediaId||!drafts.length)return json({error:"只能提交当前 MediaForge 账号创建并跟踪的微信草稿。"},400,origin);
+        const digest=await sha256(mediaId),started=await beginPublication(accountId,connectedId,"wechat_official_account",key,digest);
+        if(!started.created){
+          if(started.row.status==="submitted_for_review")return json({submission:started.row,status:started.row.status,notice:"该草稿已提交过；为避免重复发布，不会再次提交。"},200,origin);
+          return json({submission:started.row,status:started.row.status,error:"该发布请求已有记录，请先核对微信后台。"},409,origin);
+        }
+        try{
+          const token=await wechatToken(accountId,connectedId);
+          const result=await wechatRequest("/cgi-bin/freepublish/submit",{media_id:mediaId},token);
+          if(typeof result.publish_id!=="string"||!result.publish_id)throw Object.assign(new Error("wechat_publish_id_missing"),{outcomeUnknown:true});
+          const submission=await updatePublication(accountId,connectedId,started.row.id,{
+            status:"submitted_for_review",provider_item_id:mediaId,provider_video_id:result.publish_id,
+            provider_response:{publish_id:result.publish_id,msg_data_id:result.msg_data_id||null}
+          });
+          return json({submission,notice:"微信已受理发布任务；请继续查询 publish_status。提交受理不代表文章已经公开。"},202,origin);
+        }catch(error){
+          const status=(error as any)?.providerCode?"failed":"unknown";
+          const submission=await updatePublication(accountId,connectedId,started.row.id,{
+            status,error_code:(error as any)?.providerCode?String((error as any).providerCode):null,
+            error_message:String(error).slice(0,220)
+          });
+          return json({submission,status,error:String(error).slice(0,220)},502,origin);
+        }
+      }
+      if(routeParts.length===6&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="wechat"&&routeParts[5]==="publish-status"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
+        const publishId=text(body.publish_id,256);
+        if(!publishId)return json({error:"publish_id is required"},400,origin);
+        const token=await wechatToken(accountId,connectedId);
+        const result=await wechatRequest("/cgi-bin/freepublish/get",{publish_id:publishId},token);
+        const status=Number(result.publish_status);
+        const labels:Record<number,string>={0:"published",1:"publishing",2:"originality_review_failed",3:"publish_failed",4:"platform_review_rejected",5:"deleted",6:"system_blocked"};
+        const urls:string[]=[];
+        if(result.article_detail&&Array.isArray(result.article_detail.item))for(const item of result.article_detail.item)if(typeof item.article_url==="string")urls.push(item.article_url);
+        return json({publish:{publish_id:publishId,publish_status:status,status_label:labels[status]||"unknown",article_urls:urls,fail_idx:result.fail_idx||[]}},200,origin);
+      }
+      if(routeParts.length===6&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="douyin"&&routeParts[5]==="publish-image-text"){
+        const connectedId=routeParts[3],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected||connected.provider!=="douyin")return json({error:"Douyin account not found"},404,origin);
+        if(body.confirm_publish!==true)return json({error:"需要明确确认发布。"},400,origin);
+        const caption=text(body.text,1000),imageIds=Array.isArray(body.image_ids)?body.image_ids.map(x=>String(x)):[],key=text(body.idempotency_key,128);
+        if(!caption||!imageIds.length||imageIds.length>30||imageIds.some(x=>!x||x.length>4096)||new Set(imageIds).size!==imageIds.length)return json({error:"图文正文需为 1–1000 字，并选择 1–30 张唯一图片。"},400,origin);
+        if(!(connected.scopes||[]).includes("video.create"))return json({error:"当前抖音账号没有 video.create 发布授权。"},403,origin);
+        if(!(await mediaOwned(accountId,connectedId,imageIds)))return json({error:"所有图片都必须先上传到当前抖音账号。"},400,origin);
+        const digest=await sha256(JSON.stringify({caption,imageIds})),started=await beginPublication(accountId,connectedId,"douyin",key,digest);
+        if(!started.created){
+          if(started.row.status==="submitted_for_review")return json({submission:started.row,status:started.row.status,notice:"该图文已提交过；为避免重复投稿，不会再次提交。"},200,origin);
+          return json({submission:started.row,status:started.row.status,error:"该投稿请求已有记录，请先核对抖音创作中心。"},409,origin);
+        }
+        try{
+          const {account:linked,access_token}=await douyinToken(accountId,connectedId);
+          const target=new URL("https://open.douyin.com/image_text/create/");
+          target.searchParams.set("open_id",linked.platform_account_id);
+          const result=await douyinRequest(target.toString(),{text:caption,image_list:imageIds},"json",{"access-token":access_token});
+          const itemId=typeof result.item_id==="string"?result.item_id:(typeof result.video_id==="string"?result.video_id:"");
+          if(!itemId)throw Object.assign(new Error("douyin_item_id_missing"),{outcomeUnknown:true});
+          const submission=await updatePublication(accountId,connectedId,started.row.id,{
+            status:"submitted_for_review",provider_item_id:itemId,provider_response:{item_id:itemId}
+          });
+          return json({submission,notice:"抖音已受理图文投稿；审核期间仅自己可见，最终展示状态以抖音平台为准。该接口不提供可控可见范围。"},202,origin);
+        }catch(error){
+          const status=(error as any)?.providerCode?"failed":"unknown";
+          const submission=await updatePublication(accountId,connectedId,started.row.id,{
+            status,error_code:(error as any)?.providerCode?String((error as any).providerCode):null,
+            error_message:String(error).slice(0,220)
+          });
+          return json({submission,status,error:String(error).slice(0,220)},502,origin);
+        }
+      }
+      if(routeParts.length===7&&routeParts[1]==="api"&&routeParts[2]==="accounts"&&routeParts[4]==="publications"&&routeParts[6]==="resolve"){
+        if(body.confirmed_not_published!==true)return json({error:"需要明确确认该内容未发布。"},400,origin);
+        const connectedId=routeParts[3],submissionId=routeParts[5],connected=await getConnectedAccount(accountId,connectedId);
+        if(!connected)return json({error:"Connected account not found"},404,origin);
+        const existing=asArray(await db("mf_publication_submissions","GET",accountId,{id:"eq."+submissionId,connected_account_id:"eq."+connectedId,select:"*",limit:"1"}))[0];
+        if(!existing||!["unknown","submitting"].includes(existing.status))return json({error:"只有状态不确定的发布记录可以人工解除保护。"},409,origin);
+        const updated=await updatePublication(accountId,connectedId,submissionId,{status:"failed",error_code:"MANUAL_NOT_PUBLISHED",error_message:"User confirmed the item is absent from the provider account."});
+        return json({resolved:true,submission:updated},200,origin);
+      }
       if(route==="/api/auth/login"||route==="/api/auth/logout")return json({error:"请使用主站账号登录；MediaForge 不再单独收集工作台密码。"},410,origin);
       if(route==="/api/sources"){
         const name=text(body.name,160),feedUrl=text(body.url,2048);
@@ -609,7 +1247,7 @@ async function handle(request: Request): Promise<Response>{
         return json({variant:asArray(rows)[0],provider:result.provider},201,origin);
       }
       if(route.startsWith("/api/accounts/")||route.startsWith("/api/wechat/")||route.startsWith("/api/douyin/")){
-        return json({error:"该平台授权/发布连接器尚未完成 Supabase 迁移；没有执行发布，也不会收集平台密码。"},501,origin);
+        return json({error:"该平台接口路径或请求方法不受支持。"},404,origin);
       }
       return json({error:"API endpoint not yet ported to the Cloudflare/Supabase runtime",route},501,origin);
     }
@@ -655,7 +1293,8 @@ async function handle(request: Request): Promise<Response>{
       }
       if(route.startsWith("/api/accounts/")){
         const id=route.split("/")[3],rows=await patch("mf_connected_accounts",accountId,{id:"eq."+id},{status:"revoked",revoked_at:new Date().toISOString(),access_token_ciphertext:"",refresh_token_ciphertext:null});
-        return asArray(rows).length?json({revoked:true,account_id:id,notice:"本地令牌已清除；如平台提供远端撤销接口，仍需在平台侧撤销。"},200,origin):json({error:"Connected account not found"},404,origin);
+        if(asArray(rows).length){await deleteProviderCredentials(accountId,id);return json({revoked:true,account_id:id,notice:"本地访问令牌与 AppSecret 已清除；请按平台要求在对应后台撤销授权。"},200,origin);}
+        return json({error:"Connected account not found"},404,origin);
       }
       if(route.startsWith("/api/sources/")){
         const id=route.split("/")[3],rows=await remove("mf_sources",accountId,{id:"eq."+id});
