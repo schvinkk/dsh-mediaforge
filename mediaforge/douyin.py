@@ -201,8 +201,8 @@ class DouyinConnector:
         account = self.accounts.get_account(account_id)
         if account is None or account.get("provider") != "douyin":
             raise ValueError("Douyin account was not found")
-        if "video.create.bind" not in account.get("scopes", []):
-            raise DouyinError("This Douyin account has not granted the video.create.bind publishing scope")
+        if "video.create" not in account.get("scopes", []):
+            raise DouyinError("This Douyin account has not granted the video.create publishing scope")
         if not isinstance(text, str) or not text.strip() or len(text) > 1000:
             raise ValueError("Douyin image-text caption must contain 1–1000 characters")
         if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
