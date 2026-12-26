@@ -50,11 +50,11 @@ class DouyinConnectorTests(unittest.TestCase):
             "MEDIAFORGE_DOUYIN_CLIENT_KEY": "key",
             "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "secret",
             "MEDIAFORGE_DOUYIN_REDIRECT_URI": "https://mediaforge.example/oauth/douyin/callback",
-            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create.bind",
+            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create",
         }
         with patch.dict(os.environ, env, clear=True):
             config = DouyinConfig.from_env()
-        self.assertEqual(config.scopes, ("user_info", "video.create.bind"))
+        self.assertEqual(config.scopes, ("user_info", "video.create"))
         with patch.dict(os.environ, {**env, "MEDIAFORGE_DOUYIN_REDIRECT_URI": "http://mediaforge.example/oauth/douyin/callback"}, clear=True):
             with self.assertRaises(DouyinError):
                 DouyinConfig.from_env()
@@ -128,7 +128,7 @@ class DouyinConnectorTests(unittest.TestCase):
     def test_upload_image_uses_authorized_scope_and_multipart_binary(self):
         account = self.repo.upsert_account(
             provider="douyin", platform_account_id="publish-id", display_name="Creator",
-            scopes=["user_info", "video.create.bind"],
+            scopes=["user_info", "video.create"],
             access_token="image-access-token", refresh_token="refresh",
         )
         png = b"\x89PNG\r\n\x1a\n" + b"valid-image-payload"
@@ -141,7 +141,8 @@ class DouyinConnectorTests(unittest.TestCase):
         self.assertEqual(result["image_id"], "uploaded-image-id")
         request, timeout = opener.requests[0]
         self.assertEqual(timeout, 30)
-        self.assertIn("publish-id", request.full_url)
+        self.assertEqual(urlparse(request.full_url).path, "/image/upload/")
+        self.assertNotIn("open_id", parse_qs(urlparse(request.full_url).query))
         self.assertEqual(request.headers.get("Access-token"), "image-access-token")
         self.assertIn(b'name="image"', request.data)
         self.assertIn(png, request.data)
@@ -156,7 +157,7 @@ class DouyinConnectorTests(unittest.TestCase):
             connector.upload_image(account["id"], "x.png", "image/png", b"not-a-png")
         account2 = self.repo.upsert_account(
             provider="douyin", platform_account_id="bad-png-id", display_name="Creator",
-            scopes=["user_info", "video.create.bind"], access_token="write-token",
+            scopes=["user_info", "video.create"], access_token="write-token",
         )
         with self.assertRaises(ValueError):
             connector.upload_image(account2["id"], "x.png", "image/png", b"not-a-png")
@@ -164,7 +165,7 @@ class DouyinConnectorTests(unittest.TestCase):
     def test_publish_image_text_uses_uploaded_ids_and_returns_review_identifiers(self):
         account = self.repo.upsert_account(
             provider="douyin", platform_account_id="publish-id-2", display_name="Creator",
-            scopes=["user_info", "video.create.bind"],
+            scopes=["user_info", "video.create"],
             access_token="publish-access-token",
         )
         self.repo.save_uploaded_media(account["id"], "img-1", "one.png", "image/png", "a" * 64)
@@ -173,14 +174,15 @@ class DouyinConnectorTests(unittest.TestCase):
             "extra": {"error_code": 0},
         }])
         connector = DouyinConnector(self.config, self.repo, opener=opener)
-        result = connector.publish_image_text(account["id"], "A caption #topic", ["img-1"], 0)
+        result = connector.publish_image_text(account["id"], "A caption #topic", ["img-1"])
         self.assertEqual(result["item_id"], "item-123")
         request, _ = opener.requests[0]
         payload = json.loads(request.data.decode())
         self.assertEqual(payload["image_list"], ["img-1"])
-        self.assertEqual(payload["private_status"], 0)
+        self.assertNotIn("private_status", payload)
         self.assertEqual(request.headers.get("Access-token"), "publish-access-token")
-        self.assertIn("publish-id-2", request.full_url)
+        self.assertEqual(urlparse(request.full_url).path, "/image_text/create/")
+        self.assertEqual(parse_qs(urlparse(request.full_url).query)["open_id"], ["publish-id-2"])
 
     def test_publish_image_text_rejects_missing_scope_and_invalid_payload(self):
         account = self.repo.upsert_account(
@@ -192,7 +194,7 @@ class DouyinConnectorTests(unittest.TestCase):
             connector.publish_image_text(account["id"], "caption", ["img-1"])
         writable = self.repo.upsert_account(
             provider="douyin", platform_account_id="writable-id", display_name="Creator",
-            scopes=["video.create.bind"], access_token="write-token",
+            scopes=["video.create"], access_token="write-token",
         )
         with self.assertRaises(ValueError):
             connector.publish_image_text(writable["id"], "", ["img-1"])
@@ -200,7 +202,7 @@ class DouyinConnectorTests(unittest.TestCase):
     def test_uploaded_media_ownership_and_publication_idempotency(self):
         account = self.repo.upsert_account(
             provider="douyin", platform_account_id="idempotent-id", display_name="Creator",
-            scopes=["user_info", "video.create.bind"], access_token="token",
+            scopes=["user_info", "video.create"], access_token="token",
         )
         self.repo.save_uploaded_media(account["id"], "image-id", "cover.png", "image/png", "a" * 64)
         self.assertTrue(self.repo.owns_uploaded_media(account["id"], ["image-id"]))
@@ -219,7 +221,7 @@ class DouyinConnectorTests(unittest.TestCase):
     def test_uncertain_submission_can_only_be_resolved_for_owning_account(self):
         account = self.repo.upsert_account(
             provider="douyin", platform_account_id="uncertain-id", display_name="Creator",
-            scopes=["user_info", "video.create.bind"], access_token="token",
+            scopes=["user_info", "video.create"], access_token="token",
         )
         submission, created = self.repo.begin_submission(
             account["id"], "douyin", "uncertain-key", "d" * 64,
@@ -234,7 +236,7 @@ class DouyinConnectorTests(unittest.TestCase):
     def test_publish_transport_failure_is_classified_as_uncertain(self):
         account = self.repo.upsert_account(
             provider="douyin", platform_account_id="uncertain-publish-id",
-            display_name="Creator", scopes=["video.create.bind"],
+            display_name="Creator", scopes=["video.create"],
             access_token="token",
         )
         self.repo.save_uploaded_media(account["id"], "uncertain-image", "image.png", "image/png", "f" * 64)
