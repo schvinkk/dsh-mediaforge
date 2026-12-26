@@ -920,8 +920,8 @@ class Handler(BaseHTTPRequestHandler):
                 account = repository.get_account(account_id)
                 if account is None or account.get("provider") != "douyin":
                     return self._json(404, {"error": "Douyin account not found"})
-                if "video.create.bind" not in account.get("scopes", []):
-                    return self._json(403, {"error": "This account has not granted the video.create.bind scope"})
+                if "video.create" not in account.get("scopes", []):
+                    return self._json(403, {"error": "This account has not granted the video.create scope"})
                 filename, content_type, image_bytes = self._read_binary_image()
                 uploaded = DouyinConnector(config, repository).upload_image(
                     account_id, filename, content_type, image_bytes,
@@ -948,24 +948,20 @@ class Handler(BaseHTTPRequestHandler):
                 account = repository.get_account(account_id)
                 if account is None or account.get("provider") != "douyin":
                     return self._json(404, {"error": "Douyin account not found"})
-                if "video.create.bind" not in account.get("scopes", []):
-                    return self._json(403, {"error": "This account has not granted the video.create.bind scope"})
+                if "video.create" not in account.get("scopes", []):
+                    return self._json(403, {"error": "This account has not granted the video.create scope"})
                 text_value = body.get("text")
                 image_ids = body.get("image_ids")
-                private_status = body.get("private_status", 1)
                 if not isinstance(text_value, str) or not text_value.strip() or len(text_value) > 1000:
                     return self._json(400, {"error": "图文正文必须为 1–1000 个字符。"})
                 if (not isinstance(image_ids, list) or not 1 <= len(image_ids) <= 30
                         or any(not isinstance(item, str) or not item or len(item) > 1024 for item in image_ids)
                         or len(set(image_ids)) != len(image_ids)):
                     return self._json(400, {"error": "请选择 1–30 张已上传且不重复的图片。"})
-                if type(private_status) is not int or private_status not in {0, 1, 2}:
-                    return self._json(400, {"error": "可见范围参数无效。"})
                 if not repository.owns_uploaded_media(account_id, image_ids):
                     return self._json(400, {"error": "Every image must first be uploaded for this Douyin account"})
                 content_digest = hashlib.sha256(json.dumps({
                     "text": text_value, "image_ids": image_ids,
-                    "private_status": private_status,
                 }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
                 try:
                     submission, created = repository.begin_submission(
@@ -985,7 +981,7 @@ class Handler(BaseHTTPRequestHandler):
                     })
                 try:
                     result = DouyinConnector(config, repository).publish_image_text(
-                        account_id, text_value, image_ids, private_status,
+                        account_id, text_value, image_ids,
                     )
                 except DouyinError as exc:
                     status = "unknown" if exc.outcome_unknown else "failed"
