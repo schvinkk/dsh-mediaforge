@@ -4,7 +4,7 @@ This directory tracks the Supabase backend used by the hosted MediaForge module.
 
 - Supabase project ref: `kcbnsjcrhnekkltdxuhi`
 - Edge Function: `mediaforge-api`
-- Deployed function version: `6` (2026-12-26)
+- Deployed function version: `7` (2026-12-26)
 - JWT gateway verification: disabled intentionally; the function validates the main-site account credential through the existing `ai-auth` service before reading or writing account-scoped data. The Douyin OAuth callback is the only unauthenticated account-connector route; it is protected by a short-lived, one-time state transaction.
 - The service-role credential is supplied to the Edge Function by Supabase as `SUPABASE_SERVICE_ROLE_KEY`; it must never be copied into browser code, GitHub, or Cloudflare Worker variables. `SUPABASE_URL` defaults to this project URL. `MEDIAFORGE_AUTH_URL` is optional and defaults to `SUPABASE_URL/functions/v1/ai-auth/ai`.
 
@@ -30,7 +30,7 @@ The hosted API supports account-scoped creator profiles, sources, content ingest
 - The Worker proxies `/mediaforge/oauth/douyin/callback` to the Edge Function. Register that exact HTTPS redirect URI in the Douyin Open Platform application.
 - Image-text submission requires explicit confirmation and an idempotency key. The official endpoint enters platform review; during review the post is only visible to the creator. The current image-text API does not expose a controllable visibility parameter. Video publishing and Douyin analytics are not implemented.
 
-The browser never receives platform access tokens or AppSecrets. OAuth state is short-lived, single-use, and stored as a hash. Connected-account IDs are UUIDs and must be treated as opaque strings by clients.
+The browser never receives platform access tokens or AppSecrets. OAuth state is short-lived, single-use, and stored as a hash. The public health route reports only non-sensitive Vault/app-configuration booleans; account and publication data routes still require the main-site account credential. Connected-account IDs are UUIDs and must be treated as opaque strings by clients.
 
 ## Supabase database migrations
 
