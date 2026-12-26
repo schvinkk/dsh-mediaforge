@@ -390,12 +390,12 @@ class APIServerTests(unittest.TestCase):
             "MEDIAFORGE_DOUYIN_CLIENT_KEY": "client",
             "MEDIAFORGE_DOUYIN_CLIENT_SECRET": "secret",
             "MEDIAFORGE_DOUYIN_REDIRECT_URI": redirect_uri,
-            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create.bind",
+            "MEDIAFORGE_DOUYIN_SCOPES": "user_info,video.create",
         }
         repository = AccountRepository(self.db, TokenVault(key))
         account = repository.upsert_account(
             provider="douyin", platform_account_id="publish-open-id",
-            display_name="Creator", scopes=["user_info", "video.create.bind"],
+            display_name="Creator", scopes=["user_info", "video.create"],
             access_token="publish-access-token", refresh_token="refresh-token",
         )
         png = b"\x89PNG\r\n\x1a\n" + b"test-image-bytes"
@@ -406,7 +406,7 @@ class APIServerTests(unittest.TestCase):
                 "filename": filename, "content_type": content_type,
                 "sha256": hashlib.sha256(image_bytes).hexdigest(),
             }
-        def fake_publish(account_id, text, image_ids, private_status):
+        def fake_publish(account_id, text, image_ids):
             return {"item_id": "item-123", "video_id": "video-456"}
         with patch.dict(os.environ, environment, clear=True):
             upload_request = Request(
@@ -424,7 +424,6 @@ class APIServerTests(unittest.TestCase):
                 "idempotency_key": "client-request-123",
                 "text": "Test caption #topic",
                 "image_ids": ["douyin-image-id"],
-                "private_status": 1,
             }
             publish_mock = Mock(side_effect=fake_publish)
             with patch("mediaforge.__main__.DouyinConnector.publish_image_text", publish_mock):
