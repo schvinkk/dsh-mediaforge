@@ -1020,7 +1020,7 @@ async function loadAccounts() {
     } else if (!data.token_encryption_configured) {
       messageEl.textContent = "Supabase Vault 加密服务暂不可用，平台账号连接已暂停。";
     } else if (!data.douyin_app_configured) {
-      messageEl.textContent = "尚未配置抖音开放平台应用。请设置 Client Key、Client Secret 和已登记的 HTTPS 回调地址。";
+      messageEl.textContent = "尚未配置抖音开放平台应用。请在 Supabase Edge Function Secrets 设置 MEDIAFORGE_DOUYIN_CLIENT_KEY、MEDIAFORGE_DOUYIN_CLIENT_SECRET、MEDIAFORGE_DOUYIN_REDIRECT_URI=https://xiaokai-useful-box.us.ci/mediaforge/oauth/douyin/callback，以及 MEDIAFORGE_DOUYIN_SCOPES=user_info,video.create。";
     } else {
       messageEl.textContent = "抖音授权会跳转至官方页面；当前仅请求配置的最小权限。";
     }
