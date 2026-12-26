@@ -736,7 +736,7 @@ async function handle(request: Request): Promise<Response>{
   if(route==="/api/health"&&request.method==="GET"){
     const vaultConfigured=await tokenVaultConfigured();
     const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
-    return json({ok:true,name:"DSH MediaForge",version:"connectors-v9",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
+    return json({ok:true,name:"DSH MediaForge",version:"connectors-v12",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
   }
   const account=await authenticate(request).catch(()=>null);
   if(route==="/api/auth/status"&&request.method==="GET")return json({required:true,authenticated:Boolean(account)},200,origin);
