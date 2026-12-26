@@ -135,7 +135,11 @@ async function decryptProviderSecret(envelope: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 async function tokenVaultConfigured(): Promise<boolean> {
-  try { await mediaforgeTokenKey(); return true; } catch { return false; }
+  try {
+    const probe = "dsh-mediaforge-vault-health";
+    const encrypted = await encryptProviderSecret(probe);
+    return (await decryptProviderSecret(encrypted)) === probe;
+  } catch { return false; }
 }
 async function dbGlobal(table: string, method: string, params: Record<string,unknown> = {}, body: any = null, prefer: string = "return=representation"): Promise<any> {
   const url = restUrl(table, params);
