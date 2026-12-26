@@ -4,7 +4,7 @@ This directory tracks the Supabase backend used by the hosted MediaForge module.
 
 - Supabase project ref: `kcbnsjcrhnekkltdxuhi`
 - Edge Function: `mediaforge-api`
-- Deployed function version: `7` (2026-12-26)
+- Deployed function version: `8` (2026-12-26)
 - JWT gateway verification: disabled intentionally; the function validates the main-site account credential through the existing `ai-auth` service before reading or writing account-scoped data. The Douyin OAuth callback is the only unauthenticated account-connector route; it is protected by a short-lived, one-time state transaction.
 - The service-role credential is supplied to the Edge Function by Supabase as `SUPABASE_SERVICE_ROLE_KEY`; it must never be copied into browser code, GitHub, or Cloudflare Worker variables. `SUPABASE_URL` defaults to this project URL. `MEDIAFORGE_AUTH_URL` is optional and defaults to `SUPABASE_URL/functions/v1/ai-auth/ai`.
 
@@ -46,6 +46,6 @@ The original SQL for those three historical migrations still needs to be reconst
 
 ## Verification boundary
 
-The Edge Function source is tracked at `supabase/functions/mediaforge-api/index.ts`. Supabase accepted and deployed version 6. The database Vault function and connector table permissions were verified. No social accounts are currently connected, so real WeChat/Douyin OAuth, upload, analytics, and publication calls still require the user's platform app configuration and an authorized test account before they can be end-to-end verified.
+The Edge Function source is tracked at `supabase/functions/mediaforge-api/index.ts`. Supabase accepted and deployed version 6. The database Vault function and connector table permissions were verified. The public health probe also performs an AES-256-GCM encrypt/decrypt round-trip without writing a token or exposing the key. No social accounts are currently connected, so real WeChat/Douyin OAuth, upload, analytics, and publication calls still require the user's platform app configuration and an authorized test account before they can be end-to-end verified.
 
 Other platforms (Xiaohongshu, Weibo, Zhihu, Toutiao, Baijiahao) remain research/export workflows; do not advertise automated account connection or publishing for them.
