@@ -2,6 +2,28 @@
 
 All notable changes to DSH MediaForge are documented here. This project is in early development; entries describe repository functionality, not a stable production release.
 
+## 0.4.1 — 托管形态（Cloudflare Worker + Supabase Edge）全面对齐
+
+### 托管 Edge Function（`supabase/functions/mediaforge-api/index.ts`）
+
+- 托管 API 补齐到与本地 0.4.0 服务同一套能力（capabilities 23 项）：`/api/overview`（KPI、14 天采集趋势、流水线、近期排期、热线选题、最新采集、活跃来源）、`/api/sources/templates`（22 个源模板 / 4 大类，与本地 catalog 逐条一致）、`/api/calendar/upcoming`、`/api/backup`（13 张业务表 JSON 备份 + attachment 下载头，不导出账号/凭据表）、`/api/topics/{id}` 详情与证据、`/api/items/{id}/topic`（转为选题，含账号画像排除词校验与幂等）、`/api/drafts/{id}/compose`（标题建议 / 钩子 / 大纲 / 润色 / 精简 / 扩写）、`/api/drafts/{id}/export?format=html`、`/api/draft-variants/{id}/export?format=html`（仅微信公众号允许 HTML）。
+- `/api/items` 支持关键词 `q`、来源 `source_id`、分页 `limit`/`offset`，返回 `{items, count, limit, offset}`；非法 `source_id`、非法日期、非法 `days` 均返回 400，不再 500。
+- 微信公众号 HTML 导出补齐安全转义（`<script>` 等标签转义、拒绝 `javascript:` 链接）与完整 Markdown 渲染（标题、列表、引用、代码块、链接、粗斜体、分割线）。
+- 发布前检查清单 `GET /api/publishing/checklist?platform=` 返回与本地一致的 Markdown 文本（通用步骤 + 7 平台专属步骤）。
+- `/api/health` 版本号 0.4.1，能力列表与本地完全对应（`supabase_persistence` / `free_ai_gateway`）。
+
+### Web 工作台（托管模式）
+
+- 修复 iframe 嵌入场景下宿主通过 `postMessage` 下发账号密钥、但 localStorage 尚无值时 API 请求不带 `Authorization` 的隐患。
+- 下载拦截：同源 `/api/*`、`/mediaforge/api/*` 导出链接统一经带鉴权的 `fetch` 取 Blob 后触发本地下载，沿用 `Content-Disposition` 文件名，导出过程中显示「正在导出…」状态与失败提示；备份 JSON、研究简报 Markdown、检查清单、微信 HTML 导出在托管页均可正常下载。
+- 健康状态文案区分「云端服务正常」（`stage: hosted`）与「本地服务正常」。
+
+### 测试
+
+- 新增 `tests/hosted_edge_harness.mjs`：Node 22.6+ 直接加载 Edge TypeScript，mock Supabase PostgREST / AI 网关 / 令牌加密 RPC，覆盖 48 项契约断言。
+- 新增 `tests/test_hosted_edge.py`：源模板、发布检查清单、capabilities、前端与镜像一致性、Edge 必需路由静态检查，以及托管 Edge harness 调度。
+- 全量单元测试 172 项通过（skipped=1，为 Node < 22.6 时的条件跳过）。
+
 ## 0.4.0 — 深度优化重做 · 创作者工作台 2.0
 
 ### 全新 Web 工作台（SPA）

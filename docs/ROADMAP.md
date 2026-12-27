@@ -106,7 +106,9 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Add PyPI Trusted Publishing workflow using GitHub OIDC and a dedicated `pypi` environment.
 - [ ] Configure the first PyPI Trusted Publisher for owner `schvinkk`, repository `dsh-mediaforge`, workflow `release.yml`, environment `pypi`.
 - [x] Deep-optimize the workspace into a 10-view SPA and add the 0.4.0 overview/templates/compose/backup APIs.
-- [ ] Push the release tag `v0.4.0`; verify PyPI publication (if Trusted Publisher is configured) and GitHub Release assets.
+- [x] Push the release tag `v0.4.0` and `v0.4.1`; verify GitHub Release assets.
+- [ ] Configure PyPI Trusted Publisher once and verify PyPI publication (GitHub Release is independent and already published).
+- [x] Align the hosted Supabase Edge Function with local 0.4.x APIs (overview, templates, item→topic, compose, calendar upcoming, checklist, backup, Markdown/WeChat HTML export) and add hosted contract harness tests.
 
 **Acceptance:** a release is complete only when the expected version appears on PyPI and the matching GitHub Release contains the wheel, source archive and Skill package.
 

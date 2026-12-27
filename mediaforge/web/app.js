@@ -9,6 +9,7 @@
       return account && typeof account.key === "string" ? account.key : "";
     } catch (_) { return ""; }
   };
+  let hostAccountKey = "";
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
     let target = typeof input === "string" ? input
@@ -21,11 +22,70 @@
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init.headers || {}).forEach((value, key) => headers.set(key, value));
     if (target.startsWith("/mediaforge/api/") || target.startsWith("/api/")) {
-      const key = siteAccountKey();
+      const key = siteAccountKey() || hostAccountKey;
       if (key) headers.set("Authorization", "Bearer " + key);
     }
     return nativeFetch(input, { ...init, headers, credentials: "same-origin" });
   };
+  // Exports (backup / OPML / Markdown / ICS / HTML / checklists / briefs) are plain
+  // <a href="/api/..." download> links. A raw navigation cannot send the hosted
+  // account key header, so intercept same-origin MediaForge API downloads in the
+  // capture phase, fetch them through the authenticated wrapper and save the blob.
+  document.addEventListener("click", (event) => {
+    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if (!anchor) return;
+    const rawHref = anchor.getAttribute("href") || "";
+    if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) return;
+    if (anchor.target && anchor.target !== "_self") return;
+    let linkUrl;
+    try { linkUrl = new URL(rawHref, location.href); } catch (_) { return; }
+    if (linkUrl.origin !== location.origin) return;
+    const isApiPath = linkUrl.pathname.startsWith("/api/") || linkUrl.pathname.startsWith("/mediaforge/api/");
+    if (!isApiPath) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const apiPath = linkUrl.pathname.startsWith("/mediaforge/api/")
+      ? linkUrl.pathname.slice("/mediaforge".length)
+      : linkUrl.pathname;
+    const requested = apiPath + linkUrl.search;
+    const requestedName = anchor.getAttribute("download") || "";
+    const previousText = anchor.textContent;
+    anchor.setAttribute("aria-busy", "true");
+    if (previousText) anchor.textContent = "正在导出…";
+    const restore = () => { anchor.removeAttribute("aria-busy"); if (previousText) anchor.textContent = previousText; };
+    window.fetch(requested, { headers: { Accept: "*/*" }, credentials: "same-origin" }).then(async (response) => {
+      if (!response.ok) {
+        let message = `导出失败（HTTP ${response.status}）`;
+        try {
+          const raw = await response.text();
+          try { const data = JSON.parse(raw); if (data && data.error) message = String(data.error); } catch (_) { if (raw) message = raw.slice(0, 200); }
+        } catch (_) {}
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      let filename = requestedName;
+      const disposition = response.headers.get("content-disposition") || "";
+      const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+      if (match && match[1]) {
+        const fromHeader = match[1].replace(/"/g, "").trim();
+        try { filename = decodeURIComponent(fromHeader); } catch (_) { filename = fromHeader; }
+      }
+      if (!filename) {
+        const tail = apiPath.replace(/\/+$/, "").split("/").filter(Boolean).pop() || "export";
+        filename = `mediaforge-${tail}`;
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      const saver = document.createElement("a");
+      saver.href = objectUrl; saver.download = filename; saver.style.display = "none";
+      document.body.appendChild(saver);
+      saver.click();
+      saver.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+      mfToast(`已开始下载：${filename}`);
+    }).catch((error) => {
+      mfToast(`导出失败：${error && error.message ? error.message : "请稍后重试"}`, true);
+    }).finally(restore);
+  }, true);
 
   const authGate = document.querySelector("#auth-gate");
   const sidebar = document.querySelector(".sidebar");
@@ -49,7 +109,6 @@
     if (!EMBEDDED || hostHeightFrame) return;
     hostHeightFrame = requestAnimationFrame(() => { hostHeightFrame = 0; reportHostHeight(); });
   };
-  let hostAccountKey = "";
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin) return;
     const data = event.data || {};
@@ -2893,7 +2952,8 @@ $("#btn-refresh-all")?.addEventListener("click", async (event) => {
   // 健康状态文案（去掉重复圆点，由 CSS 渲染状态点）
   api("/api/health").then(data => {
     const el = $("#health");
-    if (el) { el.textContent = data.ok ? `本地服务正常 · v${data.version}` : "服务异常"; el.classList.toggle("is-bad", !data.ok); }
+    const stageLabel = data.stage === "hosted" ? "云端服务正常" : "本地服务正常";
+    if (el) { el.textContent = data.ok ? `${stageLabel} · v${data.version}` : "服务异常"; el.classList.toggle("is-bad", !data.ok); }
     mfHealthInfo = data;
   }).catch(() => {});
   const initial = String(location.hash || "").replace(/^#/, "").split("?")[0];

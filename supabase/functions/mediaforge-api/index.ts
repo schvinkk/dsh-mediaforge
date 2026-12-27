@@ -39,6 +39,77 @@ const INTEGRATIONS = [
   {id:"baijiahao",label:"百度百家号",connector_status:"not_implemented",authorization:"尚未核实足够权威的官方 API。",publish:"人工发布/导出。",notes:"未接入。"}
 ];
 
+
+type SourceTemplate = {id:string;name:string;url:string;category:string;desc:string};
+const SOURCE_TEMPLATES: SourceTemplate[] = [
+  {id:"36kr",name:"36氪",url:"https://36kr.com/feed",category:"科技与商业",desc:"创投、公司与商业科技资讯"},
+  {id:"huxiu",name:"虎嗅",url:"https://www.huxiu.com/rss/0.xml",category:"科技与商业",desc:"商业科技评论与趋势"},
+  {id:"ifanr",name:"爱范儿",url:"https://www.ifanr.com/feed",category:"科技与商业",desc:"消费科技与新品"},
+  {id:"ithome",name:"IT之家",url:"https://www.ithome.com/rss/",category:"科技与商业",desc:"科技行业快讯"},
+  {id:"jiqizhixin",name:"机器之心",url:"https://www.jiqizhixin.com/rss",category:"科技与商业",desc:"人工智能与前沿研究"},
+  {id:"wallstreetcn",name:"华尔街见闻",url:"https://wallstreetcn.com/rss.xml",category:"科技与商业",desc:"财经与市场资讯"},
+  {id:"sspai",name:"少数派",url:"https://sspai.com/feed",category:"产品与创作",desc:"效率工具、数字生活与创作"},
+  {id:"solidot",name:"Solidot 奇客",url:"https://www.solidot.org/index.rss",category:"产品与创作",desc:"科技新闻聚合与趣闻"},
+  {id:"oschina",name:"开源中国",url:"https://www.oschina.net/news/rss",category:"产品与创作",desc:"开源与软件开发资讯"},
+  {id:"juejin",name:"掘金",url:"https://juejin.cn/rss",category:"产品与创作",desc:"开发者社区技术文章"},
+  {id:"ruanyifeng",name:"阮一峰的网络日志",url:"https://www.ruanyifeng.com/blog/atom.xml",category:"开发与技术",desc:"每周科技动态与编程随笔"},
+  {id:"infoq",name:"InfoQ",url:"https://feed.infoq.com/",category:"开发与技术",desc:"软件架构与工程技术"},
+  {id:"hnrss",name:"Hacker News",url:"https://hnrss.org/frontpage",category:"开发与技术",desc:"黑客新闻首页热帖"},
+  {id:"githubblog",name:"GitHub Blog",url:"https://github.blog/feed/",category:"开发与技术",desc:"GitHub 官方产品与工程博客"},
+  {id:"csstricks",name:"CSS-Tricks",url:"https://css-tricks.com/feed/",category:"开发与技术",desc:"前端与 CSS 实践"},
+  {id:"smashing",name:"Smashing Magazine",url:"https://www.smashingmagazine.com/feed/",category:"开发与技术",desc:"Web 设计与前端"},
+  {id:"theverge",name:"The Verge",url:"https://www.theverge.com/rss/index.xml",category:"国际视野",desc:"全球科技与数码"},
+  {id:"wired",name:"WIRED",url:"https://www.wired.com/feed/rss",category:"国际视野",desc:"科技、商业与文化"},
+  {id:"mittr",name:"MIT Technology Review",url:"https://www.technologyreview.com/feed/",category:"国际视野",desc:"MIT 科技评论"},
+  {id:"sciencedaily",name:"ScienceDaily",url:"https://www.sciencedaily.com/rss/top/science.xml",category:"国际视野",desc:"科学研究进展"},
+  {id:"dezeen",name:"Dezeen",url:"https://www.dezeen.com/feed/",category:"国际视野",desc:"建筑与设计"},
+  {id:"designboom",name:"designboom",url:"https://www.designboom.com/feed/",category:"国际视野",desc:"工业设计与创意"}
+];
+function sourceTemplateCatalog(){
+  const categories: Array<{name:string;items:Array<{id:string;name:string;url:string;desc:string;category:string}>}> = [];
+  const index: Record<string, {name:string;items:Array<{id:string;name:string;url:string;desc:string;category:string}>}> = {};
+  for(const item of SOURCE_TEMPLATES){
+    if(!index[item.category]){ index[item.category] = {name:item.category,items:[]}; categories.push(index[item.category]); }
+    index[item.category].items.push({id:item.id,name:item.name,url:item.url,desc:item.desc,category:item.category});
+  }
+  return {categories,count:SOURCE_TEMPLATES.length};
+}
+const CHECKLIST_COMMON_STEPS = [
+  "核对标题、正文中的事实、数字、日期、价格和版本信息；不确定内容先删除或明确标注。",
+  "逐条打开来源原文，确认引用上下文、发布时间和来源独立性；保留必要的出处说明。",
+  "确认图片、字体、音乐、商标和转载内容具有可用授权；删除未经许可的素材。",
+  "检查是否包含个人隐私、联系方式、内部资料或不应公开的信息。",
+  "检查标题与正文一致，不使用无法证明的绝对化、保证性或误导性表述。",
+  "在目标平台的发布预览中检查排版、换行、链接、图片顺序、封面裁切和移动端可读性。",
+  "确认账号、可见范围、定时设置、原创/转载声明及平台要求的内容标识。",
+  "发布后回到平台页面确认实际状态；保存作品链接和平台返回的作品标识。"
+];
+const CHECKLIST_PLATFORM: Record<string,{label:string;steps:string[]}> = {
+  wechat:{label:"微信公众号",steps:["检查公众号标题、摘要、封面图和正文首屏在微信移动端预览中的效果。","确认正文图片已按公众号编辑器要求上传，图片清晰且顺序正确。","区分保存草稿、提交发布任务和实际发布成功；以公众号后台状态为准。"]},
+  xiaohongshu:{label:"小红书",steps:["逐页检查图卡文字是否清晰、字号是否适合手机阅读，首图能否准确概括内容。","确认笔记标题、正文、地点/商品信息和话题标签真实且彼此一致。","避免把未实际体验的内容写成亲测、测评或个人经历。"]},
+  douyin:{label:"抖音",steps:["逐张检查图文图片顺序、清晰度、封面效果及配文与图片的一致性。","确认作品可见范围和账号选择；提交后注意区分审核中与公开可见。","在抖音创作者中心核对最终作品状态，不把提交受理当作审核通过。"]},
+  weibo:{label:"微博",steps:["检查主文案是否完整，话题标签是否准确，外链是否可正常打开。","确认转述的实时消息、数字和截图有可追溯来源。"]},
+  baijiahao:{label:"百度百家号",steps:["检查标题、导语、正文层级和封面是否匹配，避免关键词堆砌。","核对引用、转载和图片来源，按平台要求填写原创或转载声明。"]},
+  zhihu:{label:"知乎",steps:["确认开头直接回答问题，论证、案例、数据和个人观点清楚区分。","检查参考资料是否能支持对应论点，补充必要的限制条件与反例。","避免无关引流、重复营销或把未经验证的经验包装成普遍结论。"]},
+  toutiao:{label:"今日头条",steps:["检查标题、导语、封面和正文是否准确对应，避免夸张标题党。","确认图片和引用素材来源，核对平台对内容类型及发布权限的要求。"]}
+};
+function buildChecklistMarkdown(platform: string): string | null {
+  const profile = CHECKLIST_PLATFORM[platform];
+  if(!profile) return null;
+  const steps = [...CHECKLIST_COMMON_STEPS, ...profile.steps];
+  return ["# " + profile.label + "发布前检查清单","",
+    "> 这是人工发布辅助清单，不代表平台官方审核规则，也不会代替平台预览、权限检查或发布状态确认。","",
+    ...steps.map(step=>"- [ ] " + step),"","---","DSH MediaForge · Manual Publishing Checklist",""].join("\n");
+}
+const COMPOSE_PROMPTS: Record<string,string> = {
+  polish: "你是一名专业中文编辑。请在不改变事实、观点和来源链接的前提下，润色下面的草稿：语言更流畅、逻辑更清晰、段落更紧凑。直接输出润色后的完整 Markdown 正文。",
+  shorten: "请把下面的草稿精简到原文约 60% 的长度，保留核心观点、关键事实与来源链接，删除重复和空话。直接输出精简后的完整 Markdown 正文。",
+  expand: "请把下面的草稿扩写得更充实：补充解释、例子或过渡句，但不得编造新的事实、数据或引用。直接输出扩写后的完整 Markdown 正文。",
+  outline: "请把下面的草稿重排为清晰的大纲结构（使用二级/三级标题与要点列表），保留关键事实和来源链接。直接输出重排后的完整 Markdown 正文。",
+  hook: "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。只输出 JSON 数组。"
+};
+const TITLES_PROMPT = "你是资深新媒体标题编辑。根据提供的草稿内容，给出 {count} 个候选标题。\n要求：每个标题不超过 30 个汉字；覆盖不同角度（数字型/悬念型/干货型/共鸣型/对比型）；不夸大、不做标题党、不编造草稿中没有的事实。\n只输出 JSON 数组，例如 [\"标题一\", \"标题二\"]，不要输出其他文字。";
+
 function json(data: any,status: number=200,origin: string="") {
   const headers: Record<string,string>={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
   if(origin && ["https://xiaokai-useful-box.us.ci","https://schvinkk.github.io"].includes(origin)) {
@@ -117,7 +188,7 @@ async function mediaforgeTokenKey(): Promise<CryptoKey> {
   if (typeof encoded !== "string") throw new Error("mediaforge_token_vault_unavailable");
   const raw = decodeBase64Url(encoded);
   if (raw.length !== 32) throw new Error("mediaforge_token_vault_key_invalid");
-  mediaforgeTokenKeyCache = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  mediaforgeTokenKeyCache = await crypto.subtle.importKey("raw", new Uint8Array(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
   return mediaforgeTokenKeyCache;
 }
 async function encryptProviderSecret(value: string): Promise<string> {
@@ -392,7 +463,7 @@ async function oauthCallback(request: Request, origin: string, url: URL): Promis
 
 
 async function sha256Bytes(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,"0")).join("");
 }
 function escapeHtml(value: string): string {
@@ -721,6 +792,333 @@ function performanceReport(records: any[]): any{
   return {groups:[...groups.values()].map(g=>({...g,records_count:g.records.length,total:Number(g.total.toFixed(4))})),
     notice:"分析仅基于已导入观测数据；不会跨平台、跨指标或跨单位混算。"};
 }
+
+/* ================= v0.4 workbench helpers (hosted parity) ================= */
+function htmlEscape(value: unknown): string {
+  return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#x27;");
+}
+function safeHttpLink(url: string): boolean {
+  try { const u = new URL(url); return (u.protocol === "http:" || u.protocol === "https:") && Boolean(u.hostname); } catch { return false; }
+}
+function renderInlineMarkdown(value: string): string {
+  let escaped = htmlEscape(value);
+  const slots: string[] = [];
+  const hold = (html: string): string => { slots.push(html); return "@@MFHOLD" + (slots.length - 1) + "@@"; };
+  escaped = escaped.replace(/`([^`]+)`/g, (_m, code) => hold('<code style="background:#f2f4f7;padding:2px 4px;border-radius:3px">' + code + "</code>"));
+  escaped = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label, rawUrl) => {
+    const url = String(rawUrl).replace(/&amp;/g, "&");
+    if (!safeHttpLink(url)) return label;
+    return hold('<a href="' + htmlEscape(url) + '" style="color:#1677ff;text-decoration:none">' + label + "</a>");
+  });
+  escaped = escaped.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  escaped = escaped.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+  for (let i = 0; i < slots.length; i++) escaped = escaped.split("@@MFHOLD" + i + "@@").join(slots[i]);
+  return escaped;
+}
+function renderWechatHtml(markdown: string, title: string = ""): string {
+  let lines = String(markdown || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  if (title) {
+    for (let i = 0; i < lines.length; i++) {
+      const candidate = lines[i].trim();
+      if (!candidate) continue;
+      if (candidate.startsWith("#") && candidate.replace(/^#+/, "").trim() === title.trim()) { lines = lines.slice(0, i).concat(lines.slice(i + 1)); }
+      break;
+    }
+  }
+  const output: string[] = [];
+  let paragraph: string[] = [];
+  let listOpen = false, quoteOpen = false, codeOpen = false, codeLines: string[] = [];
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      output.push('<p style="margin:0 0 1.2em;line-height:1.85;color:#303133">' + renderInlineMarkdown(paragraph.join(" ")) + "</p>");
+      paragraph = [];
+    }
+  };
+  const closeList = () => { if (listOpen) { output.push("</ul>"); listOpen = false; } };
+  const closeQuote = () => { if (quoteOpen) { output.push("</blockquote>"); quoteOpen = false; } };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith("```")) {
+      flushParagraph(); closeList(); closeQuote();
+      if (codeOpen) { output.push('<pre style="white-space:pre-wrap;background:#f6f8fa;padding:12px;border-radius:6px;line-height:1.6"><code>' + htmlEscape(codeLines.join("\n")) + "</code></pre>"); codeLines = []; codeOpen = false; }
+      else codeOpen = true;
+      continue;
+    }
+    if (codeOpen) { codeLines.push(raw); continue; }
+    if (!line) { flushParagraph(); closeList(); closeQuote(); continue; }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); closeList(); closeQuote();
+      const level = heading[1].length, tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
+      const size = level === 1 ? "24px" : level === 2 ? "20px" : "17px";
+      output.push("<" + tag + ' style="font-size:' + size + ';line-height:1.45;margin:1.4em 0 .7em;color:#202124;font-weight:700">' + renderInlineMarkdown(heading[2]) + "</" + tag + ">");
+      continue;
+    }
+    if (/^[-*_]{3,}$/.test(line)) { flushParagraph(); closeList(); closeQuote(); output.push('<hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0">'); continue; }
+    if (line.startsWith(">")) {
+      flushParagraph(); closeList();
+      if (!quoteOpen) { output.push('<blockquote style="margin:16px 0;padding:10px 14px;border-left:3px solid #cbd5e1;background:#f8fafc;color:#475569">'); quoteOpen = true; }
+      output.push('<p style="margin:0;line-height:1.8">' + renderInlineMarkdown(line.slice(1).trim()) + "</p>");
+      continue;
+    }
+    const bullet = line.match(/^(?:[-*+] |\d+\. )(.+)$/);
+    if (bullet) {
+      flushParagraph(); closeQuote();
+      if (!listOpen) { output.push('<ul style="padding-left:1.5em;margin:0 0 1.2em;line-height:1.8">'); listOpen = true; }
+      output.push('<li style="margin:.3em 0">' + renderInlineMarkdown(bullet[1]) + "</li>");
+      continue;
+    }
+    closeList(); closeQuote(); paragraph.push(line);
+  }
+  flushParagraph(); closeList(); closeQuote();
+  if (codeOpen) output.push('<pre style="white-space:pre-wrap;background:#f6f8fa;padding:12px;border-radius:6px"><code>' + htmlEscape(codeLines.join("\n")) + "</code></pre>");
+  const articleTitle = htmlEscape(title);
+  const headingHtml = title ? '<h1 style="font-size:26px;line-height:1.4;margin:0 0 24px;color:#202124">' + articleTitle + "</h1>" : "";
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    "<title>" + (articleTitle || "MediaForge Article") + "</title></head>" +
+    '<body style="margin:0;padding:24px 16px;background:#fff">' +
+    '<article style="max-width:760px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,Segoe UI, sans-serif">' +
+    headingHtml + output.join("\n") + "</article></body></html>";
+}
+function parseJsonLoose(raw: string): any {
+  let value = String(raw || "").trim();
+  if (value.startsWith("```")) value = value.replace(/^```(?:json)?/i, "").replace(/```\s*$/, "").trim();
+  try { return JSON.parse(value); } catch {}
+  const start = value.indexOf("["), end = value.lastIndexOf("]");
+  if (start >= 0 && end > start) { try { return JSON.parse(value.slice(start, end + 1)); } catch {} }
+  return null;
+}
+function parseTitleList(raw: string, max = 10): string[] {
+  const data = parseJsonLoose(raw);
+  if (!Array.isArray(data)) return [];
+  return data.map(x => String(x ?? "").trim().slice(0, 120)).filter(Boolean).slice(0, max);
+}
+async function fetchSourceNames(accountId: number, ids: string[]): Promise<Record<string, string>> {
+  const unique = [...new Set(ids.map(x => String(x || "")).filter(Boolean))];
+  const map: Record<string, string> = {};
+  if (!unique.length) return map;
+  const rows = asArray(await db("mf_sources", "GET", accountId, { id: "in.(" + unique.join(",") + ")", select: "id,name" }));
+  for (const row of rows) map[String(row.id)] = String(row.name || "未知来源");
+  return map;
+}
+async function enrichItems(accountId: number, items: any[]): Promise<any[]> {
+  if (!items.length) return [];
+  const ids = items.map(item => String(item.id));
+  const links = asArray(await db("mf_content_item_sources", "GET", accountId, { content_item_id: "in.(" + ids.join(",") + ")", select: "content_item_id,source_id" }));
+  const linksByItem = new Map<string, Set<string>>();
+  for (const link of links) {
+    const key = String(link.content_item_id);
+    if (!linksByItem.has(key)) linksByItem.set(key, new Set());
+    if (link.source_id) linksByItem.get(key)!.add(String(link.source_id));
+  }
+  const sourceIds = new Set<string>();
+  for (const item of items) if (item.primary_source_id) sourceIds.add(String(item.primary_source_id));
+  for (const set of linksByItem.values()) for (const id of set) sourceIds.add(id);
+  const names = await fetchSourceNames(accountId, [...sourceIds]);
+  return items.map(item => {
+    const set = new Set<string>(linksByItem.get(String(item.id)) || []);
+    if (item.primary_source_id) set.add(String(item.primary_source_id));
+    const sourceIdsList = [...set];
+    return {
+      ...item,
+      source_name: names[String(item.primary_source_id)] || names[sourceIdsList[0]] || "未知来源",
+      source_ids: sourceIdsList,
+      source_count: Math.max(1, sourceIdsList.length)
+    };
+  });
+}
+async function enrichTopics(accountId: number, topics: any[]): Promise<any[]> {
+  if (!topics.length) return [];
+  const topicIds = topics.map(topic => String(topic.id));
+  const evidence = asArray(await db("mf_topic_evidence", "GET", accountId, { topic_candidate_id: "in.(" + topicIds.join(",") + ")", select: "topic_candidate_id,content_item_id" }));
+  const evidenceByTopic = new Map<string, Set<string>>();
+  const allItemIds = new Set<string>();
+  for (const row of evidence) {
+    const key = String(row.topic_candidate_id);
+    if (!evidenceByTopic.has(key)) evidenceByTopic.set(key, new Set());
+    if (row.content_item_id) { evidenceByTopic.get(key)!.add(String(row.content_item_id)); allItemIds.add(String(row.content_item_id)); }
+  }
+  for (const topic of topics) if (topic.content_item_id) allItemIds.add(String(topic.content_item_id));
+  const itemIds = [...allItemIds];
+  const items = itemIds.length ? asArray(await db("mf_content_items", "GET", accountId, { id: "in.(" + itemIds.join(",") + ")", select: "id,url,primary_source_id,published_at,fetched_at" })) : [];
+  const itemMap = new Map<string, any>(items.map(item => [String(item.id), item]));
+  const links = itemIds.length ? asArray(await db("mf_content_item_sources", "GET", accountId, { content_item_id: "in.(" + itemIds.join(",") + ")", select: "content_item_id,source_id" })) : [];
+  const linkSources = new Map<string, Set<string>>();
+  for (const link of links) {
+    const key = String(link.content_item_id);
+    if (!linkSources.has(key)) linkSources.set(key, new Set());
+    if (link.source_id) linkSources.get(key)!.add(String(link.source_id));
+  }
+  const sourceIds = new Set<string>();
+  for (const item of items) if (item.primary_source_id) sourceIds.add(String(item.primary_source_id));
+  for (const set of linkSources.values()) for (const id of set) sourceIds.add(id);
+  const names = await fetchSourceNames(accountId, [...sourceIds]);
+  const sourcesOf = (itemId: string): string[] => {
+    const item = itemMap.get(itemId);
+    const set = new Set<string>(linkSources.get(itemId) || []);
+    if (item && item.primary_source_id) set.add(String(item.primary_source_id));
+    return [...set];
+  };
+  return topics.map(topic => {
+    let breakdown = topic.score_breakdown;
+    if (typeof breakdown === "string") { try { breakdown = JSON.parse(breakdown); } catch { breakdown = {}; } }
+    const evIds = evidenceByTopic.get(String(topic.id)) || new Set<string>();
+    const sourceSet = new Set<string>();
+    for (const itemId of evIds) for (const sourceId of sourcesOf(itemId)) sourceSet.add(sourceId);
+    const primary = topic.content_item_id ? itemMap.get(String(topic.content_item_id)) : null;
+    const primarySources = primary ? sourcesOf(String(primary.id)) : [];
+    const sourceNames = [...sourceSet].map(id => names[id]).filter(Boolean);
+    return {
+      ...topic,
+      score_breakdown: breakdown || {},
+      source_url: primary ? primary.url : null,
+      published_at: primary ? (primary.published_at || primary.fetched_at || null) : null,
+      source_name: (primary && names[String(primary.primary_source_id)]) || sourceNames[0] || "未知来源",
+      evidence_count: evIds.size || (topic.content_item_id ? 1 : 0),
+      evidence_source_count: sourceSet.size || (primarySources.length ? primarySources.length : 0),
+      evidence_sources: sourceNames.join("、")
+    };
+  });
+}
+async function getTopicDetailHosted(accountId: number, topicId: string): Promise<any | null> {
+  const topic = asArray(await db("mf_topic_candidates", "GET", accountId, { id: "eq." + topicId, select: "*", limit: "1" }))[0];
+  if (!topic) return null;
+  const [enriched] = await enrichTopics(accountId, [topic]);
+  const evRows = asArray(await db("mf_topic_evidence", "GET", accountId, { topic_candidate_id: "eq." + topicId, select: "content_item_id" }));
+  const itemIds = [...new Set([...evRows.map(row => String(row.content_item_id)), ...(topic.content_item_id ? [String(topic.content_item_id)] : [])])].filter(Boolean);
+  const evidence: any[] = [];
+  if (itemIds.length) {
+    const items = asArray(await db("mf_content_items", "GET", accountId, { id: "in.(" + itemIds.join(",") + ")", select: "id,title,url,summary,author,published_at,fetched_at,primary_source_id" }));
+    const links = asArray(await db("mf_content_item_sources", "GET", accountId, { content_item_id: "in.(" + itemIds.join(",") + ")", select: "content_item_id,source_id,title,url,summary,author,published_at,fetched_at" }));
+    const linksByItem = new Map<string, any[]>();
+    for (const link of links) {
+      const key = String(link.content_item_id);
+      if (!linksByItem.has(key)) linksByItem.set(key, []);
+      linksByItem.get(key)!.push(link);
+    }
+    const sourceIds = new Set<string>();
+    for (const item of items) if (item.primary_source_id) sourceIds.add(String(item.primary_source_id));
+    for (const link of links) if (link.source_id) sourceIds.add(String(link.source_id));
+    const names = await fetchSourceNames(accountId, [...sourceIds]);
+    for (const item of items) {
+      const itemLinks = linksByItem.get(String(item.id)) || [];
+      if (itemLinks.length) {
+        for (const link of itemLinks) {
+          evidence.push({ id: item.id, title: link.title || item.title, url: link.url || item.url, summary: link.summary || item.summary || "",
+            author: link.author || item.author || "", published_at: link.published_at || item.published_at || null,
+            fetched_at: link.fetched_at || item.fetched_at || null, source_id: link.source_id, source_name: names[String(link.source_id)] || "未知来源" });
+        }
+      } else {
+        evidence.push({ id: item.id, title: item.title, url: item.url, summary: item.summary || "", author: item.author || "",
+          published_at: item.published_at || null, fetched_at: item.fetched_at || null, source_id: item.primary_source_id,
+          source_name: names[String(item.primary_source_id)] || "未知来源" });
+      }
+    }
+    evidence.sort((a, b) => String(b.published_at || b.fetched_at || "").localeCompare(String(a.published_at || a.fetched_at || "")));
+  }
+  return { ...enriched, evidence };
+}
+async function buildOverviewHosted(accountId: number): Promise<any> {
+  const [sourceRows, itemRows, articleRows, draftRows, topicRows, variantRows, analysisRows, calendarRows] = await Promise.all([
+    list("mf_sources", accountId, { select: "id,name,enabled", limit: "500" }),
+    list("mf_content_items", accountId, { select: "id,primary_source_id,published_at,fetched_at", limit: "2000" }),
+    list("mf_creator_articles", accountId, { select: "id", limit: "1000" }),
+    list("mf_drafts", accountId, { select: "id", limit: "1000" }),
+    list("mf_topic_candidates", accountId, { select: "id,title,score,status,content_item_id,created_at", order: "score.desc,created_at.desc", limit: "500" }),
+    list("mf_draft_variants", accountId, { select: "id", limit: "1000" }),
+    list("mf_research_analyses", accountId, { select: "id", limit: "1000" }),
+    list("mf_calendar_entries", accountId, { select: "id,title,platform,scheduled_at,status", order: "scheduled_at.asc", limit: "500" })
+  ]);
+  const sources = asArray(sourceRows), items = asArray(itemRows), topics = asArray(topicRows), calendar = asArray(calendarRows);
+  const byStatus: Record<string, number> = {};
+  for (const topic of topics) { const key = topic.status || "suggested"; byStatus[key] = (byStatus[key] || 0) + 1; }
+  const now = new Date();
+  const dayKeys: string[] = [];
+  for (let offset = 13; offset >= 0; offset--) dayKeys.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - offset)).toISOString().slice(0, 10));
+  const dayCounts: Record<string, number> = {};
+  let latestFetched: string | null = null;
+  for (const item of items) {
+    const raw = item.published_at || item.fetched_at;
+    if (raw) { const key = String(raw).slice(0, 10); if (dayKeys.includes(key)) dayCounts[key] = (dayCounts[key] || 0) + 1; }
+    if (item.fetched_at && (!latestFetched || String(item.fetched_at) > latestFetched)) latestFetched = String(item.fetched_at);
+  }
+  const trend = dayKeys.map(date => ({ date, count: dayCounts[date] || 0 }));
+  const perSource: Record<string, number> = {};
+  for (const source of sources) perSource[String(source.id)] = 0;
+  for (const item of items) if (item.primary_source_id && String(item.primary_source_id) in perSource) perSource[String(item.primary_source_id)] += 1;
+  const top_sources = sources.map(source => ({ id: source.id, name: source.name, item_count: perSource[String(source.id)] || 0 }))
+    .sort((a, b) => (b.item_count - a.item_count) || String(a.name || "").localeCompare(String(b.name || ""))).slice(0, 6);
+  const pendingEntries = calendar.filter(entry => ["planned", "ready"].includes(entry.status))
+    .sort((a, b) => String(a.scheduled_at || "").localeCompare(String(b.scheduled_at || "")));
+  const upcoming_calendar = pendingEntries.slice(0, 6);
+  const recentItemsRaw = asArray(await list("mf_content_items", accountId, { select: "*", order: "published_at.desc.nullslast,fetched_at.desc", limit: "6" }));
+  const recentTopicsRaw = asArray(await list("mf_topic_candidates", accountId, { select: "*", order: "score.desc,created_at.desc", limit: "5" }));
+  const [recent_items, recent_topics] = await Promise.all([enrichItems(accountId, recentItemsRaw), enrichTopics(accountId, recentTopicsRaw)]);
+  return {
+    sources_total: sources.length,
+    sources_enabled: sources.filter(source => source.enabled === true).length,
+    items_total: items.length,
+    latest_item_fetched_at: latestFetched,
+    articles_imported: asArray(articleRows).length,
+    drafts_saved: asArray(draftRows).length,
+    topics_by_status: byStatus,
+    variants_total: asArray(variantRows).length,
+    research_analyses_total: asArray(analysisRows).length,
+    calendar_pending: pendingEntries.length,
+    upcoming_calendar,
+    top_sources,
+    trend,
+    recent_items,
+    recent_topics
+  };
+}
+async function buildBackupHosted(accountId: number): Promise<any> {
+  const mapping: Array<[string, string]> = [
+    ["sources", "mf_sources"], ["content_items", "mf_content_items"], ["content_item_sources", "mf_content_item_sources"],
+    ["creator_profile", "mf_creator_profiles"], ["creator_articles", "mf_creator_articles"],
+    ["topic_candidates", "mf_topic_candidates"], ["topic_evidence", "mf_topic_evidence"],
+    ["drafts", "mf_drafts"], ["draft_variants", "mf_draft_variants"], ["draft_revisions", "mf_draft_revisions"],
+    ["creator_analytics", "mf_creator_analytics"], ["calendar_entries", "mf_calendar_entries"],
+    ["research_analyses", "mf_research_analyses"]
+  ];
+  const data: Record<string, any[]> = {};
+  for (const [name, table] of mapping) {
+    let rows: any[] = [];
+    try { rows = asArray(await db(table, "GET", accountId, { select: "*", limit: "5000" })); } catch { rows = []; }
+    data[name] = rows;
+  }
+  return {
+    app: "MediaForge",
+    format_version: 1,
+    exported_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    counts: Object.fromEntries(Object.entries(data).map(([name, rows]) => [name, rows.length])),
+    data
+  };
+}
+async function composeDraftHosted(accountId: number, draftId: string, body: Record<string, any>, origin: string): Promise<Response> {
+  const draft = await one("mf_drafts", accountId, draftId);
+  if (!draft) return json({ error: "Draft not found" }, 404, origin);
+  const action = String(body.action || "").trim().toLowerCase();
+  const title = String(draft.title || ""), markdown = String(draft.body_markdown || "");
+  try {
+    if (action === "titles") {
+      const count = clamp(body.count ?? 5, 1, 10);
+      const prompt = TITLES_PROMPT.replace("{count}", String(count)) + "\n\n当前标题：" + title + "\n\n草稿正文：\n" + markdown.slice(0, 6000);
+      const result = await aiChat("你是严谨的中文新媒体编辑，只输出 JSON。", prompt, { temperature: 0.7, max_tokens: 800 });
+      return json({ action: "titles", titles: parseTitleList(result.content, count), notice: "标题由 AI 生成，请核对是否夸大或偏离正文；不会自动覆盖当前标题。" }, 200, origin);
+    }
+    if (!(action in COMPOSE_PROMPTS)) return json({ error: "action 支持 titles / polish / shorten / expand / outline / hook" }, 400, origin);
+    const result = await aiChat(COMPOSE_PROMPTS[action], "标题：" + title + "\n\n" + markdown.slice(0, 12000), { temperature: 0.4, max_tokens: 4500 });
+    return json({ action, result: String(result.content || "").trim(), notice: "AI 改写结果不会自动保存；请在编辑器中确认后再应用并保存修订。" }, 200, origin);
+  } catch (error) {
+    return json({ error: "AI 生成暂时不可用：" + String(error).slice(0, 180) }, 502, origin);
+  }
+}
+function safeFilterId(value: string): string {
+  return /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : "";
+}
+
 async function handle(request: Request): Promise<Response>{
   const origin=request.headers.get("origin")||"";
   if(request.method==="OPTIONS"){
@@ -744,7 +1142,7 @@ async function handle(request: Request): Promise<Response>{
   if(route==="/api/health"&&request.method==="GET"){
     const vaultConfigured=await tokenVaultConfigured();
     const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
-    return json({ok:true,name:"DSH MediaForge",version:"connectors-v12",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured},vaultConfigured?200:503,origin);
+    return json({ok:true,name:"DSH MediaForge",version:"0.4.1",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured,capabilities:["rss_atom_ingestion","opml_import_export","supabase_persistence","creator_profile","creator_article_import","ai_profile_suggestions","rule_based_topics","topic_lifecycle","research_briefs","free_ai_gateway","platform_variants","wechat_html_export","draft_revisions","content_diagnostics","platform_integration_catalog","wechat_published_content_analytics","normalized_creator_analytics_import","manual_publishing_checklists","overview_dashboard","source_templates","item_to_topic","draft_compose","full_backup_export"]},vaultConfigured?200:503,origin);
   }
   const account=await authenticate(request).catch(()=>null);
   if(route==="/api/auth/status"&&request.method==="GET")return json({required:true,authenticated:Boolean(account)},200,origin);
@@ -753,6 +1151,23 @@ async function handle(request: Request): Promise<Response>{
   try{
     if(request.method==="GET"){
       if(route==="/api/auth/status")return json({required:true,authenticated:true},200,origin);
+      if(route==="/api/overview")return json(await buildOverviewHosted(accountId),200,origin);
+      if(route==="/api/sources/templates")return json(sourceTemplateCatalog(),200,origin);
+      if(route==="/api/calendar/upcoming"){
+        const rawDays=url.searchParams.get("days")??"7";
+        if(!/^-?\d+$/.test(rawDays.trim()))return json({error:"days must be an integer"},400,origin);
+        const days=clamp(rawDays,1,60);
+        const rows=asArray(await list("mf_calendar_entries",accountId,{select:"*",order:"scheduled_at.asc",limit:"500"}));
+        const now=Date.now(),end=now+days*86400000;
+        const entries=rows.filter((entry:any)=>["planned","ready"].includes(entry.status)).filter((entry:any)=>{
+          const stamp=Date.parse(entry.scheduled_at);return Number.isFinite(stamp)&&stamp>=now-12*3600000&&stamp<=end;
+        }).sort((a:any,b:any)=>String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
+        return json({entries,count:entries.length,days},200,origin);
+      }
+      if(route==="/api/backup"){
+        const backup=await buildBackupHosted(accountId);
+        return new Response(JSON.stringify(backup),{headers:{"content-type":"application/json; charset=utf-8","content-disposition":'attachment; filename="mediaforge-backup-'+(backup.exported_at||"").slice(0,10)+'.json"',"cache-control":"no-store"}});
+      }
       if(route==="/api/sources")return json({sources:await list("mf_sources",accountId,{select:"*",order:"created_at.desc"})},200,origin);
       if(route==="/api/sources/export-opml"){
         const sources=asArray(await list("mf_sources",accountId,{select:"name,url,enabled",order:"created_at.asc"}));
@@ -769,13 +1184,23 @@ async function handle(request: Request): Promise<Response>{
         const status=url.searchParams.get("status");
         const params: Record<string,unknown>={select:"*",order:"score.desc,created_at.desc",limit:"100"};
         if(status)params.status="eq."+status;
-        return json({topics:await list("mf_topic_candidates",accountId,params)},200,origin);
+        return json({topics:await enrichTopics(accountId,asArray(await list("mf_topic_candidates",accountId,params)))},200,origin);
       }
       if(route==="/api/items"){
-        const query=text(url.searchParams.get("q"),200).toLowerCase(),limit=clamp(url.searchParams.get("limit")||30,1,100);
-        const rows=asArray(await list("mf_content_items",accountId,{select:"*",order:"published_at.desc.nullslast,fetched_at.desc",limit:String(limit)}));
-        const filtered=query?rows.filter(x=>(x.title+" "+x.summary).toLowerCase().includes(query)):rows;
-        return json({items:filtered,count:filtered.length},200,origin);
+        const query=text(url.searchParams.get("q"),100);
+        const limit=clamp(url.searchParams.get("limit")||50,1,100);
+        const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0))||0);
+        const sourceRaw=(url.searchParams.get("source_id")||"").trim();
+        if(sourceRaw&&!safeFilterId(sourceRaw))return json({error:"source_id 无效"},400,origin);
+        const filters: Record<string,unknown>={};
+        if(sourceRaw)filters.primary_source_id="eq."+sourceRaw;
+        let searchTerm="";
+        if(query){ searchTerm=query.replace(/[(),.*"\\:]/g," ").replace(/\s+/g," ").trim(); if(searchTerm)filters.or="(title.ilike.*"+searchTerm+"*,summary.ilike.*"+searchTerm+"*)"; }
+        const [rows,totalRows]=await Promise.all([
+          list("mf_content_items",accountId,{select:"*",order:"published_at.desc.nullslast,fetched_at.desc",limit:String(limit),offset:String(offset),...filters}),
+          db("mf_content_items","GET",accountId,{select:"id",limit:"2000",...filters})
+        ]);
+        return json({items:await enrichItems(accountId,asArray(rows)),count:asArray(totalRows).length,limit,offset},200,origin);
       }
       if(route==="/api/dashboard/summary"){
         const [sources,items,articles,drafts,topics]=await Promise.all([
@@ -842,7 +1267,7 @@ async function handle(request: Request): Promise<Response>{
         const articles=asArray(await list("mf_creator_articles",accountId,{select:"content_text,platform",limit:"100"}));
         return json({analysis:analyzeStyle(articles)},200,origin);
       }
-      if(route==="/api/ai/status")return json({configured:true,provider:"Kilo free-first with Pollinations fallback",credential_storage:"provider-side free tier",paid_relay:false},200,origin);
+      if(route==="/api/ai/status")return json({configured:true,provider:"Kilo free-first with Pollinations fallback",model:"免费 AI 通道（Kilo / Pollinations 自动回退）",credential_storage:"provider-side free tier",paid_relay:false},200,origin);
       if(route==="/api/platforms")return json({platforms:PLATFORM_PROFILES},200,origin);
       if(route==="/api/integrations"){
         const tokenConfigured=await tokenVaultConfigured();
@@ -855,8 +1280,11 @@ async function handle(request: Request): Promise<Response>{
         return json({integrations},200,origin);
       }
       if(route==="/api/publishing/checklist"){
-        const platform=url.searchParams.get("platform")||"";
-        return json({platform,steps:["核对目标平台的当前官方投稿规则和账号权限。","确认标题、正文、图片、版权与来源。","预览后由账号所有者逐次确认发布。","提交后回查平台状态；审核中不等于已公开。"]},200,origin);
+        const platform=text(url.searchParams.get("platform"),40);
+        if(!platform)return json({error:"platform is required"},400,origin);
+        const body=buildChecklistMarkdown(platform);
+        if(body===null)return json({error:"Unsupported platform"},400,origin);
+        return new Response(body,{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-"+platform+"-publishing-checklist.md","cache-control":"no-store"}});
       }
       if(route==="/api/accounts"){
         const rows=asArray(await list("mf_connected_accounts",accountId,{select:"id,provider,platform_account_id,display_name,scopes,token_type,expires_at,connected_at,last_checked_at,revoked_at,status",order:"connected_at.desc"}));
@@ -865,7 +1293,6 @@ async function handle(request: Request): Promise<Response>{
         return json({accounts:rows,token_encryption_configured:tokenConfigured,douyin_app_configured:douyinConfigured,
           notice:"平台令牌由 Supabase Vault 派生密钥以 AES-256-GCM 加密保存；不会向浏览器返回平台令牌或 AppSecret。"},200,origin);
       }
-      if(route==="/api/items")return json({items:[],count:0},200,origin);
       if(route.startsWith("/api/accounts/")&&route.endsWith("/wechat/analytics")){
         const connectedId=route.split("/")[3],connected=await getConnectedAccount(accountId,connectedId);
         if(!connected||connected.provider!=="wechat_official_account")return json({error:"WeChat account not found"},404,origin);
@@ -892,7 +1319,20 @@ async function handle(request: Request): Promise<Response>{
       }
       if(route.startsWith("/api/drafts/")&&route.endsWith("/export")){
         const id=route.split("/")[3],draft=await one("mf_drafts",accountId,id);
-        return draft?new Response(draft.body_markdown,{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft.md"}}):json({error:"Draft not found"},404,origin);
+        if(!draft)return json({error:"Draft not found"},404,origin);
+        if((url.searchParams.get("format")||"markdown")==="html"){
+          return new Response(renderWechatHtml(String(draft.body_markdown||""),String(draft.title||"")),{headers:{"content-type":"text/html; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft-"+id+".html","cache-control":"no-store"}});
+        }
+        return new Response(String(draft.body_markdown||""),{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft-"+id+".md","cache-control":"no-store"}});
+      }
+      if(route.startsWith("/api/draft-variants/")&&route.endsWith("/export")){
+        const id=route.split("/")[3],variant=await one("mf_draft_variants",accountId,id);
+        if(!variant)return json({error:"Variant not found"},404,origin);
+        if((url.searchParams.get("format")||"markdown")==="html"){
+          if(variant.platform!=="wechat")return json({error:"HTML export is currently available for WeChat variants only"},400,origin);
+          return new Response(renderWechatHtml(String(variant.body_markdown||"")),{headers:{"content-type":"text/html; charset=utf-8","content-disposition":"attachment; filename=mediaforge-"+variant.platform+"-variant-"+id+".html","cache-control":"no-store"}});
+        }
+        return new Response(String(variant.body_markdown||""),{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-"+variant.platform+"-variant-"+id+".md","cache-control":"no-store"}});
       }
       if(route.startsWith("/api/drafts/")){
         const id=route.split("/")[3],draft=await one("mf_drafts",accountId,id);
@@ -909,6 +1349,10 @@ async function handle(request: Request): Promise<Response>{
         const id=route.split("/")[3],record=await one("mf_research_analyses",accountId,id);
         return record?json({record},200,origin):json({error:"Research analysis not found"},404,origin);
       }
+      if(/^\/api\/topics\/[^/]+$/.test(route)){
+        const id=route.split("/")[3],detail=await getTopicDetailHosted(accountId,id);
+        return detail?json({topic:detail},200,origin):json({error:"Topic not found"},404,origin);
+      }
       if(route.startsWith("/api/topics/")&&route.endsWith("/brief")){
         const id=route.split("/")[3],brief=await getTopicBrief(accountId,id);
         if(!brief)return json({error:"Topic not found"},404,origin);
@@ -916,7 +1360,6 @@ async function handle(request: Request): Promise<Response>{
         return json(brief,200,origin);
       }
       if(route.startsWith("/api/topics/")&&route.endsWith("/brief/analyses"))return json({analyses:[]},200,origin);
-      if(route==="/api/items?")return json({items:[],count:0},200,origin);
     }
     if(request.method==="POST"){
       // Handle binary uploads before JSON parsing; connected account IDs are UUID strings.
@@ -1083,6 +1526,55 @@ async function handle(request: Request): Promise<Response>{
         return json({resolved:true,submission:updated},200,origin);
       }
       if(route==="/api/auth/login"||route==="/api/auth/logout")return json({error:"请使用主站账号登录；MediaForge 不再单独收集工作台密码。"},410,origin);
+      {
+        const itemTopicMatch=route.match(/^\/api\/items\/([^/]+)\/topic$/);
+        if(itemTopicMatch){
+          const item=await one("mf_content_items",accountId,itemTopicMatch[1]);
+          if(!item)return json({error:"Item not found"},404,origin);
+          const profileRows=asArray(await list("mf_creator_profiles",accountId,{select:"*",limit:"1"})),profile=profileRows[0]||{};
+          const excluded=asArray(profile.excluded_keywords).map((x:any)=>String(x||"").toLowerCase()).filter(Boolean);
+          const combinedText=String(item.title||"")+" "+String(item.summary||"");
+          if(excluded.some((word:string)=>word&&combinedText.toLowerCase().includes(word))){
+            return json({error:"该条目命中账号的排除关键词，已跳过；可在账号画像中调整排除词"},400,origin);
+          }
+          const existingTopic=asArray(await db("mf_topic_candidates","GET",accountId,{content_item_id:"eq."+item.id,select:"id",limit:"1"}))[0];
+          if(existingTopic){
+            const detail=await getTopicDetailHosted(accountId,String(existingTopic.id));
+            return json({topic:detail,notice:"该条目已存在选题候选；选题分数为规则打分，不是流量预测，单一来源仍需交叉核实。"},200,origin);
+          }
+          const rawKeywords=[...asArray(profile.keywords),...csvList(profile.niche)].map((x:any)=>String(x||"").trim()).filter(Boolean);
+          const preferred=[...new Set(rawKeywords.map(x=>x.toLowerCase()))];
+          const matched=preferred.filter(word=>combinedText.toLowerCase().includes(word));
+          const relevance=preferred.length?Math.round(100*matched.length/Math.max(1,preferred.length)):15;
+          const latestRaw=item.published_at||item.fetched_at;
+          const latestMs=latestRaw?Date.parse(latestRaw):NaN;
+          const ageHours=Number.isFinite(latestMs)?Math.max(0,(Date.now()-latestMs)/3600000):9999;
+          const freshness=ageHours<=24?30:ageHours<=168?20:5;
+          const completeness=item.summary?10:4;
+          const score=Math.max(0,Math.min(100,Math.round(relevance*0.45+freshness*0.25+10*0.20+completeness*0.10)));
+          const audience=String(profile.audience||"目标读者"),niche=String(profile.niche||"你的内容方向"),tone=String(profile.tone||"");
+          let angle="面向"+audience+"，从"+niche+"视角解读："+item.title;
+          if(tone)angle+="；表达风格："+tone;
+          const rows=await insert("mf_topic_candidates",accountId,{content_item_id:item.id,title:item.title,suggested_angle:angle,score,
+            score_breakdown:{relevance,freshness,source_evidence:10,source_count:1,evidence_count:1,matched_keywords:matched},
+            rationale:"手动从热点条目转化；账号关键词匹配："+(matched.join("、")||"未命中")+"；时效分："+freshness+"/30；单一来源，尚未交叉验证",status:"suggested"},
+            {on_conflict:"account_id,content_item_id"},"resolution=ignore-duplicates,return=representation");
+          let topic=asArray(rows)[0];
+          if(!topic){
+            const prior=asArray(await db("mf_topic_candidates","GET",accountId,{content_item_id:"eq."+item.id,select:"id",limit:"1"}))[0];
+            topic=prior||null;
+          }
+          if(!topic)return json({error:"选题生成失败，请稍后重试"},500,origin);
+          await insert("mf_topic_evidence",accountId,{topic_candidate_id:topic.id,content_item_id:item.id},
+            {on_conflict:"account_id,topic_candidate_id,content_item_id"},"resolution=ignore-duplicates,return=minimal");
+          const detail=await getTopicDetailHosted(accountId,String(topic.id));
+          return json({topic:detail,notice:"已从该热点生成选题候选；选题分数为规则打分，不是流量预测，单一来源仍需交叉核实。"},201,origin);
+        }
+      }
+      {
+        const composeMatch=route.match(/^\/api\/drafts\/([^/]+)\/compose$/);
+        if(composeMatch)return await composeDraftHosted(accountId,composeMatch[1],body,origin);
+      }
       if(route==="/api/sources"){
         const name=text(body.name,160),feedUrl=text(body.url,2048);
         if(!name||!isSafeFeedUrl(feedUrl))return json({error:"请输入有效的公开 HTTP(S) RSS/Atom 地址。"},400,origin);
@@ -1229,9 +1721,11 @@ async function handle(request: Request): Promise<Response>{
         return json({received:records.length,inserted,duplicates:records.length-inserted},200,origin);
       }
       if(route==="/api/calendar"){
-        const entry={title:text(body.title,300),scheduled_at:new Date(body.scheduled_at).toISOString(),timezone:text(body.timezone||"UTC",80),
+        const stamp=Date.parse(String(body.scheduled_at||""));
+        const title=text(body.title,300);
+        if(!title||!Number.isFinite(stamp))return json({error:"Calendar title and valid scheduled_at are required"},400,origin);
+        const entry={title,scheduled_at:new Date(stamp).toISOString(),timezone:text(body.timezone||"UTC",80),
           platform:text(body.platform,40),status:body.status||"planned",notes:text(body.notes,3000),topic_id:body.topic_id||null,draft_id:body.draft_id||null};
-        if(!entry.title||Number.isNaN(Date.parse(entry.scheduled_at)))return json({error:"Calendar title and valid scheduled_at are required"},400,origin);
         const rows=await insert("mf_calendar_entries",accountId,entry);return json({entry:asArray(rows)[0]},201,origin);
       }
       if(route==="/api/content/diagnose"){
