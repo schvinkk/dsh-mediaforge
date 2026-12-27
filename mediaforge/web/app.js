@@ -1838,4 +1838,1067 @@ api("/api/health").then(data => {
 }).catch(() => { const el = $("#health"); if (el) el.textContent = "服务状态未知"; });
 
 
+
+/* ===== MediaForge v0.4 SPA layer ===== */
+/* ==========================================================================
+   MediaForge v0.4 · SPA 视图路由 + 情报工作台增强层
+   - 视图切换（侧栏 / 移动端嵌入导航 / URL hash）
+   - 总览：KPI、近 14 天趋势图、内容流水线、近期排期、热线选题、活跃来源
+   - 热点雷达：精选源模板库、来源筛选、分页、一键转选题
+   - 选题研究：排序、证据数、详情抽屉（评分拆解 + 证据来源 + 一键生成草稿）
+   - AI 创作：草稿库、AI 写作助手（标题建议 / 开头 / 大纲 / 润色 / 精简 / 扩写）
+   - 多平台排版工坊：草稿 × 平台版本生成、导出、平台规则速览
+   - 内容日历：月度网格视图 + 点击日期快速排期
+   - 设置：服务与模型状态、数据备份
+   ========================================================================== */
+
+const MF_VIEW_META = {
+  overview: { eyebrow: "OVERVIEW", title: "总览", sub: "一屏掌握来源、内容、选题与排期动态。" },
+  radar: { eyebrow: "DISCOVERY", title: "热点雷达", sub: "公开 RSS / Atom 多源采集、搜索与一键转选题。" },
+  profile: { eyebrow: "AUDIENCE", title: "账号画像", sub: "先让系统理解你的赛道，再判断什么值得写。" },
+  topics: { eyebrow: "INTELLIGENCE", title: "选题研究", sub: "热度评分与 AI 证据分析，判断什么值得写。" },
+  editor: { eyebrow: "CREATION", title: "AI 创作", sub: "草稿库、标题建议、润色扩写与多版本修订。" },
+  format: { eyebrow: "FORMATTING", title: "多平台排版", sub: "一份内容，七种平台表达。" },
+  calendar: { eyebrow: "PLANNING", title: "内容日历", sub: "月历排期与计划清单，选题或草稿一键入历。" },
+  review: { eyebrow: "EDITORIAL QUALITY", title: "内容诊断", sub: "夸大表达、结构、来源核验与可读性检查。" },
+  publish: { eyebrow: "PUBLISHING & ANALYTICS", title: "发布与复盘", sub: "官方接口连接、发布跟踪与跨平台数据归档。" },
+  settings: { eyebrow: "SETTINGS", title: "设置", sub: "服务与模型状态、数据备份与使用技巧。" },
+};
+let mfActiveView = "";
+
+function mfEl(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function mfDate(value, withTime = false) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const pad = n => String(n).padStart(2, "0");
+  const base = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return withTime ? `${base} ${pad(d.getHours())}:${pad(d.getMinutes())}` : base;
+}
+let mfToastTimer = 0;
+function mfToast(text, isError = false) {
+  const node = $("#toast");
+  if (!node) return;
+  node.textContent = text;
+  node.classList.toggle("is-error", !!isError);
+  node.classList.add("is-show");
+  clearTimeout(mfToastTimer);
+  mfToastTimer = setTimeout(() => node.classList.remove("is-show"), 2800);
+}
+async function mfCopy(text, okMsg = "已复制到剪贴板") {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.append(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    mfToast(okMsg);
+  } catch (_) {
+    mfToast("复制失败，请手动选择文本复制", true);
+  }
+}
+function mfIsViewActive(name) { return mfActiveView === name; }
+function mfFriendlyError(messageText) {
+  const text = String(messageText || "");
+  if (/AI provider is not configured|not configured/i.test(text)) {
+    return "尚未配置 AI 模型：请在服务端环境变量中设置 MEDIAFORGE_AI_BASE_URL、MEDIAFORGE_AI_MODEL、MEDIAFORGE_AI_API_KEY，然后重启服务。";
+  }
+  if (/OPENAI_API_KEY|api key/i.test(text) && /missing|not set|invalid/i.test(text)) {
+    return "AI 模型配置不可用：请检查 MEDIAFORGE_AI_BASE_URL、MEDIAFORGE_AI_MODEL、MEDIAFORGE_AI_API_KEY 配置。";
+  }
+  return text || "操作失败";
+}
+
+function mfActivateView(name, options = {}) {
+  if (!MF_VIEW_META[name]) name = "overview";
+  mfActiveView = name;
+  document.querySelectorAll(".view[data-view]").forEach(v => v.classList.toggle("is-active", v.dataset.view === name));
+  document.querySelectorAll("[data-view-link]").forEach(a => a.classList.toggle("active", a.dataset.viewLink === name));
+  const meta = MF_VIEW_META[name];
+  const eyebrowEl = $("#view-eyebrow"), titleEl = $("#view-title"), subEl = $("#view-sub");
+  if (eyebrowEl) eyebrowEl.textContent = meta.eyebrow;
+  if (titleEl) titleEl.textContent = meta.title;
+  if (subEl) subEl.textContent = meta.sub;
+  document.title = `${meta.title} · 小K自媒体工坊`;
+  try {
+    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  } catch (_) { /* sandboxed iframe may block history */ }
+  if (!options.silent) { try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (_) { window.scrollTo(0, 0); } }
+  if (name === "overview") loadOverview().catch(() => {});
+  if (name === "radar") ensureTemplateLibrary();
+  if (name === "editor") loadDraftLibrary().catch(() => {});
+  if (name === "format") loadFormatWorkspace().catch(() => {});
+  if (name === "calendar") renderCalendarBoard().catch(() => {});
+  if (name === "settings") loadSettings().catch(() => {});
+  return name;
+}
+
+/* 原有代码里的 `$("#editor").scrollIntoView(...)` / `$("#calendar").scrollIntoView(...)` 在 SPA 中
+   需要先切到对应视图再滚动。 */
+const mfNativeScrollIntoView = Element.prototype.scrollIntoView;
+Element.prototype.scrollIntoView = function (...args) {
+  const view = this.closest && this.closest(".view[data-view]");
+  if (view) mfActivateView(view.dataset.view, { silent: true });
+  return mfNativeScrollIntoView.apply(this, args);
+};
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-view-link], [data-goto]");
+  if (!target) return;
+  event.preventDefault();
+  mfActivateView(target.dataset.viewLink || target.dataset.goto);
+});
+window.addEventListener("hashchange", () => {
+  const name = String(location.hash || "").replace(/^#/, "").split("?")[0];
+  if (MF_VIEW_META[name] && name !== mfActiveView) mfActivateView(name, { silent: true });
+});
+
+/* --------------------------------------------------------------------------
+   1. 总览
+   -------------------------------------------------------------------------- */
+function renderTrendChart(trend) {
+  const box = $("#ov-trend");
+  if (!box) return;
+  const list = Array.isArray(trend) ? trend : [];
+  const total = list.reduce((sum, d) => sum + (Number(d.count) || 0), 0);
+  const peak = list.reduce((m, d) => Math.max(m, Number(d.count) || 0), 0);
+  const tag = $("#ov-trend-tag");
+  if (tag) tag.textContent = list.length ? `近 ${list.length} 天 · 共 ${total} 条 · 峰值 ${peak}` : "暂无数据";
+  if (!list.length) { box.replaceChildren(mfEl("span", "muted", "暂无趋势数据，先同步来源。")); return; }
+  const W = 560, H = 196, left = 30, right = 14, top = 14, bottom = 26;
+  const max = Math.max(1, peak);
+  const stepX = (W - left - right) / Math.max(1, list.length - 1);
+  const pts = list.map((d, i) => ({
+    x: left + i * stepX,
+    y: top + (H - top - bottom) * (1 - (Number(d.count) || 0) / max),
+    date: String(d.date || ""),
+    count: Number(d.count) || 0,
+  }));
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const baseY = H - bottom;
+  const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${baseY} L${pts[0].x.toFixed(1)},${baseY} Z`;
+  const labelIdx = new Set([0, Math.floor((list.length - 1) / 2), list.length - 1]);
+  const labels = pts.map((p, i) => labelIdx.has(i)
+    ? `<text x="${p.x.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="var(--text-3)">${p.date.slice(5)}</text>` : "").join("");
+  const dots = pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--panel)" stroke="var(--accent)" stroke-width="2"><title>${p.date}：${p.count} 条</title></circle>`).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="近 ${list.length} 天采集趋势">
+    <defs><linearGradient id="mf-trend-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.02"/>
+    </linearGradient></defs>
+    <line x1="${left}" y1="${baseY}" x2="${W - right}" y2="${baseY}" stroke="var(--line)" stroke-width="1"/>
+    <line x1="${left}" y1="${(top + baseY) / 2}" x2="${W - right}" y2="${(top + baseY) / 2}" stroke="var(--line-2)" stroke-dasharray="4 4"/>
+    <path d="${area}" fill="url(#mf-trend-grad)"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}${labels}
+  </svg>`;
+}
+
+async function loadOverview() {
+  let data;
+  try { data = await api("/api/overview"); } catch (error) { return; }
+  const byStatus = data.topics_by_status || {};
+  const topicTotal = Object.values(byStatus).reduce((a, b) => a + (Number(b) || 0), 0);
+  const topicPending = (byStatus.suggested || 0) + (byStatus.saved || 0) + (byStatus.in_progress || 0);
+
+  const kpiBox = $("#ov-kpis");
+  if (kpiBox) {
+    const kpis = [
+      ["选题候选", topicTotal, `待处理 ${topicPending} 个`, "topics"],
+      ["平台版本", data.variants_total || 0, "已生成多平台文案", "format"],
+      ["证据分析", data.research_analyses_total || 0, "AI 研究分析记录", "topics"],
+      ["待发布排期", data.calendar_pending || 0, "计划中 / 准备完成", "calendar"],
+      ["启用来源", `${data.sources_enabled ?? 0}/${data.sources_total ?? 0}`, "公开 RSS / Atom", "radar"],
+    ];
+    kpiBox.replaceChildren(...kpis.map(([label, value, note, view]) => {
+      const card = mfEl("button", "kpi-card");
+      card.type = "button";
+      card.style.textAlign = "left";
+      card.style.cursor = "pointer";
+      card.dataset.goto = view;
+      card.append(mfEl("small", "", label), mfEl("b", "", String(value)), mfEl("em", "", note));
+      return card;
+    }));
+  }
+
+  renderTrendChart(data.trend);
+
+  const pipe = $("#ov-pipeline");
+  if (pipe) {
+    const steps = [
+      ["01", "热点采集", "已采集内容条目", data.items_total ?? 0, "radar"],
+      ["02", "选题候选", "规则引擎生成的候选", topicTotal, "topics"],
+      ["03", "AI 草稿", "已保存的可编辑草稿", data.drafts_saved ?? 0, "editor"],
+      ["04", "平台版本", "多平台排版产物", data.variants_total ?? 0, "format"],
+      ["05", "内容排期", "待发布 / 准备完成", data.calendar_pending ?? 0, "calendar"],
+    ];
+    pipe.replaceChildren(...steps.map(([idx, title, note, num, view]) => {
+      const row = document.createElement("a");
+      row.className = "pipe-step"; row.href = "#" + view; row.dataset.goto = view;
+      row.append(mfEl("span", "pipe-idx", idx));
+      const body = mfEl("span", "pipe-body");
+      body.append(mfEl("b", "", title), mfEl("small", "", note));
+      row.append(body, mfEl("span", "pipe-num", String(num)));
+      return row;
+    }));
+  }
+
+  const upcoming = $("#ov-upcoming");
+  if (upcoming) {
+    const rows = data.upcoming_calendar || [];
+    if (!rows.length) upcoming.replaceChildren(mfEl("span", "muted", "暂无排期。可在内容日历或选题卡片中加入计划。"));
+    else upcoming.replaceChildren(...rows.map(entry => {
+      const item = document.createElement("a");
+      item.className = "mini-item"; item.href = "#calendar"; item.dataset.goto = "calendar";
+      const title = mfEl("b", "", entry.title || "未命名计划");
+      const meta = `${mfDate(entry.scheduled_at, true)} · ${(calendarPlatformLabels[entry.platform] || "未指定平台")} · ${(calendarStatusLabels[entry.status] || entry.status)}`;
+      item.append(title, mfEl("small", "", meta));
+      return item;
+    }));
+  }
+
+  const topicBox = $("#ov-topics");
+  if (topicBox) {
+    const rows = data.recent_topics || [];
+    if (!rows.length) topicBox.replaceChildren(mfEl("span", "muted", "暂无选题。去「选题研究」点击生成选题。"));
+    else topicBox.replaceChildren(...rows.map(topic => {
+      const item = document.createElement("button");
+      item.type = "button"; item.className = "mini-item";
+      item.style.textAlign = "left"; item.style.cursor = "pointer"; item.style.background = "";
+      const title = mfEl("b");
+      title.append(mfEl("span", "mini-score", `${topic.score} 分`), document.createTextNode(topic.title || "未命名选题"));
+      item.append(title, mfEl("small", "", `${(mfStatusLabels[topic.status] || topic.status || "")} · 证据 ${topic.evidence_count ?? 1} 条`));
+      item.addEventListener("click", () => { mfActivateView("topics"); openTopicDrawer(topic.id).catch(() => {}); });
+      return item;
+    }));
+  }
+
+  const itemBox = $("#ov-items");
+  if (itemBox) {
+    const rows = data.recent_items || [];
+    if (!rows.length) itemBox.replaceChildren(mfEl("span", "muted", "暂无采集内容。去「热点雷达」添加来源并同步。"));
+    else itemBox.replaceChildren(...rows.map(item => {
+      const link = document.createElement("a");
+      link.className = "mini-item"; link.href = item.url || "#"; link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.append(mfEl("b", "", item.title || "未命名内容"), mfEl("small", "", `${item.source_name || ""} · ${mfDate(item.published_at || item.fetched_at)}`));
+      return link;
+    }));
+  }
+
+  const srcBox = $("#ov-sources");
+  if (srcBox) {
+    const rows = data.top_sources || [];
+    if (!rows.length) srcBox.replaceChildren(mfEl("span", "muted", "还没有来源。"));
+    else {
+      const max = Math.max(1, ...rows.map(r => Number(r.item_count) || 0));
+      srcBox.replaceChildren(...rows.map(r => {
+        const row = mfEl("div", "source-bar");
+        const name = mfEl("span", "", r.name || "未命名来源"); name.title = r.name || "";
+        const track = mfEl("div", "bar-track");
+        const fill = mfEl("div", "bar-fill");
+        fill.style.width = `${Math.max(4, Math.round(100 * (Number(r.item_count) || 0) / max))}%`;
+        track.append(fill);
+        row.append(name, track, mfEl("b", "", `${r.item_count ?? 0} 条`));
+        return row;
+      }));
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. 热点雷达：来源模板库 + 条目分页/筛选/转选题
+   -------------------------------------------------------------------------- */
+let mfTemplatesLoaded = false;
+async function ensureTemplateLibrary() {
+  const box = $("#template-list");
+  if (!box || mfTemplatesLoaded) return;
+  try {
+    const data = await api("/api/sources/templates");
+    mfTemplatesLoaded = true;
+    const categories = data.categories || [];
+    box.replaceChildren(...categories.map(cat => {
+      const group = mfEl("div", "template-group");
+      const heading = mfEl("h4");
+      heading.append(document.createTextNode(cat.name), mfEl("span", "", `${cat.items.length} 个源`));
+      const grid = mfEl("div", "template-grid");
+      for (const tpl of cat.items) {
+        const card = mfEl("div", "template-card");
+        card.append(mfEl("b", "", tpl.name));
+        card.append(mfEl("small", "", tpl.desc || ""));
+        const meta = mfEl("div", "template-meta");
+        meta.append(mfEl("span", "chip", cat.name), mfEl("span", "chip gray", tpl.url.includes("atom") ? "Atom" : "RSS"));
+        card.append(meta);
+        card.append(mfEl("small", "", tpl.url));
+        const btn = mfEl("button", "", "一键订阅");
+        btn.type = "button";
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            await api("/api/sources", { method: "POST", body: JSON.stringify({ name: tpl.name, url: tpl.url }) });
+            btn.textContent = "已订阅 ✓";
+            mfToast(`已订阅：${tpl.name}，点击「同步全部来源」开始采集`);
+            await loadSources();
+          } catch (error) {
+            btn.disabled = false;
+            if (/存在|duplicate|already/i.test(error.message || "")) btn.textContent = "已存在";
+            mfToast(error.message, true);
+          }
+        });
+        card.append(btn);
+        grid.append(card);
+      }
+      group.append(heading, grid);
+      return group;
+    }));
+  } catch (error) {
+    box.replaceChildren(mfEl("span", "muted", "模板库暂时不可用：" + error.message));
+  }
+}
+
+const mfItemView = { offset: 0, limit: 30, count: 0, sourceId: "" };
+function mfRenderItemRow(item) {
+  const row = document.createElement("article");
+  row.className = "item-row";
+  const title = document.createElement("a");
+  title.textContent = safeText(item.title);
+  title.href = safeText(item.url);
+  title.target = "_blank"; title.rel = "noopener noreferrer";
+  const summary = document.createElement("p");
+  summary.textContent = safeText(item.summary);
+  const foot = mfEl("div", "item-foot");
+  const meta = mfEl("small");
+  const multi = (item.source_count || 0) > 1 ? ` · ${item.source_count} 个来源` : "";
+  meta.textContent = `${safeText(item.source_name)} · ${mfDate(item.published_at || item.fetched_at, true)}${multi}`;
+  const convert = mfEl("button", "ghost-btn", "转为选题");
+  convert.type = "button";
+  convert.addEventListener("click", async () => {
+    convert.disabled = true;
+    try {
+      const result = await api(`/api/items/${item.id}/topic`, { method: "POST", body: "{}" });
+      convert.textContent = "已转选题 ✓";
+      mfToast(result.notice || "已生成选题候选");
+      loadTopics().catch(() => {});
+    } catch (error) {
+      convert.disabled = false;
+      mfToast(error.message, true);
+    }
+  });
+  foot.append(meta, convert);
+  row.append(title, summary, foot);
+  return row;
+}
+async function mfFetchItemsPage(append) {
+  const params = new URLSearchParams();
+  params.set("limit", String(mfItemView.limit));
+  params.set("offset", String(mfItemView.offset));
+  if (itemQuery) params.set("q", itemQuery);
+  if (mfItemView.sourceId) params.set("source_id", mfItemView.sourceId);
+  const data = await api("/api/items?" + params.toString());
+  const items = data.items || [];
+  mfItemView.count = Number(data.count ?? items.length);
+  const countEl = $("#item-count"); if (countEl) countEl.textContent = `${mfItemView.count} 条`;
+  const range = $("#item-range");
+  if (range) range.textContent = mfItemView.count ? `已显示 ${Math.min(mfItemView.offset + items.length, mfItemView.count)} / ${mfItemView.count} 条` : "";
+  const list = $("#item-list");
+  if (!list) return;
+  if (!append) list.replaceChildren();
+  if (!items.length && !append) {
+    list.append(mfEl("span", "muted", itemQuery || mfItemView.sourceId ? "没有匹配的内容，试试更换关键词或来源筛选。" : "同步来源后，采集到的文章会显示在这里。"));
+  }
+  const frag = document.createDocumentFragment();
+  items.forEach(item => frag.append(mfRenderItemRow(item)));
+  list.append(frag);
+  const more = $("#item-load-more");
+  if (more) more.hidden = mfItemView.offset + items.length >= mfItemView.count;
+}
+async function mfLoadItems() {
+  mfItemView.offset = 0;
+  await mfFetchItemsPage(false);
+}
+loadItems = mfLoadItems;
+
+const mfOrigLoadSources = loadSources;
+loadSources = async function () {
+  await mfOrigLoadSources();
+  try {
+    const data = await api("/api/sources");
+    const select = $("#item-source-filter");
+    if (select) {
+      const prev = select.value || mfItemView.sourceId;
+      select.replaceChildren(mfEl("option", "", "全部来源"));
+      select.firstChild.value = "";
+      for (const s of data.sources || []) {
+        const opt = document.createElement("option");
+        opt.value = String(s.id); opt.textContent = s.name;
+        select.append(opt);
+      }
+      if ([...select.options].some(o => o.value === prev)) select.value = prev;
+    }
+  } catch (_) { /* 保留旧选项 */ }
+};
+$("#item-source-filter")?.addEventListener("change", (event) => {
+  mfItemView.sourceId = event.currentTarget.value || "";
+  mfLoadItems().catch(error => message(error.message, true));
+});
+$("#item-load-more")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  mfItemView.offset += mfItemView.limit;
+  try { await mfFetchItemsPage(true); } catch (error) { message(error.message, true); mfItemView.offset = Math.max(0, mfItemView.offset - mfItemView.limit); }
+  finally { btn.disabled = false; }
+});
+$("#btn-show-templates")?.addEventListener("click", async (event) => {
+  const box = $("#template-list");
+  if (!box) return;
+  const show = box.hidden;
+  box.hidden = !show;
+  event.currentTarget.textContent = show ? "收起模板库" : "展开模板库";
+  if (show) await ensureTemplateLibrary();
+});
+
+/* --------------------------------------------------------------------------
+   3. 选题研究：排序 + 证据数 + 详情抽屉
+   -------------------------------------------------------------------------- */
+const mfStatusLabels = { suggested: "待处理", saved: "已收藏", in_progress: "创作中", done: "已完成", dismissed: "已忽略" };
+const mfScoreLabels = {
+  relevance: "关键词相关度", freshness: "时效分", source_evidence: "来源证据分",
+  source_count: "来源数量", evidence_count: "证据条数", matched_keywords: "命中关键词",
+  completeness: "摘要完整度",
+};
+function openDrawerShell(title) {
+  const drawer = $("#topic-drawer"), backdrop = $("#drawer-backdrop"), titleEl = $("#drawer-title"), body = $("#drawer-body");
+  if (!drawer || !body) return null;
+  if (titleEl) titleEl.textContent = title || "详情";
+  body.replaceChildren();
+  drawer.hidden = false; if (backdrop) backdrop.hidden = false;
+  return body;
+}
+function closeTopicDrawer() {
+  const drawer = $("#topic-drawer"), backdrop = $("#drawer-backdrop");
+  if (drawer) drawer.hidden = true;
+  if (backdrop) backdrop.hidden = true;
+}
+$("#drawer-close")?.addEventListener("click", closeTopicDrawer);
+$("#drawer-backdrop")?.addEventListener("click", closeTopicDrawer);
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeTopicDrawer(); });
+
+async function openTopicDrawer(topicId) {
+  const body = openDrawerShell("选题详情");
+  if (!body) return;
+  body.append(mfEl("p", "muted", "正在读取选题详情…"));
+  let topic;
+  try {
+    const data = await api(`/api/topics/${topicId}`);
+    topic = data.topic;
+  } catch (error) {
+    body.replaceChildren(mfEl("p", "message error", error.message || "读取失败"));
+    return;
+  }
+  const titleEl = $("#drawer-title"); if (titleEl) titleEl.textContent = topic.title || "选题详情";
+  body.replaceChildren();
+
+  const meta = mfEl("div", "format-meta");
+  meta.append(mfEl("span", "topic-score", `规则分 ${topic.score}/100`));
+  meta.append(mfEl("span", "tag", mfStatusLabels[topic.status] || topic.status || "待处理"));
+  if (topic.evidence_count) meta.append(mfEl("span", "tag", `${topic.evidence_count} 条证据`));
+  if (topic.evidence_source_count) meta.append(mfEl("span", "tag", `${topic.evidence_source_count} 个来源`));
+  if (topic.published_at) meta.append(mfEl("span", "tag", `来源发布 ${mfDate(topic.published_at, true)}`));
+  body.append(meta);
+
+  const actions = mfEl("div", "drawer-actions");
+  const draftBtn = mfEl("button", "", "生成 AI 草稿");
+  draftBtn.type = "button";
+  draftBtn.addEventListener("click", async () => {
+    draftBtn.disabled = true;
+    try {
+      const result = await api("/api/drafts/generate", { method: "POST", body: JSON.stringify({ topic_id: topic.id }) });
+      await loadPlatforms();
+      renderDraft(result.draft, result.notice);
+      closeTopicDrawer();
+      mfActivateView("editor", { silent: true });
+      mfToast(`草稿 #${result.draft.id} 已生成`);
+      loadDraftLibrary().catch(() => {});
+    } catch (error) { mfToast(mfFriendlyError(error.message), true); }
+    finally { draftBtn.disabled = false; }
+  });
+  const briefLink = document.createElement("a");
+  briefLink.className = "ghost-btn";
+  briefLink.href = `/api/topics/${topic.id}/brief?format=markdown`;
+  briefLink.download = `mediaforge-topic-${topic.id}-brief.md`;
+  briefLink.textContent = "下载研究简报 Markdown";
+  const copyBtn = mfEl("button", "ghost-btn", "复制选题标题");
+  copyBtn.type = "button";
+  copyBtn.addEventListener("click", () => mfCopy(topic.title || "", "选题标题已复制"));
+  actions.append(draftBtn, briefLink, copyBtn);
+  if (topic.source_url) {
+    const srcLink = document.createElement("a");
+    srcLink.className = "ghost-btn"; srcLink.href = topic.source_url; srcLink.target = "_blank"; srcLink.rel = "noopener noreferrer";
+    srcLink.textContent = "打开原始来源";
+    actions.append(srcLink);
+  }
+  body.append(actions);
+
+  if (topic.suggested_angle) {
+    const sec = mfEl("div", "drawer-section");
+    sec.append(mfEl("h4", "", "推荐切入角度"), mfEl("p", "", topic.suggested_angle));
+    body.append(sec);
+  }
+  if (topic.rationale) {
+    const sec = mfEl("div", "drawer-section");
+    sec.append(mfEl("h4", "", "评分依据"), mfEl("p", "", topic.rationale));
+    body.append(sec);
+  }
+  if (topic.score_breakdown && typeof topic.score_breakdown === "object") {
+    const sec = mfEl("div", "drawer-section");
+    sec.append(mfEl("h4", "", "评分拆解"));
+    const list = mfEl("div", "kv-list");
+    for (const [key, value] of Object.entries(topic.score_breakdown)) {
+      const row = mfEl("div", "kv-row");
+      row.append(mfEl("span", "", mfScoreLabels[key] || key));
+      row.append(mfEl("b", "", Array.isArray(value) ? (value.length ? value.join("、") : "未命中") : String(value)));
+      list.append(row);
+    }
+    sec.append(list);
+    body.append(sec);
+  }
+  const evidence = topic.evidence || [];
+  const evSec = mfEl("div", "drawer-section");
+  evSec.append(mfEl("h4", "", `证据来源（${evidence.length}）`));
+  if (!evidence.length) evSec.append(mfEl("p", "muted", "暂无证据条目。"));
+  for (const ev of evidence) {
+    const card = mfEl("div", "research-claim");
+    const link = document.createElement("a");
+    link.href = ev.url || "#"; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = ev.title || ev.url || "未命名来源";
+    link.style.fontWeight = "650";
+    card.append(link);
+    card.append(mfEl("small", "", `${ev.source_name || ""}${ev.author ? " · " + ev.author : ""} · ${mfDate(ev.published_at || ev.fetched_at, true)}`));
+    if (ev.summary) card.append(mfEl("p", "", String(ev.summary).slice(0, 320)));
+    evSec.append(card);
+  }
+  body.append(evSec);
+}
+
+let mfTopicsDecorating = 0;
+async function mfDecorateTopics() {
+  const list = $("#topic-list");
+  if (!list || !list.querySelector(".topic-row")) return;
+  const seq = ++mfTopicsDecorating;
+  const statusFilter = $("#topic-filter")?.value || "";
+  let data;
+  try { data = await api("/api/topics" + (statusFilter ? "?status=" + encodeURIComponent(statusFilter) : "")); } catch (_) { return; }
+  if (seq !== mfTopicsDecorating) return;
+  const byTitle = new Map();
+  for (const topic of data.topics || []) {
+    if (!byTitle.has(topic.title)) byTitle.set(topic.title, []);
+    byTitle.get(topic.title).push(topic);
+  }
+  const rows = [...list.querySelectorAll(".topic-row")];
+  for (const row of rows) {
+    const titleEl = row.querySelector("b");
+    const title = (titleEl?.textContent || "").trim();
+    const pool = byTitle.get(title) || [];
+    const topic = pool.shift();
+    if (!topic) continue;
+    row.dataset.topicId = String(topic.id);
+    row.dataset.score = String(topic.score ?? 0);
+    row.dataset.created = String(topic.created_at || topic.id || "");
+    const heading = row.firstElementChild;
+    if (heading && (topic.evidence_count || 0) > 1 && !heading.querySelector(".evidence-tag")) {
+      heading.append(mfEl("span", "tag evidence-tag", `${topic.evidence_count} 条证据`));
+    }
+    if (titleEl) {
+      titleEl.style.cursor = "pointer";
+      titleEl.title = "点击查看选题详情";
+      titleEl.addEventListener("click", () => openTopicDrawer(topic.id).catch(() => {}));
+    }
+    const actions = row.querySelector(".topic-actions");
+    if (actions && !actions.querySelector("[data-detail-btn]")) {
+      const detailBtn = mfEl("button", "", "查看详情");
+      detailBtn.type = "button";
+      detailBtn.dataset.detailBtn = "1";
+      detailBtn.addEventListener("click", () => openTopicDrawer(topic.id).catch(() => {}));
+      actions.prepend(detailBtn);
+    }
+  }
+  const sort = $("#topic-sort")?.value || "score";
+  rows.sort((a, b) => sort === "new"
+    ? String(b.dataset.created || "").localeCompare(String(a.dataset.created || "")) || Number(b.dataset.topicId || 0) - Number(a.dataset.topicId || 0)
+    : Number(b.dataset.score || 0) - Number(a.dataset.score || 0));
+  rows.forEach(row => list.append(row));
+}
+const mfOrigLoadTopics = loadTopics;
+loadTopics = async function () {
+  await mfOrigLoadTopics();
+  await mfDecorateTopics();
+};
+$("#topic-sort")?.addEventListener("change", () => loadTopics().catch(error => { $("#topic-message").textContent = error.message; }));
+
+/* --------------------------------------------------------------------------
+   4. AI 创作：草稿库 + AI 写作助手
+   -------------------------------------------------------------------------- */
+let mfCurrentDraft = null;
+function mfMarkCurrentDraft() {
+  document.querySelectorAll("#draft-list .draft-item").forEach(btn => {
+    btn.classList.toggle("is-current", !!(mfCurrentDraft && String(btn.dataset.draftId) === String(mfCurrentDraft.id)));
+  });
+}
+function mfSyncComposeUI() {
+  const box = $("#compose-tools");
+  if (!box) return;
+  if (!mfCurrentDraft) { box.hidden = true; return; }
+  box.hidden = false;
+  const target = $("#compose-target"); if (target) target.textContent = `草稿 #${mfCurrentDraft.id}`;
+  const result = $("#compose-result"); if (result) { result.hidden = true; result.replaceChildren(); }
+}
+async function loadDraftLibrary() {
+  const list = $("#draft-list");
+  if (!list) return;
+  let data;
+  try { data = await api("/api/drafts"); } catch (error) { list.replaceChildren(mfEl("span", "muted", "草稿库暂时不可用：" + error.message)); return; }
+  const drafts = data.drafts || [];
+  const countEl = $("#draft-count"); if (countEl) countEl.textContent = String(drafts.length);
+  if (!drafts.length) {
+    list.replaceChildren(mfEl("span", "muted", "还没有草稿。去「选题研究」生成一份 AI 草稿。"));
+  } else {
+    list.replaceChildren(...drafts.map(d => {
+      const btn = mfEl("button", "draft-item");
+      btn.type = "button"; btn.dataset.draftId = String(d.id);
+      btn.append(mfEl("b", "", d.title || "未命名草稿"));
+      btn.append(mfEl("small", "", `#${d.id} · ${mfDate(d.created_at, true)} · ${d.model || "未知模型"}`));
+      btn.addEventListener("click", async () => {
+        try {
+          const res = await api(`/api/drafts/${d.id}`);
+          await loadPlatforms();
+          renderDraft(res.draft, `已载入草稿 #${res.draft.id}（创建于 ${mfDate(res.draft.created_at, true)}）`);
+          mfActivateView("editor", { silent: true });
+        } catch (error) { mfToast(error.message, true); }
+      });
+      return btn;
+    }));
+  }
+  mfMarkCurrentDraft();
+}
+
+const mfOrigRenderDraft = renderDraft;
+renderDraft = function (draft, noticeText) {
+  mfCurrentDraft = draft || null;
+  mfOrigRenderDraft(draft, noticeText);
+  $("#draft-output")?.classList.remove("muted");
+  mfSyncComposeUI();
+  mfMarkCurrentDraft();
+};
+
+function mfEditorFields() {
+  const titleEl = document.querySelector("#draft-output .draft-title-input");
+  const bodyEl = document.querySelector("#draft-output .draft-body-editor");
+  return { titleEl, bodyEl };
+}
+function mfEditorNote() { return document.querySelector("#draft-output > small"); }
+async function mfSaveCurrentDraft(title, bodyMarkdown, okMessage) {
+  if (!mfCurrentDraft) throw new Error("请先打开一份草稿");
+  const res = await api(`/api/drafts/${mfCurrentDraft.id}`, {
+    method: "PUT", body: JSON.stringify({ title, body_markdown: bodyMarkdown }),
+  });
+  mfCurrentDraft = res.draft;
+  const note = mfEditorNote();
+  if (note) note.textContent = res.notice || "已保存";
+  loadDraftLibrary().catch(() => {});
+  if (okMessage) mfToast(okMessage);
+  return res.draft;
+}
+
+async function mfRunCompose(action, button) {
+  if (!mfCurrentDraft) { mfToast("请先在草稿库打开一份草稿，或从选题生成草稿。", true); return; }
+  const { titleEl, bodyEl } = mfEditorFields();
+  const title = titleEl ? titleEl.value : mfCurrentDraft.title;
+  const body = bodyEl ? bodyEl.value : mfCurrentDraft.body_markdown;
+  const resultBox = $("#compose-result");
+  button.disabled = true;
+  try {
+    // 先把编辑器里的最新内容落库，保证 AI 基于最新文本工作
+    if (title !== mfCurrentDraft.title || body !== mfCurrentDraft.body_markdown) {
+      await mfSaveCurrentDraft(title, body, null);
+    }
+    const res = await api(`/api/drafts/${mfCurrentDraft.id}/compose`, {
+      method: "POST", body: JSON.stringify({ action, count: 5 }),
+    });
+    if (!resultBox) return;
+    resultBox.hidden = false;
+    resultBox.replaceChildren();
+    if (action === "titles") {
+      resultBox.append(mfEl("h4", "", "AI 标题建议（点击应用即保存）"));
+      const titles = res.titles || [];
+      if (!titles.length) resultBox.append(mfEl("p", "muted", "模型没有返回标题建议。"));
+      titles.forEach((t, i) => {
+        const row = mfEl("div", "compose-title-option");
+        row.append(mfEl("span", "", t));
+        const apply = mfEl("button", "", "应用");
+        apply.type = "button";
+        apply.addEventListener("click", async () => {
+          apply.disabled = true;
+          try {
+            const cur = mfEditorFields();
+            const nextTitle = String(t).replace(/^["“”\s]+|["“”\s]+$/g, "");
+            if (cur.titleEl) cur.titleEl.value = nextTitle;
+            await mfSaveCurrentDraft(nextTitle, cur.bodyEl ? cur.bodyEl.value : mfCurrentDraft.body_markdown, "标题已应用并保存");
+          } catch (error) { mfToast(error.message, true); apply.disabled = false; }
+        });
+        row.append(apply);
+        resultBox.append(row);
+      });
+    } else {
+      const labels = { polish: "润色结果", shorten: "精简结果", expand: "扩写结果", outline: "文章大纲", hook: "开头钩子" };
+      resultBox.append(mfEl("h4", "", labels[action] || "AI 结果"));
+      const pre = document.createElement("pre");
+      pre.textContent = res.result || "";
+      resultBox.append(pre);
+      if (res.notice) resultBox.append(mfEl("p", "hint", res.notice));
+      const actions = mfEl("div", "drawer-actions");
+      const apply = mfEl("button", "", action === "outline" || action === "hook" ? "插入到正文开头" : "替换正文并保存");
+      apply.type = "button";
+      apply.addEventListener("click", async () => {
+        apply.disabled = true;
+        try {
+          const cur = mfEditorFields();
+          const result = res.result || "";
+          const nextBody = (action === "outline" || action === "hook")
+            ? result + "\n\n" + (cur.bodyEl ? cur.bodyEl.value : mfCurrentDraft.body_markdown)
+            : result;
+          if (cur.bodyEl) cur.bodyEl.value = nextBody;
+          await mfSaveCurrentDraft(cur.titleEl ? cur.titleEl.value : mfCurrentDraft.title, nextBody, "AI 结果已写入草稿并保存");
+        } catch (error) { mfToast(error.message, true); apply.disabled = false; }
+      });
+      const copy = mfEl("button", "ghost-btn", "复制结果");
+      copy.type = "button";
+      copy.addEventListener("click", () => mfCopy(res.result || "", "已复制 AI 结果"));
+      actions.append(apply, copy);
+      resultBox.append(actions);
+    }
+  } catch (error) {
+    const friendly = mfFriendlyError(error.message);
+    if (resultBox) {
+      resultBox.hidden = false;
+      resultBox.replaceChildren(mfEl("p", "message error", friendly));
+    }
+    mfToast(friendly, true);
+  } finally { button.disabled = false; }
+}
+document.querySelectorAll("#compose-tools [data-compose]").forEach(btn => {
+  btn.addEventListener("click", () => mfRunCompose(btn.dataset.compose, btn));
+});
+
+/* --------------------------------------------------------------------------
+   5. 多平台排版工坊
+   -------------------------------------------------------------------------- */
+async function loadFormatWorkspace() {
+  if (!platformProfiles.length) { try { await loadPlatforms(); } catch (_) {} }
+  const platformSelect = $("#format-platform-select");
+  if (platformSelect) {
+    const prev = platformSelect.value;
+    platformSelect.replaceChildren(...platformProfiles.map(p => {
+      const opt = document.createElement("option");
+      opt.value = p.id; opt.textContent = p.label;
+      return opt;
+    }));
+    if (prev && [...platformSelect.options].some(o => o.value === prev)) platformSelect.value = prev;
+  }
+  const rulesBox = $("#platform-rules");
+  if (rulesBox && platformProfiles.length) {
+    rulesBox.replaceChildren(...platformProfiles.map(p => {
+      const card = mfEl("div", "platform-rule");
+      card.append(mfEl("b", "", p.label), mfEl("span", "", p.format || ""));
+      card.append(mfEl("small", "", `结构：${p.structure || "-"}`));
+      card.append(mfEl("small", "", `风格：${p.style || "-"}`));
+      return card;
+    }));
+  }
+  await mfFillFormatDrafts();
+}
+async function mfFillFormatDrafts() {
+  const select = $("#format-draft-select");
+  if (!select) return;
+  let drafts = [];
+  try { drafts = (await api("/api/drafts")).drafts || []; } catch (_) {}
+  const preferred = select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  select.replaceChildren();
+  if (!drafts.length) {
+    const opt = document.createElement("option");
+    opt.value = ""; opt.textContent = "暂无草稿，请先在「AI 创作」生成";
+    select.append(opt);
+  } else {
+    for (const d of drafts) {
+      const opt = document.createElement("option");
+      opt.value = String(d.id); opt.textContent = `#${d.id} · ${d.title || "未命名草稿"}`;
+      select.append(opt);
+    }
+    if (preferred && [...select.options].some(o => o.value === preferred)) select.value = preferred;
+  }
+}
+function mfUpdateChecklistLink() {
+  const platform = $("#format-platform-select")?.value || "wechat";
+  const link = $("#format-checklist");
+  if (!link) return;
+  link.href = `/api/publishing/checklist?platform=${encodeURIComponent(platform)}`;
+  link.download = `mediaforge-${platform}-publishing-checklist.md`;
+}
+$("#format-platform-select")?.addEventListener("change", () => {
+  mfUpdateChecklistLink();
+  mfShowExistingVariants().catch(() => {});
+});
+$("#format-draft-select")?.addEventListener("change", () => mfShowExistingVariants().catch(() => {}));
+$("#format-use-current")?.addEventListener("click", async () => {
+  if (!mfCurrentDraft) { mfToast("当前没有打开的草稿，请先在「AI 创作」打开一份。", true); return; }
+  await mfFillFormatDrafts();
+  const select = $("#format-draft-select");
+  if (select) select.value = String(mfCurrentDraft.id);
+  mfToast(`已选择当前草稿 #${mfCurrentDraft.id}`);
+  mfShowExistingVariants().catch(() => {});
+});
+async function mfShowExistingVariants() {
+  const out = $("#format-output");
+  const draftId = $("#format-draft-select")?.value;
+  if (!out || !draftId) return;
+  try {
+    const data = await api(`/api/drafts/${draftId}/variants`);
+    const variants = data.variants || [];
+    if (!variants.length) return;
+    out.classList.remove("muted");
+    out.replaceChildren();
+    out.append(mfEl("h4", "", `草稿 #${draftId} 已生成的平台版本`));
+    const list = mfEl("div", "drawer-actions");
+    for (const v of variants) {
+      const label = platformProfiles.find(p => p.id === v.platform)?.label || v.platform;
+      const a = document.createElement("a");
+      a.className = "ghost-btn";
+      a.href = `/api/draft-variants/${v.id}/export`;
+      a.download = `mediaforge-${v.platform}-${draftId}.md`;
+      a.textContent = `${label} · 下载`;
+      list.append(a);
+    }
+    out.append(list);
+  } catch (_) {}
+}
+$("#format-generate")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const out = $("#format-output"), msg = $("#format-message");
+  const draftId = $("#format-draft-select")?.value;
+  const platform = $("#format-platform-select")?.value || "wechat";
+  if (!draftId) { if (msg) msg.textContent = "请先选择一份草稿。"; return; }
+  btn.disabled = true;
+  if (msg) msg.textContent = "正在按平台模板生成版本…";
+  try {
+    const res = await api(`/api/drafts/${draftId}/variants`, { method: "POST", body: JSON.stringify({ platform }) });
+    const variant = res.variant;
+    const label = platformProfiles.find(p => p.id === platform)?.label || platform;
+    if (out) {
+      out.classList.remove("muted");
+      out.replaceChildren();
+      out.append(mfEl("h4", "", `${label} · 平台版本`));
+      const meta = mfEl("div", "format-meta");
+      meta.append(mfEl("span", "tag", `${(variant.body_markdown || "").length} 字`));
+      meta.append(mfEl("span", "tag", `生成于 ${mfDate(variant.created_at || new Date().toISOString(), true)}`));
+      meta.append(mfEl("span", "tag", `草稿 #${draftId}`));
+      out.append(meta);
+      if (res.notice) out.append(mfEl("p", "hint", res.notice));
+      const pre = document.createElement("pre");
+      pre.textContent = variant.body_markdown || "";
+      out.append(pre);
+      const actions = mfEl("div", "drawer-actions");
+      const dl = document.createElement("a");
+      dl.className = "primary-btn"; dl.href = `/api/draft-variants/${variant.id}/export`;
+      dl.download = `mediaforge-${platform}-${draftId}.md`; dl.textContent = "下载平台版本 Markdown";
+      const copy = mfEl("button", "ghost-btn", "复制全文");
+      copy.type = "button";
+      copy.addEventListener("click", () => mfCopy(variant.body_markdown || "", "平台版本文案已复制"));
+      actions.append(dl, copy);
+      if (platform === "wechat") {
+        const html = document.createElement("a");
+        html.className = "ghost-btn"; html.href = `/api/draft-variants/${variant.id}/export?format=html`;
+        html.download = `mediaforge-wechat-${draftId}.html`; html.textContent = "下载微信 HTML";
+        actions.append(html);
+      }
+      out.append(actions);
+    }
+    if (msg) msg.textContent = res.notice || "平台版本已生成。";
+    mfToast(`${label} 版本已生成`);
+  } catch (error) {
+    const friendly = mfFriendlyError(error.message);
+    if (msg) msg.textContent = friendly;
+    if (out) { out.classList.remove("muted"); out.replaceChildren(mfEl("p", "message error", friendly)); }
+    mfToast(friendly, true);
+  } finally { btn.disabled = false; }
+});
+mfUpdateChecklistLink();
+
+/* --------------------------------------------------------------------------
+   6. 内容日历：月度网格
+   -------------------------------------------------------------------------- */
+const mfCalState = { cursor: new Date(), boardEntries: [], boardLoading: false };
+mfCalState.cursor.setDate(1);
+function mfLocalDateKey(date) {
+  const pad = n => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+async function renderCalendarBoard() {
+  const grid = $("#calendar-grid"), label = $("#cal-month-label");
+  if (!grid) return;
+  const y = mfCalState.cursor.getFullYear(), m = mfCalState.cursor.getMonth();
+  if (label) label.textContent = `${y} 年 ${m + 1} 月`;
+  grid.replaceChildren();
+  // 周一为一周起点的 42 格
+  const first = new Date(y, m, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const start = new Date(y, m, 1 - offset);
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    cells.push(d);
+  }
+  const rangeStart = new Date(cells[0].getFullYear(), cells[0].getMonth(), cells[0].getDate() - 1);
+  const rangeEnd = new Date(cells[41].getFullYear(), cells[41].getMonth(), cells[41].getDate() + 1);
+  let entries = [];
+  try {
+    const result = await api(`/api/calendar?start_date=${mfLocalDateKey(rangeStart)}&end_date=${mfLocalDateKey(rangeEnd)}`);
+    entries = result.entries || [];
+  } catch (error) {
+    grid.append(mfEl("span", "muted", "日历数据读取失败：" + error.message));
+    return;
+  }
+  const byDay = new Map();
+  for (const entry of entries) {
+    const d = new Date(entry.scheduled_at);
+    if (Number.isNaN(d.getTime())) continue;
+    const key = mfLocalDateKey(d);
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(entry);
+  }
+  const todayKey = mfLocalDateKey(new Date());
+  grid.replaceChildren(...cells.map(d => {
+    const key = mfLocalDateKey(d);
+    const cell = mfEl("div", "cal-cell");
+    const inMonth = d.getMonth() === m;
+    if (!inMonth) cell.classList.add("is-outside");
+    if (key === todayKey) cell.classList.add("is-today");
+    cell.dataset.date = key;
+    cell.title = `${key} · 点击快速排期`;
+    const day = mfEl("span", "cal-day", String(d.getDate()));
+    cell.append(day);
+    const dayEntries = byDay.get(key) || [];
+    if (dayEntries.length) {
+      const dots = mfEl("div", "cal-dots");
+      const seen = new Set();
+      for (const entry of dayEntries.slice(0, 6)) {
+        const dot = mfEl("span", "cal-dot " + (entry.platform || "none"));
+        dot.title = `${entry.title || "计划"}（${entry.platform || "未指定平台"}）`;
+        dots.append(dot);
+        seen.add(entry.platform || "none");
+      }
+      cell.append(dots);
+      const firstEntry = dayEntries[0];
+      cell.append(mfEl("span", "cal-more", `${dayEntries.length > 1 ? dayEntries.length + " 项 · " : ""}${firstEntry.title || ""}`));
+    }
+    cell.addEventListener("click", () => {
+      const input = $("#calendar-scheduled-at");
+      if (input) input.value = `${key}T10:00`;
+      const msg = $("#calendar-message");
+      if (msg) msg.textContent = `已选择 ${key}，填写标题后即可加入内容日历。`;
+      $("#calendar-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#calendar-title")?.focus();
+    });
+    return cell;
+  }));
+}
+$("#cal-prev")?.addEventListener("click", () => {
+  mfCalState.cursor = new Date(mfCalState.cursor.getFullYear(), mfCalState.cursor.getMonth() - 1, 1);
+  renderCalendarBoard().catch(() => {});
+});
+$("#cal-next")?.addEventListener("click", () => {
+  mfCalState.cursor = new Date(mfCalState.cursor.getFullYear(), mfCalState.cursor.getMonth() + 1, 1);
+  renderCalendarBoard().catch(() => {});
+});
+$("#cal-today")?.addEventListener("click", () => {
+  mfCalState.cursor = new Date(); mfCalState.cursor.setDate(1);
+  renderCalendarBoard().catch(() => {});
+});
+const mfOrigLoadCalendar = loadCalendar;
+loadCalendar = async function () {
+  await mfOrigLoadCalendar();
+  if (mfIsViewActive("calendar")) await renderCalendarBoard();
+};
+
+/* --------------------------------------------------------------------------
+   7. 设置
+   -------------------------------------------------------------------------- */
+let mfHealthInfo = null;
+async function loadSettings() {
+  const statusBox = $("#settings-status");
+  const versionTag = $("#settings-version");
+  if (!statusBox) return;
+  let health = mfHealthInfo;
+  try { health = mfHealthInfo = await api("/api/health"); } catch (_) {}
+  let summary = null;
+  try { summary = await api("/api/dashboard/summary"); } catch (_) {}
+  let ai = null;
+  try { ai = await api("/api/ai/status"); } catch (_) {}
+  if (versionTag) versionTag.textContent = health ? `v${health.version}` : "未知版本";
+  const rows = [
+    ["服务版本", health ? `v${health.version} · ${health.stage || "ok"}` : "不可用"],
+    ["AI 模型", ai ? (ai.configured ? `已配置 · ${ai.model || "未知模型"}` : "未配置（设置 MEDIAFORGE_AI_BASE_URL / MODEL / API_KEY）") : "未知"],
+    ["热点来源", summary ? `${summary.sources_enabled}/${summary.sources_total} 启用` : "—"],
+    ["采集内容", summary ? `${summary.items_total} 条` : "—"],
+    ["导入历史文章", summary ? `${summary.articles_imported} 篇` : "—"],
+    ["已保存草稿", summary ? `${summary.drafts_saved} 份` : "—"],
+    ["能力清单", health && Array.isArray(health.capabilities) ? `${health.capabilities.length} 项已启用` : "—"],
+  ];
+  statusBox.replaceChildren(...rows.map(([k, v]) => {
+    const row = mfEl("div", "kv-row");
+    row.append(mfEl("span", "", k), mfEl("b", "", String(v)));
+    return row;
+  }));
+}
+
+/* --------------------------------------------------------------------------
+   8. 全局刷新 & 初始化
+   -------------------------------------------------------------------------- */
+const mfOrigRefresh = refresh;
+refresh = async function () {
+  await mfOrigRefresh();
+  if (mfIsViewActive("overview")) loadOverview().catch(() => {});
+};
+$("#btn-refresh-all")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  try {
+    await refresh();
+    if (mfIsViewActive("editor")) await loadDraftLibrary();
+    if (mfIsViewActive("format")) await loadFormatWorkspace();
+    if (mfIsViewActive("calendar")) await renderCalendarBoard();
+    if (mfIsViewActive("settings")) await loadSettings();
+    if (mfIsViewActive("overview")) await loadOverview();
+    mfToast("数据已刷新");
+  } catch (error) { mfToast(error.message || "刷新失败", true); }
+  finally { btn.disabled = false; }
+});
+
+(function mfInit() {
+  // 健康状态文案（去掉重复圆点，由 CSS 渲染状态点）
+  api("/api/health").then(data => {
+    const el = $("#health");
+    if (el) { el.textContent = data.ok ? `本地服务正常 · v${data.version}` : "服务异常"; el.classList.toggle("is-bad", !data.ok); }
+    mfHealthInfo = data;
+  }).catch(() => {});
+  const initial = String(location.hash || "").replace(/^#/, "").split("?")[0];
+  mfActivateView(MF_VIEW_META[initial] ? initial : "overview", { silent: true });
+  mfUpdateChecklistLink();
+})();
+
 })();

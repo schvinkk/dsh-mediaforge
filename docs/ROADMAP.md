@@ -105,7 +105,8 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Add tag-driven GitHub Release automation, release assets and the Universal Skill ZIP.
 - [x] Add PyPI Trusted Publishing workflow using GitHub OIDC and a dedicated `pypi` environment.
 - [ ] Configure the first PyPI Trusted Publisher for owner `schvinkk`, repository `dsh-mediaforge`, workflow `release.yml`, environment `pypi`.
-- [ ] Push the first release tag `v0.3.0`; verify PyPI publication and GitHub Release assets.
+- [x] Deep-optimize the workspace into a 10-view SPA and add the 0.4.0 overview/templates/compose/backup APIs.
+- [ ] Push the release tag `v0.4.0`; verify PyPI publication (if Trusted Publisher is configured) and GitHub Release assets.
 
 **Acceptance:** a release is complete only when the expected version appears on PyPI and the matching GitHub Release contains the wheel, source archive and Skill package.
 

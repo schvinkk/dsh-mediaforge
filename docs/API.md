@@ -10,6 +10,7 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 |---|---|---|
 | GET | /api/health | Version and implemented capability list |
 | GET | /api/dashboard/summary | Local counts for sources, items, imported articles, topics and drafts |
+| GET | /api/overview | Workbench overview: counts, 14-day item trend, upcoming calendar, hot topics, latest items, active sources |
 | GET | /api/sources | List configured sources |
 | POST | /api/sources | Add one source: name and url |
 | PUT | /api/sources/{id} | Enable/disable a source with enabled boolean |
@@ -17,7 +18,9 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 | POST | /api/sources/sync | Sync all enabled sources |
 | POST | /api/sources/import-opml | Import OPML from JSON field opml |
 | GET | /api/sources/export-opml | Export current source list as OPML |
-| GET | /api/items?limit=50&offset=0&q=keyword | Read or search normalized feed items |
+| GET | /api/sources/templates | Curated public RSS/Atom subscription templates grouped by category (22 templates, 4 groups) |
+| GET | /api/items?limit=50&offset=0&q=keyword&source_id=1 | Read or search normalized feed items; `source_id` filters by source and the response includes `count` |
+| POST | /api/items/{id}/topic | Turn one collected item into a scored topic candidate (honors profile excluded_keywords) |
 
 Example add source:
 
@@ -59,6 +62,7 @@ Supported input content: plain text, Markdown and HTML. The importer accepts eit
 |---|---|---|
 | GET | /api/calendar?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&platform=douyin&status=planned | List and filter local content plans |
 | GET | /api/calendar/export.ics | Export up to 1,000 local plans as an RFC 5545 iCalendar file |
+| GET | /api/calendar/upcoming?days=7 | List scheduled plans within the next N days (default 7) |
 | POST | /api/calendar | Create a scheduled content plan |
 | PUT | /api/calendar/{id} | Update title, scheduled time, platform, status, notes or linked topic/draft |
 | DELETE | /api/calendar/{id} | Delete a plan without deleting its topic or draft |
@@ -71,6 +75,7 @@ A calendar entry requires a title and an ISO 8601 scheduled_at value with an exp
 |---|---|---|
 | POST | /api/topics/generate | Generate candidates from recent collected items |
 | GET | /api/topics | List candidates; optional status filter |
+| GET | /api/topics/{id} | Topic detail with score breakdown fields and source evidence list |
 | PUT | /api/topics/{id} | Set status |
 | GET | /api/topics/{id}/brief | Get source-grounded brief as JSON |
 | GET | /api/topics/{id}/brief?format=markdown | Downloadable Markdown brief |
@@ -132,6 +137,7 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | POST | /api/accounts/{id}/publications/{submission_id}/resolve | Unlock an uncertain submission only after explicit user confirmation that it is absent in Douyin |
 | GET | /oauth/douyin/callback | Validate OAuth state, exchange the code server-side and read the authorized profile |
 | POST | /api/drafts/generate | Generate a draft from a topic research brief |
+| POST | /api/drafts/{id}/compose | AI writing assistant: `action` = titles / hook / outline / polish / shorten / expand; never overwrites the draft; returns 503 when AI is not configured |
 | GET | /api/drafts | List draft metadata |
 | GET | /api/drafts/{id} | Read a saved draft |
 | PUT | /api/drafts/{id} | Save edits; previous body is retained in revision history |
@@ -158,6 +164,8 @@ AI configuration is read from environment variables. See [AI_PROVIDERS.md](AI_PR
 ## Account integration catalog
 
 `GET /api/integrations` returns a per-platform capability snapshot for account identity, content reading, analytics, draft creation, media upload and publishing. Douyin reports `connector_status=account_and_image_text_publish_implemented` for Douyin OAuth, profile reads and confirmed image-text submission; `wechat` reports `direct_api_publish_and_analytics_implemented` for encrypted AppSecret credentials, drafts, publishing submission, status polling and the four maintained published-content analytics interfaces. Other providers remain `not_implemented`. This endpoint is a capability/status catalog only and does not itself authorize accounts or perform provider operations. See [PLATFORM_INTEGRATION_RESEARCH.md](PLATFORM_INTEGRATION_RESEARCH.md) for official documentation links, known restrictions and implementation order.
+
+| GET | /api/backup | Download a complete local JSON backup (sources, items, profile, topics, drafts, calendar, analytics) |
 
 ## Local API security
 

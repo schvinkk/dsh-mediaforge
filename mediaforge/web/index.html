@@ -4,180 +4,387 @@
   <meta charset="utf-8">
   <base href="./">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color" content="#5b5bf6">
   <meta name="description" content="小K自媒体工坊：AI 全平台自媒体情报、选题、创作与排版工作台。">
   <title>小K自媒体工坊 · 创作者工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b5bf6'/%3E%3Ctext x='32' y='44' font-size='34' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <section id="auth-gate" class="auth-gate" hidden aria-labelledby="auth-title">
-    <form id="auth-form" class="auth-card">
-        <span class="eyebrow">MAIN SITE ACCOUNT</span>
-        <h1 id="auth-title">连接主站账号</h1>
-        <p>小K自媒体工坊 使用小K的小匣子主站账号认证，不单独收集或保存工作台密码。</p>
-        <p>请先在主站完成登录，然后点击下方按钮重新检查账号状态。</p>
-        <button type="submit">重新检查主站登录</button>
-        <p id="auth-message" class="auth-message" role="status"></p>
-      </form>
-  </section>
+  <section aria-labelledby="auth-title" class="auth-gate" hidden="" id="auth-gate">
+<form class="auth-card" id="auth-form">
+<span class="eyebrow">MAIN SITE ACCOUNT</span>
+<h1 id="auth-title">连接主站账号</h1>
+<p>小K自媒体工坊 使用小K的小匣子主站账号认证，不单独收集或保存工作台密码。</p>
+<p>请先在主站完成登录，然后点击下方按钮重新检查账号状态。</p>
+<button type="submit">重新检查主站登录</button>
+<p class="auth-message" id="auth-message" role="status"></p>
+</form>
+</section>
+
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">M</span><div><b>小K自媒体工坊</b></div></div>
-    <div class="nav-label">创作工作台</div>
-    <a class="nav active" href="#overview">⌂ <span>总览</span></a>
-    <a class="nav" href="#radar">◉ <span>热点雷达</span></a>
-    <a class="nav" href="#profile">◎ <span>账号画像</span></a>
-    <a class="nav" href="#topics">✳ <span>选题研究</span></a>
-    <a class="nav" href="#editor">▤ <span>AI 创作</span></a>
-    <a class="nav" href="#format">▣ <span>多平台排版</span></a>
-    <a class="nav" href="#review">⌕ <span>内容诊断</span></a>
-    <a class="nav" href="#publish">↗ <span>发布与复盘</span></a>
-    <div class="sidebar-bottom"><span class="dot"></span> 小K自媒体工坊 · 私有工作台
+    <div class="brand"><span class="brand-mark">M</span><div><b>小K自媒体工坊</b><small>创作者情报工作台</small></div></div>
+    <nav class="side-nav" aria-label="主导航">
+        <div class="nav-label">工作台</div>
+        <a class="nav" href="#overview" data-view-link="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span>总览</span></a>
+        <a class="nav" href="#radar" data-view-link="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>热点雷达</span></a>
+        <a class="nav" href="#profile" data-view-link="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span>账号画像</span></a>
+        <a class="nav" href="#topics" data-view-link="topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>选题研究</span></a>
+        <a class="nav" href="#editor" data-view-link="editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>AI 创作</span></a>
+        <div class="nav-label">运营</div>
+        <a class="nav" href="#format" data-view-link="format"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>多平台排版</span></a>
+        <a class="nav" href="#calendar" data-view-link="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg><span>内容日历</span></a>
+        <a class="nav" href="#review" data-view-link="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>内容诊断</span></a>
+        <a class="nav" href="#publish" data-view-link="publish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span>发布与复盘</span></a>
+        <a class="nav" href="#settings" data-view-link="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span>设置</span></a>
+    </nav>
+    <div class="sidebar-bottom"><span class="dot"></span><span>v0.4 · 本地优先</span>
       <button id="lock-workspace" class="lock-button" type="button" hidden>锁定工作台</button>
     </div>
   </aside>
-  <main>
-    <header><div><span class="eyebrow">CREATOR INTELLIGENCE WORKSPACE</span><h1>让每一次创作，都有据可依。</h1><p>从热点发现、赛道判断到多平台内容生产。</p></div><div class="status" id="health">正在检查服务…</div></header>
-    <section class="stats">
-      <article><small>已连接热点源</small><strong id="source-count">0</strong><span>公开 RSS / Atom 来源</span></article>
-      <article><small>已采集内容</small><strong id="item-total">0</strong><span>RSS / Atom 文章</span></article>
-      <article><small>已导入历史文章</small><strong id="article-total">0</strong><span>本地文章库</span></article>
-      <article><small>已保存 AI 草稿</small><strong id="draft-total">0</strong><span>可编辑、可导出</span></article>
-    </section>
-    <section class="panel hero" id="overview"><div><span class="pill">BUILDING THE REAL PRODUCT</span><h2>先理解你的赛道，<br>再判断什么值得写。</h2><p>小K自媒体工坊 不会把全网热榜简单堆给你。目标是将热点与账号定位、受众需求和可验证信源结合，形成有理由、有证据的选题建议。</p></div><div class="orb">MF</div></section>
-    <section class="panel source-manager" id="sources"><div class="panel-head"><div><span class="eyebrow">LIVE DATA / RSS & ATOM</span><h3>我的热点来源</h3></div><button id="sync-all" type="button">同步全部来源</button></div><form id="source-form" class="source-form"><label>来源名称<input id="source-name" name="name" required maxlength="160" placeholder="例如：OpenAI 官方博客"></label><label>RSS / Atom 地址<input id="source-url" name="url" type="url" required placeholder="https://example.com/feed.xml"></label><button type="submit">添加来源</button></form><div class="opml-controls"><label>批量导入 OPML<input id="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml"></label><button id="import-opml" type="button">导入 OPML</button><a href="/api/sources/export-opml" download="mediaforge-sources.opml">导出来源 OPML</a></div><p class="hint">当前支持公开 RSS / Atom。添加来源后可手动同步；也可通过 OPML 与其他阅读器/聚合工具交换来源。</p><div id="source-message" class="message" role="status"></div><div id="source-list" class="source-list"><span class="muted">正在读取来源…</span></div><div class="items-head"><b>最新采集内容</b><span id="item-count" class="muted"></span></div><form id="item-search-form" class="item-search"><input id="item-query" placeholder="搜索标题或摘要"><button type="submit">搜索</button><button id="clear-item-search" type="button">清除</button></form><div id="item-list" class="item-list"><span class="muted">暂无内容</span></div></section>
-    <section class="grid">
-      <article class="panel" id="radar"><div class="panel-head"><div><span class="eyebrow">01 / DISCOVERY</span><h3>热点雷达</h3></div><span class="tag">RSS 已可用</span></div><p>公开 RSS / Atom 来源采集已可用；多平台热榜、媒体报道和跨源趋势分析仍在开发。</p><ul><li>多源聚合与去重</li><li>来源可信度与时间戳</li><li>趋势变化，而非单次排名</li></ul></article>
-      <article class="panel" id="profile"><div class="panel-head"><div><span class="eyebrow">02 / AUDIENCE</span><h3>账号画像</h3></div><span class="tag">基础画像可用</span></div><p>先手动建立可编辑的赛道画像；导入历史文章后可查看结构、表达和互动指标，并主动调用 AI 生成待确认的画像建议。</p><form id="profile-form" class="profile-form"><label>账号赛道<input id="profile-niche" maxlength="500" placeholder="例如：AI 工具与效率"></label><label>目标读者<input id="profile-audience" maxlength="500" placeholder="例如：想用 AI 提效的大学生和职场人"></label><label>表达风格<input id="profile-tone" maxlength="500" placeholder="例如：直接、实用、有判断"></label><label>重点关键词<input id="profile-keywords" placeholder="用逗号分隔，例如：Agent，大模型，AI 工具"></label><label>排除关键词<input id="profile-excluded" placeholder="不希望涉及的主题，用逗号分隔"></label><button type="submit">保存账号画像</button><span id="profile-message" class="message" role="status"></span></form><div class="article-import"><b>导入历史文章</b><label>选择 TXT / Markdown / HTML 或 JSON 备份文件<input id="article-files" type="file" accept=".txt,.md,.markdown,.html,.htm,.json,text/plain,text/markdown,text/html,application/json" multiple></label><button id="import-articles" type="button">导入并分析文章</button><button id="analyze-profile" type="button">AI 分析账号画像建议</button><div id="profile-suggestions" class="profile-suggestions muted">AI 分析只在你主动点击时，把导入文章样本发送到已配置的模型服务；建议需人工确认。</div><div class="article-export-links"><a href="/api/articles/export?format=json" download="mediaforge-articles.json">导出 JSON 备份</a><a href="/api/articles/export?format=markdown" download="mediaforge-articles.md">导出 Markdown 合集</a></div><div id="article-analysis" class="muted">尚未导入历史文章。</div></div></article>
-      <article class="panel" id="topics"><div class="panel-head"><div><span class="eyebrow">03 / INTELLIGENCE</span><h3>选题研究</h3></div><span class="tag">规则引擎 v1</span></div><p>基于采集文章、账号关键词和发布时间生成可解释的候选选题。不是 AI 结论，也不是流量预测。</p><div class="topic-toolbar"><button id="generate-topics" type="button">根据最新内容生成选题</button><select id="topic-filter"><option value="">全部选题</option><option value="suggested">待处理</option><option value="saved">已收藏</option><option value="in_progress">创作中</option><option value="done">已完成</option><option value="dismissed">已忽略</option></select></div><div id="topic-message" class="message" role="status"></div><div id="topic-list" class="topic-list"><span class="muted">暂无选题。先采集内容并保存账号画像。</span></div></article>
-      <article class="panel" id="calendar">
-        <div class="panel-head"><div><span class="eyebrow">04 / PLANNING</span><h3>内容日历</h3></div><span class="tag">本地计划管理</span></div>
-        <p>把选题、平台和预计发布时间放到同一张计划表。日历记录保存在本地数据库；标记为已发布仅代表你的人工记录，不会触发平台发布。</p>
-        <form id="calendar-form" class="profile-form">
-          <label>计划标题<input id="calendar-title" maxlength="300" required placeholder="例如：本周 AI 工具盘点"></label>
-          <label>预计发布时间<input id="calendar-scheduled-at" type="datetime-local" required></label>
-          <label>目标平台<select id="calendar-platform"><option value="">暂不指定</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
-          <label>关联选题 ID（可选）<input id="calendar-topic-id" type="number" min="1" step="1" placeholder="从选题卡片加入时自动填写"></label>
-          <label>关联草稿 ID（可选）<input id="calendar-draft-id" type="number" min="1" step="1" placeholder="从 AI 创作草稿加入时自动填写"></label>
-          <label>备注<textarea id="calendar-notes" rows="2" maxlength="3000" placeholder="素材准备、审核节点或发布提醒"></textarea></label>
-          <button type="submit">加入内容日历</button>
-          <span id="calendar-message" class="message" role="status"></span>
-        </form>
-        <div class="calendar-filters">
-          <label>开始日期<input id="calendar-start" type="date"></label>
-          <label>结束日期<input id="calendar-end" type="date"></label>
-          <label>平台<select id="calendar-filter-platform"><option value="">全部平台</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
-          <label>状态<select id="calendar-status"><option value="">全部状态</option><option value="planned">计划中</option><option value="ready">准备完成</option><option value="published">已发布（人工记录）</option><option value="cancelled">已取消</option></select></label>
-          <button id="calendar-filter-apply" type="button">筛选计划</button>
-        </div>
-        <div class="article-export-links"><a href="/api/calendar/export.ics" download="mediaforge-calendar.ics">导出日历文件（.ics）</a></div>
-        <div id="calendar-list" class="calendar-list" aria-live="polite"><span class="muted">正在读取内容计划…</span></div>
-      </article>
-      <article class="panel" id="editor"><div class="panel-head"><div><span class="eyebrow">05 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div><p>通过 OpenAI-compatible 接口调用你配置的模型。API Key 只从本地环境变量读取，不保存到数据库。</p><ul><li>兼容实现该接口的云端和本地模型</li><li>研究简报作为写作依据</li><li>生成草稿，不会自动发布</li></ul><div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」。</div></article>
-      <article class="panel" id="format"><div class="panel-head"><div><span class="eyebrow">06 / FORMATTING</span><h3>多平台排版</h3></div><span class="tag">开发中</span></div><p>一份核心内容，按平台阅读习惯和格式约束生成独立版本。</p><ul><li>微信公众号、小红书、抖音图文</li><li>微博、百家号、知乎、头条</li><li>Markdown、HTML 与图文素材导出</li></ul></article>
-      <article class="panel" id="review">
-        <div class="panel-head"><div><span class="eyebrow">07 / EDITORIAL QUALITY</span><h3>内容诊断与优化</h3></div><span class="tag">基础检查已可用</span></div>
-        <p>粘贴准备发布的标题和正文，选择目标平台，先检查结构、夸大表达、需要来源核验的数字/结论和可读性。结果是编辑建议，不是平台官方审核或事实核验。</p>
-        <form id="content-review-form" class="profile-form">
-          <label>目标平台<select id="review-platform"><option value="">通用检查</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
-          <label>作品标题<input id="review-title" maxlength="300" placeholder="粘贴准备发布的标题"></label>
-          <label>作品正文<textarea id="review-body" rows="9" maxlength="300000" placeholder="粘贴文章、图文文案或视频配文"></textarea></label>
-          <label>参考来源链接（每行一个，可选）<textarea id="review-sources" rows="3" placeholder="https://example.org/source"></textarea></label>
-          <button type="submit">检查内容问题</button>
-        </form>
-        <div id="content-review-result" class="profile-suggestions muted" role="status">诊断会明确区分警告、需要人工核验的项目和一般优化建议。</div>
-      </article>
-            <article class="panel" id="publish">
-        <div class="panel-head"><div><span class="eyebrow">08 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方 API 连接器</span></div>
-        <p>这里展示各平台已核实的官方接口能力。微信公众号直连接口和抖音 OAuth/图文投稿已接入；实际可用性取决于你配置的平台应用、账号权限和官方审核。不会收集平台登录密码，也不会把审核中的投稿说成已经公开发布。</p>
-        <div id="integration-list" class="integration-list"><span class="muted">正在读取平台能力目录…</span></div>
-        <div class="account-connect-panel"><div class="account-connect-actions"><button id="douyin-connect" type="button" disabled>连接抖音账号</button><span id="account-message" class="message" role="status">正在检查账号授权配置…</span></div><p class="muted">抖音开放平台需登记此 HTTPS 回调地址：<code>https://xiaokai-useful-box.us.ci/mediaforge/oauth/douyin/callback</code>。申请并授权 <code>user_info</code>；图文投稿还需应用获批 <code>video.create</code>。</p><div id="connected-account-list" class="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
-        <form id="wechat-connect-form" class="wechat-connect-form">
-          <div class="panel-head"><div><span class="eyebrow">WECHAT OFFICIAL ACCOUNT</span><h3>连接微信公众号</h3></div><span class="tag">AppID / AppSecret</span></div>
-          <p class="muted">此方式不是 OAuth 登录。请从微信公众平台后台获取 AppID 和 AppSecret；小K自媒体工坊 只在服务端加密保存 AppSecret，不会读取你的微信密码。请先配置服务器 IP 白名单。</p>
-          <label>AppID<input id="wechat-app-id" autocomplete="off" required maxlength="128" placeholder="wx..."></label>
-          <label>AppSecret<input id="wechat-app-secret" type="password" autocomplete="new-password" required maxlength="512" placeholder="仅在此表单提交，不会回显"></label>
-          <label>公众号显示名称（自定义标记）<input id="wechat-display-name" maxlength="128" placeholder="例如：我的公众号"></label>
-          <button type="submit">验证并安全连接</button>
-          <p id="wechat-connect-message" class="message" role="status">请勿在聊天中发送 AppSecret。</p>
-        </form>
-        <div id="wechat-compose-panel" class="wechat-compose-panel" hidden>
-          <div class="panel-head"><div><span class="eyebrow">WECHAT ARTICLE WORKFLOW</span><h3>公众号文章工作流</h3></div><span class="tag">草稿 / 发布 / 回查</span></div>
-          <label>公众号账号<select id="wechat-publish-account" required></select></label>
-          <label>文章标题<input id="wechat-article-title" maxlength="64" required placeholder="1–64 个字符"></label>
-          <label>作者<input id="wechat-article-author" maxlength="16" placeholder="可选"></label>
-          <label>摘要<input id="wechat-article-digest" maxlength="120" placeholder="可选，最多 120 个字符"></label>
-          <label>原文链接<input id="wechat-article-source" type="url" placeholder="https://..."></label>
-          <label>封面 JPEG（不超过 64 KiB）<input id="wechat-cover-file" type="file" accept="image/jpeg" required></label>
-          <div class="account-connect-actions"><button id="wechat-upload-cover" type="button">上传封面</button><span id="wechat-cover-status" class="message">尚未上传封面。</span></div>
-          <label>正文 HTML<textarea id="wechat-article-content" rows="12" placeholder="<p>文章正文...</p>"></textarea></label>
-          <label>正文图片（JPG/PNG，每张小于 1 MiB）<input id="wechat-inline-files" type="file" accept="image/jpeg,image/png" multiple></label>
-          <div class="account-connect-actions"><button id="wechat-upload-inline" type="button">上传并插入正文图片</button><span id="wechat-inline-status" class="message">正文图片需先上传到微信，不能直接使用外部图片链接。</span></div>
-          <div class="account-connect-actions"><button id="wechat-create-draft" type="button">保存到微信草稿箱</button><button id="wechat-refresh-drafts" type="button">刷新草稿</button></div>
-          <label>已保存草稿<select id="wechat-draft-select"></select></label>
-          <div class="account-connect-actions"><button id="wechat-submit-publish" type="button" disabled>预览并确认提交发布</button><span id="wechat-publish-message" class="message" role="status">保存草稿不会公开发布；提交发布需要再次确认。</span></div>
-          <label>发布任务 ID<input id="wechat-publish-id" placeholder="提交后自动填入 publish_id"></label>
-          <button id="wechat-query-publish" type="button">查询微信发布状态</button>
-          <div id="wechat-publish-status" class="publication-history"><span class="muted">尚无发布状态。</span></div>
-          <section class="wechat-analytics-panel" aria-labelledby="wechat-analytics-heading">
-            <div class="panel-head"><div><span class="eyebrow">ACCOUNT PERFORMANCE</span><h3 id="wechat-analytics-heading">公众号运营数据</h3></div><span class="tag">微信官方统计接口</span></div>
-            <p class="muted">仅读取当前连接账号自己的数据。新版统计数据自 2025-11-01 起；只能查询至中国时区昨日。阅读、分享和单篇详情每次查询一天，账号概况单次最多 30 天。需符合微信当前企业认证与接口权限要求。</p>
-            <p class="hint">指标口径：read_user / share_user 是人数，不是阅读次数或分享次数；按日数据不能当作区间去重人数。微信返回的统计可能延迟，系统会保留原始字段与延迟标记。</p>
-            <label>统计类型<select id="wechat-analytics-type">
-              <option value="account_summary">账号内容概况（最多 30 天）</option>
-              <option value="daily_read">每日文章阅读来源（单日）</option>
-              <option value="daily_share">每日文章分享（单日）</option>
-              <option value="article_detail">单日发表文章详细表现（单日）</option>
-            </select></label>
-            <div class="analytics-date-range">
-              <label>开始日期<input id="wechat-analytics-begin" type="date" min="2025-11-01" required></label>
-              <label>结束日期<input id="wechat-analytics-end" type="date" min="2025-11-01" required></label>
-            </div>
-            <div class="account-connect-actions"><button id="wechat-load-analytics" type="button">读取账号数据</button><span id="wechat-analytics-status" class="message" role="status">数据由微信接口实时返回；不会用模拟数填充。</span></div>
-            <div id="wechat-analytics-results" class="analytics-results" aria-live="polite"><span class="muted">选择统计类型和日期后读取。</span></div>
-          </section>
-        </div>
-        <form id="douyin-publish-form" class="douyin-publish-panel" hidden>
-          <div class="panel-head"><div><span class="eyebrow">DOUYIN IMAGE-TEXT</span><h3>抖音图文投稿</h3></div><span class="tag">需发布权限</span></div>
-          <label>发布账号<select id="douyin-publish-account" required></select></label>
-          <label>图文文案<textarea id="douyin-publish-text" rows="4" maxlength="1000" placeholder="输入图文正文和话题，最多 1000 字" required></textarea></label>
-          <div class="account-connect-actions"><button id="douyin-diagnose-content" type="button">检查文案</button><span class="muted">规则提示，不代表抖音官方审核或事实核查</span></div>
-          <div id="douyin-content-review" class="content-review-results"><span class="muted">发布前可先检查夸大表达、来源提示和段落结构。</span></div>
-          <label>选择图片<input id="douyin-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple required /></label>
-          <div class="account-connect-actions"><button id="douyin-upload-images" type="button">上传所选图片</button><span id="douyin-upload-status" class="message">每张图片不超过 20 MiB，最多 30 张。</span></div>
-          <div id="douyin-uploaded-images" class="uploaded-image-list"><span class="muted">尚未上传图片。</span></div>
-          <p class="muted">抖音图文投稿接口不提供可见范围参数；审核期间仅自己可见，审核通过后的展示状态由抖音平台决定。</p>
-          <button id="douyin-publish-submit" type="submit" disabled>预览并确认提交图文</button>
-          <p id="douyin-publication-message" class="message" role="status">发布前会显示确认提示；提交后进入抖音审核流程。</p>
-          <div class="account-connect-actions"><b>最近投稿记录</b><button id="douyin-refresh-history" type="button">刷新记录</button></div>
-          <div id="douyin-publication-history" class="publication-history"><span class="muted">暂无投稿记录。</span></div>
-        </form>
+
+  <main class="workspace-main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="eyebrow" id="view-eyebrow">CREATOR INTELLIGENCE WORKSPACE</span>
+        <h1 id="view-title">总览</h1>
+        <p id="view-sub">一屏掌握来源、内容、选题与排期动态。</p>
       </div>
-        <p class="hint">账号资料读取、作品读取、数据分析、创建草稿、媒体上传和正式发布是不同权限。只有官方接口、应用审核和账号授权都满足时，才会开放对应操作。</p>
-        <div class="panel-head"><div><span class="eyebrow">AFTER PUBLISHING</span><h3>发布与复盘</h3></div><span class="tag">开发中</span></div>
-        <ul><li>发布前预览与人工确认</li><li>提交结果与异步审核状态跟踪</li><li>账号数据回流与内容表现分析</li></ul>
+      <div class="topbar-right">
+        <div class="status" id="health">正在检查服务…</div>
+        <button type="button" id="btn-refresh-all" class="ghost-btn" title="重新加载全部视图数据">刷新数据</button>
+      </div>
+    </header>
+    <nav class="embed-nav" aria-label="视图切换"><a class="embed-nav-item" href="#overview" data-view-link="overview">总览</a>
+      <a class="embed-nav-item" href="#radar" data-view-link="radar">热点雷达</a>
+      <a class="embed-nav-item" href="#profile" data-view-link="profile">账号画像</a>
+      <a class="embed-nav-item" href="#topics" data-view-link="topics">选题研究</a>
+      <a class="embed-nav-item" href="#editor" data-view-link="editor">AI 创作</a>
+      <a class="embed-nav-item" href="#format" data-view-link="format">多平台排版</a>
+      <a class="embed-nav-item" href="#calendar" data-view-link="calendar">内容日历</a>
+      <a class="embed-nav-item" href="#review" data-view-link="review">内容诊断</a>
+      <a class="embed-nav-item" href="#publish" data-view-link="publish">发布与复盘</a>
+      <a class="embed-nav-item" href="#settings" data-view-link="settings">设置</a></nav>
+
+    <!-- ============================ OVERVIEW ============================ -->
+    <section class="view is-active" data-view="overview" id="view-overview">
+      <div class="hero-panel" id="overview">
+        <div class="hero-copy">
+          <span class="pill">CREATOR INTELLIGENCE WORKSPACE</span>
+          <h2>先理解你的赛道，<br>再判断什么值得写。</h2>
+          <p>热点发现 → 选题判断 → AI 创作 → 多平台排版 → 内容日历 → 发布复盘，一条流水线全打通。</p>
+          <div class="hero-actions">
+            <button type="button" class="primary-btn" data-goto="radar">去热点雷达</button>
+            <button type="button" class="ghost-btn" data-goto="topics">看选题</button>
+            <button type="button" class="ghost-btn" data-goto="editor">写草稿</button>
+          </div>
+        </div>
+        <div class="hero-orb" aria-hidden="true"><span>MF</span></div>
+      </div>
+
+      <section class="stats">
+<article><small>已连接热点源</small><strong id="source-count">0</strong><span>公开 RSS / Atom 来源</span></article>
+<article><small>已采集内容</small><strong id="item-total">0</strong><span>RSS / Atom 文章</span></article>
+<article><small>已导入历史文章</small><strong id="article-total">0</strong><span>本地文章库</span></article>
+<article><small>已保存 AI 草稿</small><strong id="draft-total">0</strong><span>可编辑、可导出</span></article>
+</section>
+
+      <div class="kpi-row" id="ov-kpis" aria-live="polite"></div>
+
+      <div class="ov-two">
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">ACTIVITY</span><h3>近 14 天采集趋势</h3></div><span class="tag" id="ov-trend-tag">—</span></div>
+          <div id="ov-trend" class="chart-box"><span class="muted">正在加载趋势…</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">PIPELINE</span><h3>内容流水线</h3></div></div>
+          <div id="ov-pipeline" class="pipeline"><span class="muted">正在加载…</span></div>
+        </div>
+      </div>
+
+      <div class="ov-three">
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">CALENDAR</span><h3>近期排期</h3></div><button type="button" class="link-btn" data-goto="calendar">打开日历</button></div>
+          <div id="ov-upcoming" class="mini-list"><span class="muted">正在加载…</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">TOPICS</span><h3>高热线报选题</h3></div><button type="button" class="link-btn" data-goto="topics">全部选题</button></div>
+          <div id="ov-topics" class="mini-list"><span class="muted">正在加载…</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">RADAR</span><h3>最新采集</h3></div><button type="button" class="link-btn" data-goto="radar">全部内容</button></div>
+          <div id="ov-items" class="mini-list"><span class="muted">正在加载…</span></div>
+        </div>
+      </div>
+
+      <div class="panel" id="ov-sources-panel">
+        <div class="panel-head"><div><span class="eyebrow">SOURCES</span><h3>活跃来源</h3></div><button type="button" class="link-btn" data-goto="radar">管理来源</button></div>
+        <div id="ov-sources" class="source-bars"><span class="muted">正在加载…</span></div>
+      </div>
+    </section>
+
+    <!-- ============================ RADAR ============================ -->
+    <section class="view" data-view="radar" id="radar">
+      <div class="panel" id="tpl-panel">
+        <div class="panel-head"><div><span class="eyebrow">CURATED STARTER PACK</span><h3>精选源订阅模板</h3></div><button id="btn-show-templates" type="button" class="ghost-btn">展开模板库</button></div>
+        <p class="hint">覆盖科技媒体、AI 与产品、开发者社区、商业与设计四类的公开 RSS / Atom 源，已逐一验证可达，一键即可加入你的热点来源。</p>
+        <div id="template-list" class="template-list" hidden><span class="muted">正在读取模板…</span></div>
+      </div>
+      <section class="panel source-manager" id="sources"><div class="panel-head"><div><span class="eyebrow">LIVE DATA / RSS &amp; ATOM</span><h3>我的热点来源</h3></div><button id="sync-all" type="button">同步全部来源</button></div><form class="source-form" id="source-form"><label>来源名称<input id="source-name" maxlength="160" name="name" placeholder="例如：OpenAI 官方博客" required=""/></label><label>RSS / Atom 地址<input id="source-url" name="url" placeholder="https://example.com/feed.xml" required="" type="url"/></label><button type="submit">添加来源</button></form><div class="opml-controls"><label>批量导入 OPML<input accept=".opml,.xml,text/xml,application/xml" id="opml-file" type="file"/></label><button id="import-opml" type="button">导入 OPML</button><a download="mediaforge-sources.opml" href="/api/sources/export-opml">导出来源 OPML</a></div><p class="hint">当前支持公开 RSS / Atom。添加来源后可手动同步；也可通过 OPML 与其他阅读器/聚合工具交换来源。</p><div class="message" id="source-message" role="status"></div><div class="source-list" id="source-list"><span class="muted">正在读取来源…</span></div><div class="items-head"><b>最新采集内容</b><span class="muted" id="item-count"></span></div><form class="item-search" id="item-search-form"><input id="item-query" placeholder="搜索标题或摘要"/><button type="submit">搜索</button><button id="clear-item-search" type="button">清除</button></form><div class="item-toolbar"><label class="inline-field">来源筛选<select id="item-source-filter"><option value="">全部来源</option></select></label><span class="muted" id="item-range"></span><button class="ghost-btn" hidden="" id="item-load-more" type="button">加载更多</button></div><div class="item-list" id="item-list"><span class="muted">暂无内容</span></div></section>
+    </section>
+
+    <!-- ============================ PROFILE ============================ -->
+    <section class="view" data-view="profile" id="view-profile">
+      <article class="panel" id="profile"><div class="panel-head"><div><span class="eyebrow">02 / AUDIENCE</span><h3>账号画像</h3></div><span class="tag">编辑 + AI 建议</span></div><p>先手动建立可编辑的赛道画像；导入历史文章后可查看结构、表达和互动指标，并主动调用 AI 生成待确认的画像建议。</p><form class="profile-form" id="profile-form"><label>账号赛道<input id="profile-niche" maxlength="500" placeholder="例如：AI 工具与效率"/></label><label>目标读者<input id="profile-audience" maxlength="500" placeholder="例如：想用 AI 提效的大学生和职场人"/></label><label>表达风格<input id="profile-tone" maxlength="500" placeholder="例如：直接、实用、有判断"/></label><label>重点关键词<input id="profile-keywords" placeholder="用逗号分隔，例如：Agent，大模型，AI 工具"/></label><label>排除关键词<input id="profile-excluded" placeholder="不希望涉及的主题，用逗号分隔"/></label><button type="submit">保存账号画像</button><span class="message" id="profile-message" role="status"></span></form><div class="article-import"><b>导入历史文章</b><label>选择 TXT / Markdown / HTML 或 JSON 备份文件<input accept=".txt,.md,.markdown,.html,.htm,.json,text/plain,text/markdown,text/html,application/json" id="article-files" multiple="" type="file"/></label><button id="import-articles" type="button">导入并分析文章</button><button id="analyze-profile" type="button">AI 分析账号画像建议</button><div class="profile-suggestions muted" id="profile-suggestions">AI 分析只在你主动点击时，把导入文章样本发送到已配置的模型服务；建议需人工确认。</div><div class="article-export-links"><a download="mediaforge-articles.json" href="/api/articles/export?format=json">导出 JSON 备份</a><a download="mediaforge-articles.md" href="/api/articles/export?format=markdown">导出 Markdown 合集</a></div><div class="muted" id="article-analysis">尚未导入历史文章。</div></div></article>
+    </section>
+
+    <!-- ============================ TOPICS ============================ -->
+    <section class="view" data-view="topics" id="view-topics">
+      <article class="panel" id="topics"><div class="panel-head"><div><span class="eyebrow">03 / INTELLIGENCE</span><h3>选题研究</h3></div><span class="tag">热度评分 + AI 证据分析</span></div><p>基于采集文章、账号关键词和发布时间生成可解释的候选选题。不是 AI 结论，也不是流量预测。</p><div class="topic-toolbar"><button id="generate-topics" type="button">根据最新内容生成选题</button><select id="topic-filter"><option value="">全部选题</option><option value="suggested">待处理</option><option value="saved">已收藏</option><option value="in_progress">创作中</option><option value="done">已完成</option><option value="dismissed">已忽略</option></select><select aria-label="排序" id="topic-sort"><option value="score">按热度分排序</option><option value="new">按最新生成排序</option></select></div><div class="message" id="topic-message" role="status"></div><div class="topic-list" id="topic-list"><span class="muted">暂无选题。先采集内容并保存账号画像。</span></div></article>
+    </section>
+
+    <!-- ============================ EDITOR ============================ -->
+    <section class="view" data-view="editor" id="view-editor">
+      <div class="editor-grid">
+        <article class="panel editor-main" id="editor">
+          <div class="panel-head"><div><span class="eyebrow">05 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div>
+          <p class="hint">通过 OpenAI-compatible 接口调用你配置的模型，API Key 只从本地环境变量读取、不写入数据库。研究简报可作为写作依据，生成的草稿不会自动发布。</p>
+          <div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」，或在右侧草稿库打开已有草稿。</div>
+        </article>
+        <aside class="editor-side">
+          <div class="panel">
+            <div class="panel-head"><div><span class="eyebrow">DRAFTS</span><h3>草稿库</h3></div><span id="draft-count" class="tag">0</span></div>
+            <div id="draft-list" class="draft-list"><span class="muted">正在读取草稿…</span></div>
+          </div>
+          <div class="panel" id="compose-tools" hidden>
+            <div class="panel-head"><div><span class="eyebrow">AI TOOLKIT</span><h3>AI 写作助手</h3></div><span id="compose-target" class="tag">—</span></div>
+            <div class="tool-grid">
+              <button type="button" data-compose="titles">生成标题建议</button>
+              <button type="button" data-compose="hook">写开头钩子</button>
+              <button type="button" data-compose="outline">列文章大纲</button>
+              <button type="button" data-compose="polish">润色全文</button>
+              <button type="button" data-compose="shorten">精简全文</button>
+              <button type="button" data-compose="expand">扩写全文</button>
+            </div>
+            <div id="compose-result" class="compose-result" hidden></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ FORMAT ============================ -->
+    <section class="view" data-view="format" id="view-format">
+      <article class="panel" id="format">
+        <div class="panel-head"><div><span class="eyebrow">06 / FORMATTING</span><h3>多平台排版工坊</h3></div><span class="tag">7 大平台模板</span></div>
+        <p>一份核心内容，按平台阅读习惯和格式约束生成独立版本：微信公众号、小红书、抖音图文、微博、百家号、知乎、今日头条。选择草稿与目标平台，一键生成平台版本文案并下载发布检查清单。</p>
+        <div class="format-layout">
+          <div class="format-controls">
+            <label>选择草稿<select id="format-draft-select"><option value="">正在读取草稿…</option></select></label>
+            <label>目标平台<select id="format-platform-select"></select></label>
+            <div class="account-connect-actions">
+              <button id="format-generate" type="button">生成平台版本</button>
+              <button id="format-use-current" type="button" class="ghost-btn">使用当前打开的草稿</button>
+            </div>
+            <a id="format-checklist" class="ghost-btn" href="/api/publishing/checklist?platform=wechat" download="mediaforge-wechat-checklist.md">下载发布前检查清单</a>
+            <p id="format-message" class="message" role="status"></p>
+          </div>
+          <div id="format-output" class="format-output muted">生成后在这里查看平台版本正文、字数统计与导出入口。</div>
+        </div>
+        <h4 class="sub-heading">平台规则速览</h4>
+        <div id="platform-rules" class="platform-rules"><span class="muted">正在读取平台模板…</span></div>
       </article>
     </section>
-      <article class="panel" id="analytics">
-        <div class="panel-head"><div><span class="eyebrow">08 / CREATOR ANALYTICS</span><h3>跨平台数据归档与对比</h3></div><span class="tag">统一指标库</span></div>
-        <p>当平台没有开放数据 API 时，可从创作者中心导出数据后导入。系统统一保存平台、账号、日期、作品和指标口径；来源会被标注为人工导入，不会伪装成实时同步。支持 JSON 批量导入，最多 500 条/批。</p>
-        <label>导入数据（JSON）<textarea id="analytics-import-json" rows="9" spellcheck="false" placeholder='{"records":[{"platform":"wechat","account_label":"我的公众号","date":"2026-12-20","post_id":"可选作品ID","post_title":"文章标题","metric":"阅读量","value":1250,"source":"微信后台导出"}]}'></textarea></label>
-        <div class="account-connect-actions"><button id="analytics-import-submit" type="button">导入并归档数据</button><span id="analytics-import-status" class="message" role="status">支持 wechat、douyin、xiaohongshu、weibo、zhihu、toutiao、baijiahao。</span></div>
-        <div class="analytics-filter-row">
-          <label>平台<select id="analytics-filter-platform"><option value="">全部平台</option><option value="wechat">微信公众号</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option><option value="weibo">微博</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option><option value="baijiahao">百度百家号</option></select></label>
-          <label>开始日期<input id="analytics-filter-start" type="date"></label>
-          <label>结束日期<input id="analytics-filter-end" type="date"></label>
-          <button id="analytics-filter-apply" type="button">查询归档数据</button>
+
+    <!-- ============================ CALENDAR ============================ -->
+    <section class="view" data-view="calendar" id="view-calendar">
+      <div class="panel calendar-board" id="calendar-board">
+        <div class="panel-head"><div><span class="eyebrow">MONTH VIEW</span><h3>月度排期视图</h3></div>
+          <div class="cal-nav">
+            <button type="button" id="cal-prev" class="icon-btn" aria-label="上个月">‹</button>
+            <b id="cal-month-label">—</b>
+            <button type="button" id="cal-next" class="icon-btn" aria-label="下个月">›</button>
+            <button type="button" id="cal-today" class="ghost-btn">回到本月</button>
+          </div>
         </div>
-        <div id="analytics-archive-results" class="analytics-results" aria-live="polite"><span class="muted">导入后可按平台和日期查看统一指标记录。</span></div>
-        <section class="performance-report" aria-labelledby="performance-report-title">
-          <div class="panel-head"><div><span class="eyebrow">FEEDBACK LOOP</span><h4 id="performance-report-title">内容表现分析</h4></div><button id="analytics-performance-run" type="button">生成表现报告</button></div>
-          <p class="hint">按相同平台、账号、指标名称和单位分组。展示观测均值与最新值，不将跨日期快照相加；作品归因只使用明确作品 ID 或标题。</p>
-          <div id="analytics-performance-summary" class="analytics-results" aria-live="polite"><span class="muted">导入指标数据后生成表现报告。</span></div>
-          <div id="analytics-post-performance" class="analytics-results"></div>
-        </section>
-      </article>
-    <footer>小K自媒体工坊 · Open source creator tools · <a href="https://github.com/schvinkk/dsh-mediaforge">GitHub</a></footer>
+        <div class="calendar-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+        <p class="hint">点击日期可快速填入下方「加入内容日历」表单；有排期的日期会显示平台色点与数量。</p>
+      </div>
+      <article class="panel" id="calendar">
+<div class="panel-head"><div><span class="eyebrow">04 / PLANNING</span><h3>内容日历</h3></div><span class="tag">本地计划管理</span></div>
+<p>把选题、平台和预计发布时间放到同一张计划表。日历记录保存在本地数据库；标记为已发布仅代表你的人工记录，不会触发平台发布。</p>
+<form class="profile-form" id="calendar-form">
+<label>计划标题<input id="calendar-title" maxlength="300" placeholder="例如：本周 AI 工具盘点" required=""/></label>
+<label>预计发布时间<input id="calendar-scheduled-at" required="" type="datetime-local"/></label>
+<label>目标平台<select id="calendar-platform"><option value="">暂不指定</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
+<label>关联选题 ID（可选）<input id="calendar-topic-id" min="1" placeholder="从选题卡片加入时自动填写" step="1" type="number"/></label>
+<label>关联草稿 ID（可选）<input id="calendar-draft-id" min="1" placeholder="从 AI 创作草稿加入时自动填写" step="1" type="number"/></label>
+<label>备注<textarea id="calendar-notes" maxlength="3000" placeholder="素材准备、审核节点或发布提醒" rows="2"></textarea></label>
+<button type="submit">加入内容日历</button>
+<span class="message" id="calendar-message" role="status"></span>
+</form>
+<div class="calendar-filters">
+<label>开始日期<input id="calendar-start" type="date"/></label>
+<label>结束日期<input id="calendar-end" type="date"/></label>
+<label>平台<select id="calendar-filter-platform"><option value="">全部平台</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
+<label>状态<select id="calendar-status"><option value="">全部状态</option><option value="planned">计划中</option><option value="ready">准备完成</option><option value="published">已发布（人工记录）</option><option value="cancelled">已取消</option></select></label>
+<button id="calendar-filter-apply" type="button">筛选计划</button>
+</div>
+<div class="article-export-links"><a download="mediaforge-calendar.ics" href="/api/calendar/export.ics">导出日历文件（.ics）</a></div>
+<div aria-live="polite" class="calendar-list" id="calendar-list"><span class="muted">正在读取内容计划…</span></div>
+</article>
+    </section>
+
+    <!-- ============================ REVIEW ============================ -->
+    <section class="view" data-view="review" id="view-review">
+      <article class="panel" id="review">
+<div class="panel-head"><div><span class="eyebrow">07 / EDITORIAL QUALITY</span><h3>内容诊断与优化</h3></div><span class="tag">夸大 / 结构 / 来源 / 可读性</span></div>
+<p>粘贴准备发布的标题和正文，选择目标平台，先检查结构、夸大表达、需要来源核验的数字/结论和可读性。结果是编辑建议，不是平台官方审核或事实核验。</p>
+<form class="profile-form" id="content-review-form">
+<label>目标平台<select id="review-platform"><option value="">通用检查</option><option value="wechat">微信公众号</option><option value="xiaohongshu">小红书</option><option value="douyin">抖音</option><option value="weibo">微博</option><option value="baijiahao">百度百家号</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option></select></label>
+<label>作品标题<input id="review-title" maxlength="300" placeholder="粘贴准备发布的标题"/></label>
+<label>作品正文<textarea id="review-body" maxlength="300000" placeholder="粘贴文章、图文文案或视频配文" rows="9"></textarea></label>
+<label>参考来源链接（每行一个，可选）<textarea id="review-sources" placeholder="https://example.org/source" rows="3"></textarea></label>
+<button type="submit">检查内容问题</button>
+</form>
+<div class="profile-suggestions muted" id="content-review-result" role="status">诊断会明确区分警告、需要人工核验的项目和一般优化建议。</div>
+</article>
+    </section>
+
+    <!-- ============================ PUBLISH ============================ -->
+    <section class="view" data-view="publish" id="view-publish">
+      <article class="panel" id="publish">
+<div class="panel-head"><div><span class="eyebrow">08 / ACCOUNT CONNECTIONS</span><h3>账号连接与发布权限</h3></div><span class="tag">官方 API 连接器</span></div>
+<p>这里展示各平台已核实的官方接口能力。微信公众号直连接口和抖音 OAuth/图文投稿已接入；实际可用性取决于你配置的平台应用、账号权限和官方审核。不会收集平台登录密码，也不会把审核中的投稿说成已经公开发布。</p>
+<div class="integration-list" id="integration-list"><span class="muted">正在读取平台能力目录…</span></div>
+<div class="account-connect-panel"><div class="account-connect-actions"><button disabled="" id="douyin-connect" type="button">连接抖音账号</button><span class="message" id="account-message" role="status">正在检查账号授权配置…</span></div><p class="muted">抖音开放平台需登记此 HTTPS 回调地址：<code>https://xiaokai-useful-box.us.ci/mediaforge/oauth/douyin/callback</code>。申请并授权 <code>user_info</code>；图文投稿还需应用获批 <code>video.create</code>。</p><div class="connected-account-list" id="connected-account-list"><span class="muted">正在读取已连接账号…</span></div>
+<form class="wechat-connect-form" id="wechat-connect-form">
+<div class="panel-head"><div><span class="eyebrow">WECHAT OFFICIAL ACCOUNT</span><h3>连接微信公众号</h3></div><span class="tag">AppID / AppSecret</span></div>
+<p class="muted">此方式不是 OAuth 登录。请从微信公众平台后台获取 AppID 和 AppSecret；小K自媒体工坊 只在服务端加密保存 AppSecret，不会读取你的微信密码。请先配置服务器 IP 白名单。</p>
+<label>AppID<input autocomplete="off" id="wechat-app-id" maxlength="128" placeholder="wx..." required=""/></label>
+<label>AppSecret<input autocomplete="new-password" id="wechat-app-secret" maxlength="512" placeholder="仅在此表单提交，不会回显" required="" type="password"/></label>
+<label>公众号显示名称（自定义标记）<input id="wechat-display-name" maxlength="128" placeholder="例如：我的公众号"/></label>
+<button type="submit">验证并安全连接</button>
+<p class="message" id="wechat-connect-message" role="status">请勿在聊天中发送 AppSecret。</p>
+</form>
+<div class="wechat-compose-panel" hidden="" id="wechat-compose-panel">
+<div class="panel-head"><div><span class="eyebrow">WECHAT ARTICLE WORKFLOW</span><h3>公众号文章工作流</h3></div><span class="tag">草稿 / 发布 / 回查</span></div>
+<label>公众号账号<select id="wechat-publish-account" required=""></select></label>
+<label>文章标题<input id="wechat-article-title" maxlength="64" placeholder="1–64 个字符" required=""/></label>
+<label>作者<input id="wechat-article-author" maxlength="16" placeholder="可选"/></label>
+<label>摘要<input id="wechat-article-digest" maxlength="120" placeholder="可选，最多 120 个字符"/></label>
+<label>原文链接<input id="wechat-article-source" placeholder="https://..." type="url"/></label>
+<label>封面 JPEG（不超过 64 KiB）<input accept="image/jpeg" id="wechat-cover-file" required="" type="file"/></label>
+<div class="account-connect-actions"><button id="wechat-upload-cover" type="button">上传封面</button><span class="message" id="wechat-cover-status">尚未上传封面。</span></div>
+<label>正文 HTML<textarea id="wechat-article-content" placeholder="&lt;p&gt;文章正文...&lt;/p&gt;" rows="12"></textarea></label>
+<label>正文图片（JPG/PNG，每张小于 1 MiB）<input accept="image/jpeg,image/png" id="wechat-inline-files" multiple="" type="file"/></label>
+<div class="account-connect-actions"><button id="wechat-upload-inline" type="button">上传并插入正文图片</button><span class="message" id="wechat-inline-status">正文图片需先上传到微信，不能直接使用外部图片链接。</span></div>
+<div class="account-connect-actions"><button id="wechat-create-draft" type="button">保存到微信草稿箱</button><button id="wechat-refresh-drafts" type="button">刷新草稿</button></div>
+<label>已保存草稿<select id="wechat-draft-select"></select></label>
+<div class="account-connect-actions"><button disabled="" id="wechat-submit-publish" type="button">预览并确认提交发布</button><span class="message" id="wechat-publish-message" role="status">保存草稿不会公开发布；提交发布需要再次确认。</span></div>
+<label>发布任务 ID<input id="wechat-publish-id" placeholder="提交后自动填入 publish_id"/></label>
+<button id="wechat-query-publish" type="button">查询微信发布状态</button>
+<div class="publication-history" id="wechat-publish-status"><span class="muted">尚无发布状态。</span></div>
+<section aria-labelledby="wechat-analytics-heading" class="wechat-analytics-panel">
+<div class="panel-head"><div><span class="eyebrow">ACCOUNT PERFORMANCE</span><h3 id="wechat-analytics-heading">公众号运营数据</h3></div><span class="tag">微信官方统计接口</span></div>
+<p class="muted">仅读取当前连接账号自己的数据。新版统计数据自 2025-11-01 起；只能查询至中国时区昨日。阅读、分享和单篇详情每次查询一天，账号概况单次最多 30 天。需符合微信当前企业认证与接口权限要求。</p>
+<p class="hint">指标口径：read_user / share_user 是人数，不是阅读次数或分享次数；按日数据不能当作区间去重人数。微信返回的统计可能延迟，系统会保留原始字段与延迟标记。</p>
+<label>统计类型<select id="wechat-analytics-type">
+<option value="account_summary">账号内容概况（最多 30 天）</option>
+<option value="daily_read">每日文章阅读来源（单日）</option>
+<option value="daily_share">每日文章分享（单日）</option>
+<option value="article_detail">单日发表文章详细表现（单日）</option>
+</select></label>
+<div class="analytics-date-range">
+<label>开始日期<input id="wechat-analytics-begin" min="2025-11-01" required="" type="date"/></label>
+<label>结束日期<input id="wechat-analytics-end" min="2025-11-01" required="" type="date"/></label>
+</div>
+<div class="account-connect-actions"><button id="wechat-load-analytics" type="button">读取账号数据</button><span class="message" id="wechat-analytics-status" role="status">数据由微信接口实时返回；不会用模拟数填充。</span></div>
+<div aria-live="polite" class="analytics-results" id="wechat-analytics-results"><span class="muted">选择统计类型和日期后读取。</span></div>
+</section>
+</div>
+<form class="douyin-publish-panel" hidden="" id="douyin-publish-form">
+<div class="panel-head"><div><span class="eyebrow">DOUYIN IMAGE-TEXT</span><h3>抖音图文投稿</h3></div><span class="tag">需发布权限</span></div>
+<label>发布账号<select id="douyin-publish-account" required=""></select></label>
+<label>图文文案<textarea id="douyin-publish-text" maxlength="1000" placeholder="输入图文正文和话题，最多 1000 字" required="" rows="4"></textarea></label>
+<div class="account-connect-actions"><button id="douyin-diagnose-content" type="button">检查文案</button><span class="muted">规则提示，不代表抖音官方审核或事实核查</span></div>
+<div class="content-review-results" id="douyin-content-review"><span class="muted">发布前可先检查夸大表达、来源提示和段落结构。</span></div>
+<label>选择图片<input accept="image/jpeg,image/png,image/webp" id="douyin-image-files" multiple="" required="" type="file"/></label>
+<div class="account-connect-actions"><button id="douyin-upload-images" type="button">上传所选图片</button><span class="message" id="douyin-upload-status">每张图片不超过 20 MiB，最多 30 张。</span></div>
+<div class="uploaded-image-list" id="douyin-uploaded-images"><span class="muted">尚未上传图片。</span></div>
+<p class="muted">抖音图文投稿接口不提供可见范围参数；审核期间仅自己可见，审核通过后的展示状态由抖音平台决定。</p>
+<button disabled="" id="douyin-publish-submit" type="submit">预览并确认提交图文</button>
+<p class="message" id="douyin-publication-message" role="status">发布前会显示确认提示；提交后进入抖音审核流程。</p>
+<div class="account-connect-actions"><b>最近投稿记录</b><button id="douyin-refresh-history" type="button">刷新记录</button></div>
+<div class="publication-history" id="douyin-publication-history"><span class="muted">暂无投稿记录。</span></div>
+</form>
+</div>
+<p class="hint">账号资料读取、作品读取、数据分析、创建草稿、媒体上传和正式发布是不同权限。只有官方接口、应用审核和账号授权都满足时，才会开放对应操作。</p>
+<div class="panel-head"><div><span class="eyebrow">AFTER PUBLISHING</span><h3>发布与复盘</h3></div><span class="tag">数据回流已接入</span></div>
+<p class="hint">发布后的审核状态与投稿记录在上方「抖音图文投稿」与「公众号文章工作流」中跟踪；账号数据与跨平台表现对比见下方「跨平台数据归档与对比」。</p>
+</article>
+      <article class="panel" id="analytics">
+<div class="panel-head"><div><span class="eyebrow">09 / CREATOR ANALYTICS</span><h3>跨平台数据归档与对比</h3></div><span class="tag">统一指标库</span></div>
+<p>当平台没有开放数据 API 时，可从创作者中心导出数据后导入。系统统一保存平台、账号、日期、作品和指标口径；来源会被标注为人工导入，不会伪装成实时同步。支持 JSON 批量导入，最多 500 条/批。</p>
+<label>导入数据（JSON）<textarea id="analytics-import-json" placeholder='{"records":[{"platform":"wechat","account_label":"我的公众号","date":"2026-12-20","post_id":"可选作品ID","post_title":"文章标题","metric":"阅读量","value":1250,"source":"微信后台导出"}]}' rows="9" spellcheck="false"></textarea></label>
+<div class="account-connect-actions"><button id="analytics-import-submit" type="button">导入并归档数据</button><span class="message" id="analytics-import-status" role="status">支持 wechat、douyin、xiaohongshu、weibo、zhihu、toutiao、baijiahao。</span></div>
+<div class="analytics-filter-row">
+<label>平台<select id="analytics-filter-platform"><option value="">全部平台</option><option value="wechat">微信公众号</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option><option value="weibo">微博</option><option value="zhihu">知乎</option><option value="toutiao">今日头条</option><option value="baijiahao">百度百家号</option></select></label>
+<label>开始日期<input id="analytics-filter-start" type="date"/></label>
+<label>结束日期<input id="analytics-filter-end" type="date"/></label>
+<button id="analytics-filter-apply" type="button">查询归档数据</button>
+</div>
+<div aria-live="polite" class="analytics-results" id="analytics-archive-results"><span class="muted">导入后可按平台和日期查看统一指标记录。</span></div>
+<section aria-labelledby="performance-report-title" class="performance-report">
+<div class="panel-head"><div><span class="eyebrow">FEEDBACK LOOP</span><h4 id="performance-report-title">内容表现分析</h4></div><button id="analytics-performance-run" type="button">生成表现报告</button></div>
+<p class="hint">按相同平台、账号、指标名称和单位分组。展示观测均值与最新值，不将跨日期快照相加；作品归因只使用明确作品 ID 或标题。</p>
+<div aria-live="polite" class="analytics-results" id="analytics-performance-summary"><span class="muted">导入指标数据后生成表现报告。</span></div>
+<div class="analytics-results" id="analytics-post-performance"></div>
+</section>
+</article>
+    </section>
+
+    <!-- ============================ SETTINGS ============================ -->
+    <section class="view" data-view="settings" id="view-settings">
+      <div class="ov-two">
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">SYSTEM</span><h3>服务与模型状态</h3></div><span id="settings-version" class="tag">—</span></div>
+          <div id="settings-status" class="kv-list"><span class="muted">正在检查…</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><span class="eyebrow">DATA</span><h3>数据备份与导出</h3></div></div>
+          <p class="hint">导出完整本地数据库（来源、采集内容、账号画像、选题、草稿、日历与归档指标）为 JSON 备份文件，可用于迁移或归档。</p>
+          <div class="hero-actions">
+            <a class="primary-btn" id="btn-backup" href="/api/backup" download="mediaforge-backup.json">下载完整备份 JSON</a>
+            <a class="ghost-btn" href="/api/sources/export-opml" download="mediaforge-sources.opml">导出源列表 OPML</a>
+            <a class="ghost-btn" href="/api/calendar/export.ics" download="mediaforge-calendar.ics">导出日历 ICS</a>
+          </div>
+          <p class="hint">备份文件包含你的账号画像与草稿内容，请妥善保管，不要公开发布。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><span class="eyebrow">PLAYBOOK</span><h3>推荐工作流</h3></div></div>
+        <div class="tips-grid">
+          <div class="tip-card"><b>01 · 建立雷达</b><p>在「热点雷达」一键订阅精选模板源，或添加自己的 RSS / Atom 地址，点击同步全部来源。</p></div>
+          <div class="tip-card"><b>02 · 校准画像</b><p>在「账号画像」填写赛道、读者、风格与关键词，导入历史文章后可让 AI 给出画像建议。</p></div>
+          <div class="tip-card"><b>03 · 生成选题</b><p>在「选题研究」点击生成选题，查看热度评分与研究简报；对高价值选题做 AI 证据分析。</p></div>
+          <div class="tip-card"><b>04 · AI 创作</b><p>从选题生成草稿，在「AI 创作」用标题建议、润色、扩写等工具打磨正文并保存修订。</p></div>
+          <div class="tip-card"><b>05 · 多平台排版</b><p>在「多平台排版」选择草稿与目标平台，一键生成微信公众号、小红书、抖音等平台版本。</p></div>
+          <div class="tip-card"><b>06 · 排期与复盘</b><p>在「内容日历」安排发布时间；发布后把平台数据导入「发布与复盘」查看表现报告。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-footer">小K自媒体工坊 v0.4 · 本地优先的开源创作者工具 · <a href="https://github.com/schvinkk/dsh-mediaforge" target="_blank" rel="noopener">GitHub</a></footer>
   </main>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="topic-drawer" class="drawer" hidden aria-label="选题详情">
+    <div class="drawer-head"><div><span class="eyebrow">TOPIC DETAIL</span><h3 id="drawer-title">选题详情</h3></div><button type="button" id="drawer-close" class="icon-btn" aria-label="关闭">×</button></div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -32,8 +32,10 @@ class ServerSmokeTests(unittest.TestCase):
     def test_workspace_is_served(self):
         with urlopen(self.base + "/", timeout=3) as response:
             body = response.read().decode("utf-8")
-        self.assertIn("DSH MediaForge", body)
+        self.assertIn("小K自媒体工坊", body)
         self.assertIn("热点雷达", body)
+        self.assertIn('data-view="overview"', body)
+        self.assertIn('data-view="calendar"', body)
 
 
 if __name__ == "__main__":

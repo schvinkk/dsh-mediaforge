@@ -13,6 +13,7 @@ from . import __version__
 from .ai import (
     AIConfig, OpenAICompatibleClient, analyze_creator_profile as analyze_creator_profile_with_ai,
     generate_article_draft, generate_platform_variant as generate_platform_variant_with_ai,
+    suggest_draft_titles, compose_draft_text,
 )
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
@@ -223,6 +224,33 @@ def create_mcp_server(database: Database | None = None):
         if format == "html":
             return render_wechat_html(draft["body_markdown"], draft["title"])
         raise ValueError("format must be markdown or html")
+
+    @server.tool()
+    def get_overview() -> dict:
+        """Read the workbench overview: counts, 14-day item trend, upcoming calendar and recent topics/items."""
+        return db.overview()
+
+    @server.tool()
+    def create_topic_from_item(item_id: int) -> dict:
+        """Turn one collected feed item into a scored topic candidate (single-source evidence)."""
+        item = db.get_item(item_id)
+        if item is None:
+            raise ValueError("Item not found")
+        return {"topic": TopicEngine(db).candidate_from_item(item)}
+
+    @server.tool()
+    def compose_draft(draft_id: int, action: str) -> dict:
+        """Ask the configured AI to suggest titles or polish/shorten/expand/outline/hook a draft. Never overwrites the draft."""
+        draft = db.get_draft(draft_id)
+        if draft is None:
+            raise ValueError("Draft not found")
+        client = OpenAICompatibleClient(AIConfig.from_env())
+        action = (action or "titles").strip().lower()
+        if action == "titles":
+            return {"titles": suggest_draft_titles(client, draft)}
+        if action not in {"polish", "shorten", "expand", "outline", "hook"}:
+            raise ValueError("action must be titles, polish, shorten, expand, outline or hook")
+        return {"action": action, "result": compose_draft_text(client, draft, action)}
 
     return server
 

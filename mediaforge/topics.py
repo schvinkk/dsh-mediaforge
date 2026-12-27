@@ -140,3 +140,48 @@ class TopicEngine:
             "scoring": "transparent_cluster_rules_v2",
             "notice": "基于标题相似度的规则聚类与关键词/时效排序；相似报道不代表事实交叉验证，分数不是流量预测。",
         }
+
+    def candidate_from_item(self, item: dict) -> dict:
+        """把一个采集条目直接变成一个选题候选（单条证据的快速转化）。"""
+        profile = self.db.get_profile()
+        combined_text = f"{item['title']} {item.get('summary', '')}"
+        if _matches(combined_text, profile["excluded_keywords"]):
+            raise ValueError("该条目命中账号的排除关键词，已跳过；可在账号画像中调整排除词")
+        preferred = list(dict.fromkeys(profile["keywords"] + ([profile["niche"]] if profile["niche"] else [])))
+        matched = _matches(combined_text, preferred)
+        relevance = round(100 * len(set(matched)) / max(1, len(set(preferred)))) if preferred else 15
+        latest = _latest_timestamp([item])
+        freshness = 5
+        if latest:
+            age_hours = max(0.0, (datetime.now(timezone.utc) - latest).total_seconds() / 3600)
+            freshness = 30 if age_hours <= 24 else 20 if age_hours <= 168 else 5
+        completeness = 10 if item.get("summary") else 4
+        score = round(relevance * 0.45 + freshness * 0.25 + 10 * 0.20 + completeness * 0.10)
+        audience = profile["audience"] or "目标读者"
+        niche = profile["niche"] or "你的内容方向"
+        angle = f"面向{audience}，从{niche}视角解读：{item['title']}"
+        if profile["tone"]:
+            angle += f"；表达风格：{profile['tone']}"
+        candidate = {
+            "content_item_id": item["id"],
+            "evidence_item_ids": [item["id"]],
+            "title": item["title"],
+            "suggested_angle": angle,
+            "score": max(0, min(100, score)),
+            "score_breakdown": {
+                "relevance": relevance, "freshness": freshness,
+                "source_evidence": 10, "source_count": 1,
+                "evidence_count": 1, "matched_keywords": matched,
+            },
+            "rationale": (
+                f"手动从热点条目转化；账号关键词匹配：{', '.join(matched) if matched else '未命中'}；"
+                f"时效分：{freshness}/30；单一来源，尚未交叉验证"
+            ),
+        }
+        self.db.save_topic_candidates([candidate])
+        with self.db.connection() as conn:
+            row = conn.execute(
+                "SELECT id FROM topic_candidates WHERE content_item_id=?",
+                (item["id"],),
+            ).fetchone()
+        return self.db.get_topic_detail(row["id"]) if row else candidate

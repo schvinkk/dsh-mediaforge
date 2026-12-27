@@ -22,7 +22,8 @@ from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
 from .briefs import ResearchBriefBuilder, attach_creator_context
-from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief
+from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief, suggest_draft_titles, compose_draft_text
+from .catalog import list_source_templates
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
 from .calendar_export import render_calendar_ics
@@ -271,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.3.0"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.4.0"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -281,15 +282,41 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.3.0",
-                "stage": "creator-workflow-mvp",
-                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists"],
+                "ok": True, "name": "DSH MediaForge", "version": "0.4.0",
+                "stage": "creator-workflow-workbench",
+                "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             })
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
+        if path == "/api/sources/templates":
+            return self._json(200, list_source_templates())
         if path == "/api/sources/export-opml":
             xml = render_opml(self.server.service.db.list_sources()).encode("utf-8")
             return self._send(200, xml, "text/x-opml; charset=utf-8")
+        if path == "/api/calendar/upcoming":
+            try:
+                days = int(parse_qs(parsed.query).get("days", ["7"])[0])
+                days = max(1, min(days, 60))
+                entries = [entry for entry in self.server.service.db.list_calendar_entries(limit=500)
+                           if entry.get("status") in ("planned", "ready")]
+                from datetime import datetime, timedelta, timezone
+                now = datetime.now(timezone.utc)
+                end = now + timedelta(days=days)
+                upcoming = []
+                for entry in entries:
+                    raw = str(entry.get("scheduled_at") or "")
+                    try:
+                        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                        if stamp.tzinfo is None:
+                            stamp = stamp.replace(tzinfo=timezone.utc)
+                    except ValueError:
+                        continue
+                    if now - timedelta(hours=12) <= stamp <= end:
+                        upcoming.append(entry)
+                upcoming.sort(key=lambda entry: str(entry.get("scheduled_at") or ""))
+                return self._json(200, {"entries": upcoming, "count": len(upcoming), "days": days})
+            except ValueError:
+                return self._json(400, {"error": "days must be an integer"})
         if path == "/api/calendar/export.ics":
             entries = self.server.service.db.list_calendar_entries(limit=1000)
             body = render_calendar_ics(entries).encode("utf-8")
@@ -366,6 +393,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": str(exc)})
             except KeyError as exc:
                 return self._json(404, {"error": str(exc)})
+        match = re.fullmatch(r"/api/topics/(\d+)", path)
+        if match:
+            detail = self.server.service.db.get_topic_detail(int(match.group(1)))
+            if detail is None:
+                return self._json(404, {"error": "Topic not found"})
+            return self._json(200, {"topic": detail})
         if path == "/api/analytics/performance":
             params = parse_qs(parsed.query)
             platform = params.get("platform", [None])[0]
@@ -600,6 +633,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "Draft id must be an integer"})
         if path == "/api/profile/analysis":
             return self._json(200, {"analysis": ArticleLibrary(self.server.service.db).analyze()})
+        if path == "/api/overview":
+            return self._json(200, self.server.service.db.overview())
+        if path == "/api/backup":
+            backup = self.server.service.db.export_backup()
+            body = json.dumps(backup, ensure_ascii=False).encode("utf-8")
+            return self._send(200, body, "application/json; charset=utf-8", {
+                "Content-Disposition": 'attachment; filename="mediaforge-backup-%s.json"' % backup["exported_at"][:10],
+            })
         if path == "/api/dashboard/summary":
             return self._json(200, self.server.service.db.dashboard_summary())
         if path == "/api/items":
@@ -608,9 +649,16 @@ class Handler(BaseHTTPRequestHandler):
                 limit = int(params.get("limit", ["50"])[0])
                 offset = int(params.get("offset", ["0"])[0])
                 search = params.get("q", [""])[0].strip()[:100]
+                source_raw = params.get("source_id", [""])[0].strip()
+                source_id = int(source_raw) if source_raw else None
             except ValueError:
-                return self._json(400, {"error": "limit and offset must be integers"})
-            return self._json(200, {"items": self.server.service.db.list_items(limit, offset, search or None)})
+                return self._json(400, {"error": "limit, offset and source_id must be integers"})
+            db = self.server.service.db
+            return self._json(200, {
+                "items": db.list_items(limit, offset, search or None, source_id=source_id),
+                "count": db.count_items(search or None, source_id=source_id),
+                "limit": max(1, min(limit, 200)), "offset": max(0, offset),
+            })
 
         if path in ("/", "/index.html"):
             target = WEB / "index.html"
@@ -1116,6 +1164,37 @@ class Handler(BaseHTTPRequestHandler):
                     "analysis": analysis,
                     "record": record,
                     "notice": "分析仅在你主动请求时调用已配置模型；结果已保存在本地分析历史中。引文经过本地逐字匹配，但不代表原文完整或事实已核验。",
+                })
+            match = re.fullmatch(r"/api/items/(\d+)/topic", path)
+            if match:
+                item = self.server.service.db.get_item(int(match.group(1)))
+                if item is None:
+                    return self._json(404, {"error": "Item not found"})
+                topic = TopicEngine(self.server.service.db).candidate_from_item(item)
+                return self._json(201, {
+                    "topic": topic,
+                    "notice": "已从该热点生成选题候选；选题分数为规则打分，不是流量预测，单一来源仍需交叉核实。",
+                })
+            match = re.fullmatch(r"/api/drafts/(\d+)/compose", path)
+            if match:
+                draft = self.server.service.db.get_draft(int(match.group(1)))
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                body = self._read_json()
+                action = str(body.get("action", "")).strip().lower()
+                client = OpenAICompatibleClient(AIConfig.from_env())
+                if action == "titles":
+                    titles = suggest_draft_titles(client, draft, int(body.get("count", 5) or 5))
+                    return self._json(200, {
+                        "action": "titles", "titles": titles,
+                        "notice": "标题由 AI 生成，请核对是否夸大或偏离正文；不会自动覆盖当前标题。",
+                    })
+                if action not in {"polish", "shorten", "expand", "outline", "hook"}:
+                    return self._json(400, {"error": "action 支持 titles / polish / shorten / expand / outline / hook"})
+                result = compose_draft_text(client, draft, action)
+                return self._json(200, {
+                    "action": action, "result": result,
+                    "notice": "AI 改写结果不会自动保存；请在编辑器中确认后再应用并保存修订。",
                 })
             if path == "/api/drafts/generate":
                 body = self._read_json()

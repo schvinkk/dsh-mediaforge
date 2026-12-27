@@ -436,3 +436,47 @@ def analyze_research_brief(client: OpenAICompatibleClient, brief: dict) -> dict:
             "不同来源可能转载同一上游内容；多个来源出现不等于独立交叉验证。",
         ],
     }
+
+
+TITLES_PROMPT = """你是资深新媒体标题编辑。根据提供的草稿内容，给出 {count} 个候选标题。
+要求：每个标题不超过 30 个汉字；覆盖不同角度（数字型/悬念型/干货型/共鸣型/对比型）；不夸大、不做标题党、不编造草稿中没有的事实。
+只输出 JSON 数组，例如 ["标题一", "标题二"]，不要输出其他文字。"""
+
+COMPOSE_PROMPTS = {
+    "polish": "你是一名专业中文编辑。请在不改变事实、观点和来源链接的前提下，润色下面的草稿：语言更流畅、逻辑更清晰、段落更紧凑。直接输出润色后的完整 Markdown 正文。",
+    "shorten": "请把下面的草稿精简到原文约 60% 的长度，保留核心观点、关键事实与来源链接，删除重复和空话。直接输出精简后的完整 Markdown 正文。",
+    "expand": "请把下面的草稿扩写得更充实：补充解释、例子或过渡句，但不得编造新的事实、数据或引用。直接输出扩写后的完整 Markdown 正文。",
+    "outline": "请把下面的草稿重排为清晰的大纲结构（使用二级/三级标题与要点列表），保留关键事实和来源链接。直接输出重排后的完整 Markdown 正文。",
+    "hook": "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。只输出 JSON 数组。",
+}
+
+
+def suggest_draft_titles(client: OpenAICompatibleClient, draft: dict, count: int = 5) -> list[str]:
+    count = max(1, min(int(count), 10))
+    body = str(draft.get("body_markdown", ""))[:6000]
+    prompt = TITLES_PROMPT.replace("{count}", str(count)) + (
+        f"\n\n当前标题：{draft.get('title', '')}\n\n草稿正文：\n{body}"
+    )
+    raw = client.chat("你是严谨的中文新媒体编辑，只输出 JSON。", prompt, temperature=0.7, max_tokens=800)
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        text = text[text.find("["):] if "[" in text else text
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("["), text.rfind("]")
+        data = json.loads(text[start:end + 1]) if start >= 0 and end > start else []
+    if not isinstance(data, list):
+        return []
+    return [str(x).strip()[:120] for x in data if str(x).strip()][:count]
+
+
+def compose_draft_text(client: OpenAICompatibleClient, draft: dict, action: str) -> str:
+    action = (action or "").strip().lower()
+    if action not in COMPOSE_PROMPTS:
+        raise ValueError("Unsupported compose action")
+    body = str(draft.get("body_markdown", ""))[:12000]
+    raw = client.chat(COMPOSE_PROMPTS[action], f"标题：{draft.get('title', '')}\n\n{body}",
+                      temperature=0.4, max_tokens=4500)
+    return raw.strip()

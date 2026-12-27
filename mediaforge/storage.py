@@ -293,7 +293,7 @@ class Database:
         return inserted
 
     def list_items(self, limit: int = 50, offset: int = 0,
-                   query: str | None = None) -> list[dict]:
+                   query: str | None = None, source_id: int | None = None) -> list[dict]:
         limit = max(1, min(int(limit), 200))
         offset = max(0, int(offset))
         with self.connection() as conn:
@@ -302,19 +302,20 @@ class Database:
                           FROM content_item_sources cis
                           WHERE cis.content_item_id=i.id) AS _source_ids
                       FROM content_items i JOIN sources s ON s.id=i.source_id"""
+            clauses, params = [], []
             if query:
                 needle = "%" + query.strip()[:100] + "%"
-                rows = conn.execute(
-                    base + """ WHERE i.title LIKE ? OR i.summary LIKE ?
-                               ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
-                               LIMIT ? OFFSET ?""",
-                    (needle, needle, limit, offset),
-                )
-            else:
-                rows = conn.execute(
-                    base + """ ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
-                               LIMIT ? OFFSET ?""", (limit, offset),
-                )
+                clauses.append("(i.title LIKE ? OR i.summary LIKE ?)")
+                params.extend([needle, needle])
+            if source_id is not None:
+                clauses.append("i.source_id=?")
+                params.append(int(source_id))
+            where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+            rows = conn.execute(
+                base + where + """ ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.id DESC
+                           LIMIT ? OFFSET ?""",
+                (*params, limit, offset),
+            )
             result = []
             for row in rows:
                 item = dict(row)
@@ -853,3 +854,108 @@ class Database:
                 (limit,),
             )
             return [dict(row) for row in rows]
+
+    # ---------- v0.4: 工作台增强查询 ----------
+    def get_item(self, item_id: int) -> dict | None:
+        with self.connection() as conn:
+            row = conn.execute(
+                """SELECT i.*, s.name AS source_name FROM content_items i
+                   JOIN sources s ON s.id=i.source_id WHERE i.id=?""",
+                (int(item_id),),
+            ).fetchone()
+            if row is None:
+                return None
+            item = dict(row)
+            extra = conn.execute(
+                "SELECT source_id FROM content_item_sources WHERE content_item_id=?",
+                (int(item_id),),
+            ).fetchall()
+            ids = sorted({int(r["source_id"]) for r in extra} | {int(item["source_id"])})
+            item["source_ids"] = ids
+            item["source_count"] = len(ids)
+            return item
+
+    def count_items(self, query: str | None = None, source_id: int | None = None) -> int:
+        with self.connection() as conn:
+            sql = "SELECT COUNT(*) AS c FROM content_items i"
+            clauses, params = [], []
+            if source_id is not None:
+                clauses.append("i.source_id=?")
+                params.append(int(source_id))
+            if query:
+                needle = "%" + query.strip()[:100] + "%"
+                clauses.append("(i.title LIKE ? OR i.summary LIKE ?)")
+                params.extend([needle, needle])
+            if clauses:
+                sql += " WHERE " + " AND ".join(clauses)
+            return int(conn.execute(sql, params).fetchone()["c"] or 0)
+
+    def items_trend(self, days: int = 14) -> list[dict]:
+        from datetime import date, timedelta
+        days = max(1, min(int(days), 60))
+        today = date.today()
+        start = (today - timedelta(days=days - 1)).isoformat()
+        with self.connection() as conn:
+            rows = conn.execute(
+                """SELECT substr(COALESCE(published_at, fetched_at), 1, 10) AS day, COUNT(*) AS count
+                   FROM content_items
+                   WHERE substr(COALESCE(published_at, fetched_at), 1, 10) >= ?
+                   GROUP BY day ORDER BY day""", (start,),
+            ).fetchall()
+        by_day = {row["day"]: int(row["count"]) for row in rows}
+        out = []
+        for offset in range(days - 1, -1, -1):
+            day = (today - timedelta(days=offset)).isoformat()
+            out.append({"date": day, "count": by_day.get(day, 0)})
+        return out
+
+    def overview(self) -> dict:
+        summary = self.dashboard_summary()
+        with self.connection() as conn:
+            pending = conn.execute(
+                "SELECT COUNT(*) AS c FROM calendar_entries WHERE status IN ('planned','ready')"
+            ).fetchone()["c"]
+            upcoming = conn.execute(
+                """SELECT id,title,platform,scheduled_at,status FROM calendar_entries
+                   WHERE status IN ('planned','ready') ORDER BY scheduled_at ASC LIMIT 6"""
+            ).fetchall()
+            top_sources = conn.execute(
+                """SELECT s.id, s.name, COUNT(i.id) AS item_count
+                   FROM sources s LEFT JOIN content_items i ON i.source_id=s.id
+                   GROUP BY s.id ORDER BY item_count DESC, s.name LIMIT 6"""
+            ).fetchall()
+            variants = conn.execute("SELECT COUNT(*) AS c FROM draft_variants").fetchone()["c"]
+            analyses = conn.execute("SELECT COUNT(*) AS c FROM research_analyses").fetchone()["c"]
+        return {
+            **summary,
+            "variants_total": variants or 0,
+            "research_analyses_total": analyses or 0,
+            "calendar_pending": pending or 0,
+            "upcoming_calendar": [dict(r) for r in upcoming],
+            "top_sources": [dict(r) for r in top_sources],
+            "trend": self.items_trend(14),
+            "recent_items": self.list_items(limit=6),
+            "recent_topics": self.list_topics(limit=5),
+        }
+
+    def export_backup(self) -> dict:
+        tables = [
+            "sources", "content_items", "content_item_sources", "creator_profile",
+            "creator_articles", "topic_candidates", "topic_evidence", "drafts",
+            "draft_variants", "draft_revisions", "creator_analytics",
+            "calendar_entries", "research_analyses",
+        ]
+        data: dict[str, list[dict]] = {}
+        with self.connection() as conn:
+            for table in tables:
+                try:
+                    data[table] = [dict(r) for r in conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()]
+                except sqlite3.Error:
+                    data[table] = []
+        return {
+            "app": "MediaForge",
+            "format_version": 1,
+            "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "counts": {name: len(value) for name, value in data.items()},
+            "data": data,
+        }

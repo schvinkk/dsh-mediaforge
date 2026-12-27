@@ -76,11 +76,13 @@ Do not commit real AI provider keys in host configuration. Configure MEDIAFORGE_
 
 The server exposes local tools for:
 - feed source listing, adding, OPML import/export and explicit synchronization;
-- collected-item search and dashboard summary;
+- collected-item search, dashboard summary and the workbench overview (`get_overview`);
+- turning a single collected item into a topic candidate (`create_topic_from_item`);
 - creator profile read/update and opt-in AI profile suggestions;
 - creator-owned article import;
 - topic generation, listing, status updates and source-grounded research briefs;
 - AI draft generation, reading, editing, revision history and platform variants;
+- AI writing assistance titles / hook / outline / polish / shorten / expand via `compose_draft` (returns suggestions only, never overwrites the draft);
 - Markdown and basic WeChat HTML export.
 
 There is deliberately no social-platform publishing tool. AI generation and source synchronization write local data; profile analysis sends a bounded set of imported article excerpts to the configured AI provider only when explicitly invoked. Hosts should keep a human approval step for write operations.

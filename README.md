@@ -59,7 +59,18 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**尚未实现/待验收**：小红书、微博、知乎、百家号、今日头条的官方账号连接与自动发布；抖音视频发布、抖音数据分析与投稿状态回查；公众号远端历史草稿读取；平台账号权限、真实上传和真实发布的端到端测试（当前没有已连接社交账号，需配置抖音应用并使用获准测试账号）；更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、Skill 与 Web App 的双向工具调用、正式 PyPI 上传和 GitHub Release 尚待 PyPI Trusted Publisher 一次性配置与 v0.3.0 标签推送；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。独立本地 Python 服务仍是单用户模式；网站托管版使用主站账号凭据和服务端 account_id 隔离。
+**0.4.0 深度优化重做（工作台 2.0，以代码和测试为准）**：
+
+- **10 视图 SPA 工作台**：总览 / 热点雷达 / 账号画像 / 选题研究 / AI 创作 / 多平台排版 / 内容日历 / 内容诊断 / 发布与复盘 / 设置；侧栏 + 顶栏导航、hash 深链、响应式三档断点、浅色/深色自适应，兼容宿主嵌入与移动端。
+- **总览仪表盘**：KPI、近 14 天采集趋势图、内容流水线、近期排期、热线选题、最新采集与活跃来源。
+- **热点雷达 2.0**：22 个公开 RSS/Atom 源模板分 4 类一键订阅；条目支持来源筛选、分页加载，可一键「转为选题」。
+- **选题研究 2.0**：排序、证据数标签、详情抽屉（评分拆解、证据来源、生成草稿、下载简报、复制标题）。
+- **AI 写作助手**：标题建议一键应用；写开头钩子 / 列大纲 / 润色 / 精简 / 扩写，支持插入或替换并自动保存修订（未配置 AI 时给出中文配置指引）。
+- **多平台排版工坊**：草稿 × 7 平台生成版本、字数统计、Markdown / 微信 HTML 导出、复制、发布检查清单联动。
+- **内容日历月视图**：42 格月历、平台色点、点击日期回填表单。
+- **新增接口与 MCP 工具**：`/api/overview`、`/api/sources/templates`、`/api/calendar/upcoming`、`/api/topics/{id}`、`/api/items/{id}/topic`、`/api/drafts/{id}/compose`、`/api/backup`，以及 `get_overview` / `create_topic_from_item` / `compose_draft`。
+
+**尚未实现/待验收**：小红书、微博、知乎、百家号、今日头条的官方账号连接与自动发布；抖音视频发布、抖音数据分析与投稿状态回查；公众号远端历史草稿读取；平台账号权限、真实上传和真实发布的端到端测试（当前没有已连接社交账号，需配置抖音应用并使用获准测试账号）；更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、Skill 与 Web App 的双向工具调用、正式 PyPI 上传和 GitHub Release 尚待 PyPI Trusted Publisher 一次性配置与 v0.4.0 标签推送；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。独立本地 Python 服务仍是单用户模式；网站托管版使用主站账号凭据和服务端 account_id 隔离。
 
 ### 快速开始
 
@@ -78,7 +89,7 @@ python -m pip install .
 mediaforge
 ```
 
-当前源码版本为 0.3.0（发布候选）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。首次正式发布前，需按 [发布指南](docs/PUBLISHING.md) 完成 PyPI Trusted Publisher 配置并推送 v0.3.0 标签。
+当前源码版本为 0.4.0（深度优化重做 · 创作者工作台 2.0）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。首次正式发布前，需按 [发布指南](docs/PUBLISHING.md) 完成 PyPI Trusted Publisher 配置并推送 v0.4.0 标签。
 
 默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
 
