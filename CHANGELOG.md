@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.2 — 全链路真实可用性修复
+
+### 本地服务 / AI 写作
+
+- 中文界面错误统一经 `mfFriendlyError` 转为中文提示并保留 `rawMessage`；收紧 `/AI provider is not configured/i` 匹配，避免误伤账号加密等其他错误提示。
+- 「开头/钩子」生成 prompt 改为直接要求 Markdown 输出，并新增 `_normalize_hook_output` 兼容旧模型返回的 JSON 数组，统一转成 `### 开头方案 N`；托管 Edge 版 `normalizeHookOutput` 同步实现。
+- 草稿 Markdown 导出 `/api/drafts/{id}/export`：正文首行非标题时自动前置 `# {title}`，本地响应附 `Content-Disposition`；托管 Edge 同步。
+
+### Web 工作台
+
+- 草稿保存按钮改用统一 `api()` 客户端（此前裸 fetch 丢失错误处理与刷新）：保存成功后同步当前草稿并 `toast`，同时刷新草稿库。
+- 生成平台版本失败时写入当前可见面板并 `toast`，不再写入隐藏的 `#topic-message`。
+
+### 测试
+
+- 更新 Python API / v0.4.0 回归断言，覆盖 JSON 数组与直接 Markdown 两种 hook 输出。
+- Python 172 项通过（skipped=1）；托管 Edge harness 48 项通过；`deno check` 与 `node --check web/app.js` 通过；`web/` 与 `mediaforge/web/` 资源一致性校验通过。
+- Playwright 真实 UI 全链路审计通过（来源校验、模板库、条目转选题、研究方向分析/历史/下载、证据草稿、编辑保存、6 个 compose 动作、7 平台版本、微信 HTML/清单下载、日历/ICS、诊断、画像导入/AI 分析/保存/导出、分析导入/表现、集成卡片、备份、移动端），控制台错误与非预期 API 错误均为 0；MCP 测试在 `mcp>=2.4.1` 环境中通过。
+
 All notable changes to DSH MediaForge are documented here. This project is in early development; entries describe repository functionality, not a stable production release.
 
 ## 0.4.1 — 托管形态（Cloudflare Worker + Supabase Edge）全面对齐

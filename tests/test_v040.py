@@ -115,7 +115,7 @@ class MediaForgeV040Tests(unittest.TestCase):
     def test_health_reports_v040_capabilities(self):
         status, data = self.get_json("/api/health")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "0.4.1")
+        self.assertEqual(data["version"], "0.4.2")
         for capability in ("overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"):
             self.assertIn(capability, data["capabilities"])
 
@@ -275,6 +275,19 @@ class MediaForgeV040Tests(unittest.TestCase):
             status, data = self.post_json(f"/api/drafts/{draft['id']}/compose", {"action": "outline"})
             self.assertEqual(status, 200)
             self.assertIn("开头", data["result"])
+
+            # Legacy JSON-array hook responses must be normalized into Markdown that can be inserted into the draft.
+            FakeAIHandler.response_body = {"choices": [{"message": {"content": '["开头甲", "开头乙", "开头丙"]'}}]}
+            status, data = self.post_json(f"/api/drafts/{draft['id']}/compose", {"action": "hook"})
+            self.assertEqual(status, 200)
+            self.assertIn("### 开头方案 1", data["result"])
+            self.assertIn("开头甲", data["result"])
+            self.assertNotIn('["开头甲"', data["result"])
+
+            FakeAIHandler.response_body = {"choices": [{"message": {"content": "#### 直接 Markdown 开头\n\n正文"}}]}
+            status, data = self.post_json(f"/api/drafts/{draft['id']}/compose", {"action": "hook"})
+            self.assertEqual(status, 200)
+            self.assertEqual(data["result"], "#### 直接 Markdown 开头\n\n正文")
 
             status, data = self.post_json(f"/api/drafts/{draft['id']}/compose", {"action": "unknown"})
             self.assertEqual(status, 400)

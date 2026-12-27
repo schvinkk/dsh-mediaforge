@@ -852,7 +852,9 @@ class APIServerTests(unittest.TestCase):
         _, revisions = self.request_json(f"/api/drafts/{draft_id}/revisions")
         self.assertEqual(len(revisions["revisions"]), 1)
         with urlopen(self.base + f"/api/drafts/{draft_id}/export", timeout=3) as response:
-            self.assertIn("Updated body", response.read().decode())
+            exported_md = response.read().decode()
+            self.assertTrue(exported_md.startswith("# Edited title\n\n"), exported_md[:80])
+            self.assertIn("Updated body", exported_md)
 
 
     def test_normalized_creator_analytics_import_deduplicates_and_filters(self):

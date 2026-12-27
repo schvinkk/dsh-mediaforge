@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.4.1"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.4.2"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -282,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.4.1",
+                "ok": True, "name": "DSH MediaForge", "version": "0.4.2",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             })
@@ -607,7 +607,14 @@ class Handler(BaseHTTPRequestHandler):
                 if parse_qs(parsed.query).get("format", ["markdown"])[0] == "html":
                     body = render_wechat_html(draft["body_markdown"], draft["title"]).encode("utf-8")
                     return self._send(200, body, "text/html; charset=utf-8")
-                return self._send(200, draft["body_markdown"].encode("utf-8"), "text/markdown; charset=utf-8")
+                body_md = str(draft["body_markdown"] or "")
+                title = str(draft["title"] or "").strip()
+                first_line = next((line.strip() for line in body_md.splitlines() if line.strip()), "")
+                if title and first_line.lstrip("#").strip() != title:
+                    body_md = f"# {title}\n\n{body_md}"
+                return self._send(200, body_md.encode("utf-8"), "text/markdown; charset=utf-8", {
+                    "Content-Disposition": 'attachment; filename="mediaforge-draft-%s.md"' % draft_id,
+                })
             except ValueError:
                 return self._json(400, {"error": "Draft id must be an integer"})
         if path.startswith("/api/drafts/") and path.endswith("/revisions"):

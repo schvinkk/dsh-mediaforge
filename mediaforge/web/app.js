@@ -245,7 +245,7 @@ const message = (text, isError = false) => {
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(data.error || `HTTP ${response.status}`); error.status = response.status; error.data = data; throw error; }
+  if (!response.ok) { const raw = String(data.error || `HTTP ${response.status}`); const error = new Error(mfFriendlyError(raw)); error.rawMessage = raw; error.status = response.status; error.data = data; throw error; }
   return data;
 }
 function safeText(value) { return String(value ?? ""); }
@@ -594,15 +594,16 @@ function renderDraft(draft, noticeText) {
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
-      const response = await fetch(`/api/drafts/${draft.id}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
+      const result = await api(`/api/drafts/${draft.id}`, {
+        method: "PUT",
         body: JSON.stringify({ title: title.value, body_markdown: body.value })
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
       draft.title = result.draft.title; draft.body_markdown = result.draft.body_markdown;
-      note.textContent = result.notice;
-    } catch (error) { note.textContent = error.message; }
+      if (typeof mfCurrentDraft !== "undefined" && mfCurrentDraft && mfCurrentDraft.id === draft.id) mfCurrentDraft = draft;
+      note.textContent = result.notice || "草稿已保存。";
+      mfToast("草稿已保存，修订已记录");
+      loadDraftLibrary().catch(() => {});
+    } catch (error) { note.textContent = error.message; mfToast(error.message, true); }
     finally { save.disabled = false; }
   });
   variantButton.addEventListener("click", async () => {
@@ -620,7 +621,7 @@ function renderDraft(draft, noticeText) {
       checklist.download = `mediaforge-${select.value}-publishing-checklist.md`;
       checklist.textContent = "下载人工发布检查清单";
       output.replaceChildren(label, variant, variantNote, exportVariant, checklist);
-    } catch (error) { $("#topic-message").textContent = error.message; }
+    } catch (error) { note.textContent = error.message; mfToast(error.message, true); }
     finally { variantButton.disabled = false; }
   });
   const scheduleDraft = document.createElement("button");
@@ -1967,12 +1968,65 @@ async function mfCopy(text, okMsg = "已复制到剪贴板") {
 function mfIsViewActive(name) { return mfActiveView === name; }
 function mfFriendlyError(messageText) {
   const text = String(messageText || "");
-  if (/AI provider is not configured|not configured/i.test(text)) {
+  if (/AI provider is not configured/i.test(text)) {
     return "尚未配置 AI 模型：请在服务端环境变量中设置 MEDIAFORGE_AI_BASE_URL、MEDIAFORGE_AI_MODEL、MEDIAFORGE_AI_API_KEY，然后重启服务。";
   }
   if (/OPENAI_API_KEY|api key/i.test(text) && /missing|not set|invalid/i.test(text)) {
     return "AI 模型配置不可用：请检查 MEDIAFORGE_AI_BASE_URL、MEDIAFORGE_AI_MODEL、MEDIAFORGE_AI_API_KEY 配置。";
   }
+  const map = [
+    [/A source with this URL already exists/i, "这个订阅源地址已经添加过了。"],
+    [/Only the default HTTP or HTTPS port is allowed/i, "订阅源地址只支持默认端口（HTTP 80 或 HTTPS 443）。"],
+    [/Localhost feed URLs are blocked/i, "出于安全考虑，不能添加本机（localhost）订阅源地址，请填写公网可访问的 RSS/Atom 地址。"],
+    [/Private, loopback, link-local and reserved IPs are blocked/i, "出于安全考虑，不能添加内网、本机或保留 IP 的订阅源地址。"],
+    [/Source URL must be an absolute HTTP\(S\) URL/i, "订阅源地址必须是完整的 http:// 或 https:// 链接。"],
+    [/Source URL must not contain credentials/i, "订阅源地址不能包含用户名或密码。"],
+    [/Source URL contains an invalid port/i, "订阅源地址里的端口无效。"],
+    [/Source name is required/i, "请填写订阅源名称。"],
+    [/Source is disabled/i, "该订阅源已被停用，请先启用后再同步。"],
+    [/Import creator-owned articles before profile analysis|No imported creator articles are available for analysis/i, "请先在「创作者画像」中导入你自己的文章，再运行 AI 画像分析。"],
+    [/Article content must be text|Each article needs a title and non-empty content/i, "文章内容格式不正确：每篇文章都需要标题和正文。"],
+    [/Article source_url must be an absolute HTTP\(S\) URL without credentials|Source URLs must be credential-free HTTP\(S\) URLs/i, "文章链接必须是完整的 http:// 或 https:// 链接，且不能包含账号密码。"],
+    [/An article exceeds the 300,000 character limit|An import batch exceeds the 1,000,000 character limit/i, "文章内容过长，超出了单篇或单次导入的长度上限。"],
+    [/Request must be a JSON object/i, "请求格式不正确，请刷新页面后重试。"],
+    [/Provide at least a title or body/i, "请至少填写标题或正文后再诊断。"],
+    [/Title or body exceeds the review size limit/i, "标题或正文过长，超出了内容诊断的长度上限。"],
+    [/Unsupported platform/i, "暂不支持该平台。"],
+    [/start_date cannot be later than end_date/i, "开始日期不能晚于结束日期。"],
+    [/Dates must use YYYY-MM-DD/i, "日期格式应为 YYYY-MM-DD。"],
+    [/Unsupported calendar status/i, "不支持的内容日历状态。"],
+    [/Unsupported analytics platform/i, "不支持的数据分析平台。"],
+    [/Unsupported image content type|Only valid JPEG, PNG and WebP image files are accepted/i, "仅支持 JPEG、PNG、WebP 格式的图片。"],
+    [/Each image upload must be between 1 byte and 20 MiB|Each image must be between 1 byte and 20 MiB/i, "单张图片大小需在 20 MiB 以内。"],
+    [/Image upload body was incomplete/i, "图片上传不完整，请重试。"],
+    [/Every image must first be uploaded for this Douyin account/i, "请先上传图片，再发布抖音图文。"],
+    [/Choose 1–30 unique images uploaded for this Douyin account|Douyin image-text caption must contain 1–1000 characters/i, "抖音图文需要 1–30 张不重复图片，正文 1–1000 字。"],
+    [/This account has not granted the video\.create scope/i, "该账号未授予 video.create 权限，请重新授权并申请视频发布能力。"],
+    [/Configure MEDIAFORGE_TOKEN_ENCRYPTION_KEY|Account token encryption is not configured|Account token encryption is unavailable|Account token encryption is misconfigured/i, "账号令牌加密密钥未配置，暂时无法连接或操作平台账号。"],
+    [/Explicit publish confirmation is required|Explicit confirmation that the post is absent from Douyin is required/i, "需要先勾选明确的发布/状态确认，才能继续操作。"],
+    [/Publish request outcome is unknown/i, "发布请求结果未知，请先到平台后台核对状态，不要重复提交。"],
+    [/A valid idempotency key is required|Idempotency key was already used for different content/i, "发布请求已变化或重复，请刷新页面后重试。"],
+    [/AI base URL must be a clean origin\/path|AI endpoint must use HTTPS/i, "AI 接口地址配置不合规：请使用 HTTPS 且不要在地址里带账号、查询参数或片段。"],
+    [/Run and save AI evidence analysis for this topic before generating an evidence-assisted draft|Saved research analysis is unavailable for this topic/i, "请先在选题里运行并保存 AI 证据分析，再生成证据辅助草稿。"],
+    [/Draft not found/i, "草稿不存在或已被删除。"],
+    [/Topic not found/i, "选题不存在或已被删除。"],
+    [/Item not found/i, "文章条目不存在或已被删除。"],
+    [/Source not found/i, "订阅源不存在或已被删除。"],
+    [/Article not found/i, "文章不存在或已被删除。"],
+    [/Variant not found/i, "平台版本不存在或已被删除。"],
+    [/Calendar entry not found/i, "日历计划不存在或已被删除。"],
+    [/Research analysis not found/i, "研究分析记录不存在或已被删除。"],
+    [/Connected (WeChat Official )?[Aa]ccount not found/i, "已连接的账号不存在或已解除绑定。"],
+    [/WeChat Official Account not found/i, "微信公众号账号不存在或已解除绑定。"],
+    [/HTML export is currently available for WeChat variants only/i, "HTML 导出目前仅支持微信公众号平台版本。"],
+    [/Invalid OAuth provider/i, "不支持的授权平台。"],
+    [/action 支持 titles/i, "不支持的 AI 创作动作。"],
+    [/A saved WeChat draft media_id is required|The selected draft was not created by this connected MediaForge account/i, "请选择由当前账号在 MediaForge 中创建的公众号草稿。"],
+    [/Each article must be an object/i, "导入的文章数据格式不正确。"],
+    [/OAuth state is invalid, expired or already used/i, "授权状态已失效，请重新发起授权。"],
+    [/API endpoint not found|route_not_found/i, "接口不存在，请确认本地服务与控制台版本一致。"],
+  ];
+  for (const [re, replacement] of map) { if (replacement && re.test(text)) return replacement; }
   return text || "操作失败";
 }
 

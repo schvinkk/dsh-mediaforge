@@ -447,7 +447,7 @@ COMPOSE_PROMPTS = {
     "shorten": "请把下面的草稿精简到原文约 60% 的长度，保留核心观点、关键事实与来源链接，删除重复和空话。直接输出精简后的完整 Markdown 正文。",
     "expand": "请把下面的草稿扩写得更充实：补充解释、例子或过渡句，但不得编造新的事实、数据或引用。直接输出扩写后的完整 Markdown 正文。",
     "outline": "请把下面的草稿重排为清晰的大纲结构（使用二级/三级标题与要点列表），保留关键事实和来源链接。直接输出重排后的完整 Markdown 正文。",
-    "hook": "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。只输出 JSON 数组。",
+    "hook": "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。直接输出 Markdown，不要输出 JSON，每个版本用三级标题分隔。",
 }
 
 
@@ -472,6 +472,27 @@ def suggest_draft_titles(client: OpenAICompatibleClient, draft: dict, count: int
     return [str(x).strip()[:120] for x in data if str(x).strip()][:count]
 
 
+def _normalize_hook_output(raw: str) -> str:
+    """Convert legacy JSON-array hook responses into ready-to-insert Markdown."""
+    text = str(raw or "").strip()
+    fence = chr(96) * 3
+    candidate = text
+    if candidate.startswith(fence):
+        candidate = candidate.strip("`").strip()
+        if candidate[:4].lower() == "json":
+            candidate = candidate[4:].strip()
+    if candidate.startswith("["):
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, list):
+            items = [str(x).strip() for x in data if str(x).strip()]
+            if items:
+                return "\n\n".join(f"### 开头方案 {i + 1}\n\n{item}" for i, item in enumerate(items))
+    return text
+
+
 def compose_draft_text(client: OpenAICompatibleClient, draft: dict, action: str) -> str:
     action = (action or "").strip().lower()
     if action not in COMPOSE_PROMPTS:
@@ -479,4 +500,6 @@ def compose_draft_text(client: OpenAICompatibleClient, draft: dict, action: str)
     body = str(draft.get("body_markdown", ""))[:12000]
     raw = client.chat(COMPOSE_PROMPTS[action], f"标题：{draft.get('title', '')}\n\n{body}",
                       temperature=0.4, max_tokens=4500)
+    if action == "hook":
+        return _normalize_hook_output(raw)
     return raw.strip()

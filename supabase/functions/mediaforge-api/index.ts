@@ -106,7 +106,7 @@ const COMPOSE_PROMPTS: Record<string,string> = {
   shorten: "请把下面的草稿精简到原文约 60% 的长度，保留核心观点、关键事实与来源链接，删除重复和空话。直接输出精简后的完整 Markdown 正文。",
   expand: "请把下面的草稿扩写得更充实：补充解释、例子或过渡句，但不得编造新的事实、数据或引用。直接输出扩写后的完整 Markdown 正文。",
   outline: "请把下面的草稿重排为清晰的大纲结构（使用二级/三级标题与要点列表），保留关键事实和来源链接。直接输出重排后的完整 Markdown 正文。",
-  hook: "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。只输出 JSON 数组。"
+  hook: "请为下面的草稿写 3 个更有吸引力的开头段落（每个 80-150 字），分别采用：反常识切入、数据/事实切入、读者痛点切入。直接输出 Markdown，不要输出 JSON，每个版本用三级标题分隔。"
 };
 const TITLES_PROMPT = "你是资深新媒体标题编辑。根据提供的草稿内容，给出 {count} 个候选标题。\n要求：每个标题不超过 30 个汉字；覆盖不同角度（数字型/悬念型/干货型/共鸣型/对比型）；不夸大、不做标题党、不编造草稿中没有的事实。\n只输出 JSON 数组，例如 [\"标题一\", \"标题二\"]，不要输出其他文字。";
 
@@ -1096,6 +1096,23 @@ async function buildBackupHosted(accountId: number): Promise<any> {
     data
   };
 }
+function normalizeHookOutput(raw: string): string {
+  const text = String(raw || "").trim();
+  let candidate = text;
+  if (candidate.startsWith("```")) {
+    candidate = candidate.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
+  }
+  if (candidate.startsWith("[")) {
+    try {
+      const data = JSON.parse(candidate);
+      if (Array.isArray(data)) {
+        const items = data.map((x) => String(x || "").trim()).filter(Boolean);
+        if (items.length) return items.map((item, i) => `### 开头方案 ${i + 1}\n\n${item}`).join("\n\n");
+      }
+    } catch (_) { /* keep raw text */ }
+  }
+  return text;
+}
 async function composeDraftHosted(accountId: number, draftId: string, body: Record<string, any>, origin: string): Promise<Response> {
   const draft = await one("mf_drafts", accountId, draftId);
   if (!draft) return json({ error: "Draft not found" }, 404, origin);
@@ -1110,7 +1127,8 @@ async function composeDraftHosted(accountId: number, draftId: string, body: Reco
     }
     if (!(action in COMPOSE_PROMPTS)) return json({ error: "action 支持 titles / polish / shorten / expand / outline / hook" }, 400, origin);
     const result = await aiChat(COMPOSE_PROMPTS[action], "标题：" + title + "\n\n" + markdown.slice(0, 12000), { temperature: 0.4, max_tokens: 4500 });
-    return json({ action, result: String(result.content || "").trim(), notice: "AI 改写结果不会自动保存；请在编辑器中确认后再应用并保存修订。" }, 200, origin);
+    const rawResult = String(result.content || "").trim();
+    return json({ action, result: action === "hook" ? normalizeHookOutput(rawResult) : rawResult, notice: "AI 改写结果不会自动保存；请在编辑器中确认后再应用并保存修订。" }, 200, origin);
   } catch (error) {
     return json({ error: "AI 生成暂时不可用：" + String(error).slice(0, 180) }, 502, origin);
   }
@@ -1142,7 +1160,7 @@ async function handle(request: Request): Promise<Response>{
   if(route==="/api/health"&&request.method==="GET"){
     const vaultConfigured=await tokenVaultConfigured();
     const douyinConfigured=Boolean(Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_KEY")&&Deno.env.get("MEDIAFORGE_DOUYIN_CLIENT_SECRET")&&Deno.env.get("MEDIAFORGE_DOUYIN_REDIRECT_URI"));
-    return json({ok:true,name:"DSH MediaForge",version:"0.4.1",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured,capabilities:["rss_atom_ingestion","opml_import_export","supabase_persistence","creator_profile","creator_article_import","ai_profile_suggestions","rule_based_topics","topic_lifecycle","research_briefs","free_ai_gateway","platform_variants","wechat_html_export","draft_revisions","content_diagnostics","platform_integration_catalog","wechat_published_content_analytics","normalized_creator_analytics_import","manual_publishing_checklists","overview_dashboard","source_templates","item_to_topic","draft_compose","full_backup_export"]},vaultConfigured?200:503,origin);
+    return json({ok:true,name:"DSH MediaForge",version:"0.4.2",stage:"hosted",token_vault_configured:vaultConfigured,douyin_app_configured:douyinConfigured,capabilities:["rss_atom_ingestion","opml_import_export","supabase_persistence","creator_profile","creator_article_import","ai_profile_suggestions","rule_based_topics","topic_lifecycle","research_briefs","free_ai_gateway","platform_variants","wechat_html_export","draft_revisions","content_diagnostics","platform_integration_catalog","wechat_published_content_analytics","normalized_creator_analytics_import","manual_publishing_checklists","overview_dashboard","source_templates","item_to_topic","draft_compose","full_backup_export"]},vaultConfigured?200:503,origin);
   }
   const account=await authenticate(request).catch(()=>null);
   if(route==="/api/auth/status"&&request.method==="GET")return json({required:true,authenticated:Boolean(account)},200,origin);
@@ -1323,7 +1341,11 @@ async function handle(request: Request): Promise<Response>{
         if((url.searchParams.get("format")||"markdown")==="html"){
           return new Response(renderWechatHtml(String(draft.body_markdown||""),String(draft.title||"")),{headers:{"content-type":"text/html; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft-"+id+".html","cache-control":"no-store"}});
         }
-        return new Response(String(draft.body_markdown||""),{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft-"+id+".md","cache-control":"no-store"}});
+        let bodyMd=String(draft.body_markdown||"");
+        const draftTitle=String(draft.title||"").trim();
+        const firstLine=(bodyMd.split(/\r?\n/).find((line)=>line.trim())||"").trim();
+        if(draftTitle&&firstLine.replace(/^#+/,"").trim()!==draftTitle)bodyMd="# "+draftTitle+"\n\n"+bodyMd;
+        return new Response(bodyMd,{headers:{"content-type":"text/markdown; charset=utf-8","content-disposition":"attachment; filename=mediaforge-draft-"+id+".md","cache-control":"no-store"}});
       }
       if(route.startsWith("/api/draft-variants/")&&route.endsWith("/export")){
         const id=route.split("/")[3],variant=await one("mf_draft_variants",accountId,id);

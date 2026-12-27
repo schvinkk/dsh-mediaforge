@@ -59,7 +59,14 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
 - GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
 
-**0.4.1 托管形态对齐（以代码和测试为准）**：
+**0.4.2 全链路真实可用性修复（以代码和测试为准）**：
+
+- 中文界面错误统一转成中文提示（保留原始错误细节）；修复 AI 未配置等校验误伤其他错误文案。
+- 草稿保存按钮改走统一 API 客户端，保存后刷新草稿库并弹出 toast；平台版本生成失败在当前面板 + toast 明确提示。
+- 开头/钩子生成 prompt 改为直接输出 Markdown，并兼容旧版 JSON 数组响应归一化为「开头方案 N」；本地与 Edge 同步。
+- 草稿 Markdown 导出若正文首行不是标题则自动补 `# 标题`，本地下载带 `Content-Disposition`；本地与 Edge 同步。
+
+**0.4.1 托管形态对齐（历史版本）**：
 
 - **托管 Edge 与本地能力对齐**：网站托管版 `mediaforge-api` 补齐总览、22 个源模板、选题详情、条目录转化为选题、AI 草稿助手（标题/钩子/大纲/润色/精简/扩写）、近期排期、发布前检查清单（Markdown）、全库 JSON 备份、草稿与平台版本导出（Markdown / 微信公众号 HTML）等接口，并修复非法参数 500 与微信 HTML 转义问题。
 - **托管前端可用性**：修复 iframe 嵌入时账号密钥未注入 API 请求的问题；备份、研究简报、检查清单、微信 HTML 等下载链接统一走带鉴权的 Blob 下载；健康状态区分云端/本地。
@@ -76,7 +83,7 @@ DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标�
 - **内容日历月视图**：42 格月历、平台色点、点击日期回填表单。
 - **新增接口与 MCP 工具**：`/api/overview`、`/api/sources/templates`、`/api/calendar/upcoming`、`/api/topics/{id}`、`/api/items/{id}/topic`、`/api/drafts/{id}/compose`、`/api/backup`，以及 `get_overview` / `create_topic_from_item` / `compose_draft`。
 
-**尚未实现/待验收**：小红书、微博、知乎、百家号、今日头条的官方账号连接与自动发布；抖音视频发布、抖音数据分析与投稿状态回查；公众号远端历史草稿读取；平台账号权限、真实上传和真实发布的端到端测试（当前没有已连接社交账号，需配置抖音应用并使用获准测试账号）；更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、Skill 与 Web App 的双向工具调用、PyPI 正式上传尚待一次性配置 PyPI Trusted Publisher（GitHub Release `v0.4.0` / `v0.4.1` 已发布，PyPI 尚未发布）；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。独立本地 Python 服务仍是单用户模式；网站托管版使用主站账号凭据和服务端 account_id 隔离。
+**尚未实现/待验收**：小红书、微博、知乎、百家号、今日头条的官方账号连接与自动发布；抖音视频发布、抖音数据分析与投稿状态回查；公众号远端历史草稿读取；平台账号权限、真实上传和真实发布的端到端测试（当前没有已连接社交账号，需配置抖音应用并使用获准测试账号）；更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、Skill 与 Web App 的双向工具调用、PyPI 正式上传尚待一次性配置 PyPI Trusted Publisher（GitHub Release `v0.4.0` / `v0.4.1` / `v0.4.2` 已发布，PyPI 尚未发布）；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。独立本地 Python 服务仍是单用户模式；网站托管版使用主站账号凭据和服务端 account_id 隔离。
 
 ### 快速开始
 
@@ -95,7 +102,7 @@ python -m pip install .
 mediaforge
 ```
 
-当前源码版本为 0.4.1（托管形态全面对齐）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、尝试用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。PyPI 首次发布前，需按 [发布指南](docs/PUBLISHING.md) 完成一次 PyPI Trusted Publisher 配置；GitHub Release 不依赖 PyPI 配置，可独立完成。
+当前源码版本为 0.4.2（全链路真实可用性修复）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、尝试用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。PyPI 首次发布前，需按 [发布指南](docs/PUBLISHING.md) 完成一次 PyPI Trusted Publisher 配置；GitHub Release 不依赖 PyPI 配置，可独立完成。
 
 默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
 
