@@ -30,40 +30,127 @@
   const authGate = document.querySelector("#auth-gate");
   const sidebar = document.querySelector(".sidebar");
   const workspaceMain = document.querySelector("main");
-  const accountKey = siteAccountKey();
-  const authStatusResponse = await nativeFetch(mfPath("/api/auth/status"), {
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: accountKey ? { Authorization: "Bearer " + accountKey } : {}
-  }).catch(() => null);
-  const authStatus = authStatusResponse && authStatusResponse.ok
-    ? await authStatusResponse.json().catch(() => ({}))
-    : { required: true, authenticated: false };
-  if (authStatus.required && !authStatus.authenticated) {
-    if (sidebar) sidebar.hidden = true;
-    if (workspaceMain) workspaceMain.hidden = true;
-    if (authGate) authGate.hidden = false;
-    const feedback = document.querySelector("#auth-message");
-    if (feedback) feedback.textContent = accountKey
-      ? "主站登录凭据暂不可用，请返回主站重新登录后再打开工作台。"
-      : "请先登录「小K的小匣子」主站账号，再重新打开 MediaForge。";
-    const form = document.querySelector("#auth-form");
-    if (form) {
-      const notice = document.createElement("p");
-      notice.className = "auth-message";
-      notice.textContent = "MediaForge 使用主站账号身份，不设第二套工作台密码。";
-      form.replaceChildren(
-        Object.assign(document.createElement("span"), { className: "eyebrow", textContent: "MAIN SITE ACCOUNT" }),
-        Object.assign(document.createElement("h1"), { textContent: "请先登录主站" }),
-        notice,
-        Object.assign(document.createElement("a"), { href: "/", textContent: "返回小K的小匣子" })
-      );
-    }
-    return;
-  }
+  const EMBEDDED = window.parent !== window;
+  if (EMBEDDED) document.documentElement.classList.add("mf-embed");
+  const postToHost = (payload) => {
+    if (!EMBEDDED) return;
+    try { window.parent.postMessage(payload, location.origin); } catch (_) {}
+  };
+  const reportHostHeight = () => {
+    if (!EMBEDDED || !document.body) return;
+    const height = Math.max(
+      document.documentElement ? document.documentElement.scrollHeight : 0,
+      document.body ? document.body.scrollHeight : 0
+    );
+    if (height > 0) postToHost({ type: "mf-size", height });
+  };
+  let hostHeightFrame = 0;
+  const scheduleHostHeight = () => {
+    if (!EMBEDDED || hostHeightFrame) return;
+    hostHeightFrame = requestAnimationFrame(() => { hostHeightFrame = 0; reportHostHeight(); });
+  };
+  let hostAccountKey = "";
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin) return;
+    const data = event.data || {};
+    if (data.type === "xkb-account-key") hostAccountKey = typeof data.key === "string" ? data.key : "";
+  });
+  const currentAccountKey = () => siteAccountKey() || hostAccountKey;
   const lockButton = document.querySelector("#lock-workspace");
   if (lockButton) lockButton.hidden = true;
-
+  const applyHostAuthMode = (visible) => {
+    document.title = "小K自媒体工坊 · 创作者工作台";
+    if (sidebar) sidebar.hidden = !visible;
+    if (workspaceMain) workspaceMain.hidden = !visible;
+    if (authGate) authGate.hidden = true;
+    if (visible && EMBEDDED) {
+      reportHostHeight();
+      if ("ResizeObserver" in window && document.body) new ResizeObserver(scheduleHostHeight).observe(document.body);
+      if ("MutationObserver" in window && document.body) {
+        new MutationObserver(scheduleHostHeight).observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
+    }
+  };
+  if (EMBEDDED) {
+    window.addEventListener("load", scheduleHostHeight);
+    window.addEventListener("resize", scheduleHostHeight);
+    document.addEventListener("click", scheduleHostHeight, true);
+    applyHostAuthMode(false);
+    postToHost({ type: "seam-ready" });
+  }
+  let hostAuthenticated = !EMBEDDED;
+  const keyFromHost = () => {
+    if (!EMBEDDED) return Promise.resolve(false);
+    if (hostAccountKey) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { window.removeEventListener("message", onKey); resolve(!!hostAccountKey); }, 2500);
+      function onKey(event) {
+        if (event.origin !== location.origin) return;
+        const data = event.data || {};
+        if (data.type !== "xkb-account-key") return;
+        clearTimeout(timer);
+        window.removeEventListener("message", onKey);
+        hostAccountKey = typeof data.key === "string" ? data.key : "";
+        resolve(!!hostAccountKey);
+      }
+      window.addEventListener("message", onKey);
+      postToHost({ type: "seam-ready" });
+    });
+  };
+  postToHost({ type: "seam-ready" });
+  const checkHostAuth = async () => {
+    const accountKey = currentAccountKey();
+    const response = await nativeFetch(mfPath("/api/auth/status"), {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: accountKey ? { Authorization: "Bearer " + accountKey } : {}
+    }).catch(() => null);
+    const status = response && response.ok ? await response.json().catch(() => ({})) : { required: true, authenticated: false };
+    return status.required ? !!status.authenticated : true;
+  };
+  if (EMBEDDED) {
+    let ok = await keyFromHost();
+    if (!ok) ok = await checkHostAuth();
+    hostAuthenticated = ok;
+    if (!ok) {
+      postToHost({ type: "mf-auth", authenticated: false });
+      applyHostAuthMode(false);
+      return;
+    }
+    window.__mfHostAuth = true;
+    const key = currentAccountKey();
+    if (key) {
+      try { localStorage.setItem("xz_acct", JSON.stringify({ key })); } catch (_) {}
+    }
+    applyHostAuthMode(true);
+    postToHost({ type: "mf-auth", authenticated: true });
+    reportHostHeight();
+  } else {
+    const ok = await checkHostAuth();
+    if (!ok) {
+      if (sidebar) sidebar.hidden = true;
+      if (workspaceMain) workspaceMain.hidden = true;
+      if (authGate) authGate.hidden = false;
+      const feedback = document.querySelector("#auth-message");
+      const accountKey = currentAccountKey();
+      if (feedback) feedback.textContent = accountKey
+        ? "主站登录凭据暂不可用，请返回主站重新登录后再打开工作台。"
+        : "请先登录「小K的小匣子」主站账号，再重新打开 MediaForge。";
+      const form = document.querySelector("#auth-form");
+      if (form) {
+        const notice = document.createElement("p");
+        notice.className = "auth-message";
+        notice.textContent = "MediaForge 使用主站账号身份，不设第二套工作台密码。";
+        form.replaceChildren(
+          Object.assign(document.createElement("span"), { className: "eyebrow", textContent: "MAIN SITE ACCOUNT" }),
+          Object.assign(document.createElement("h1"), { textContent: "请先登录主站" }),
+          notice,
+          Object.assign(document.createElement("a"), { href: "/", textContent: "返回小K的小匣子" })
+        );
+      }
+      return;
+    }
+  }
   const rewriteApiLinks = (root) => {
     if (!MF_BASE || !root) return;
     if (root.nodeType === 1 && root.matches && root.matches('a[href^="/api/"]')) {
