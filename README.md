@@ -7,6 +7,18 @@
 
 **Status: early development / creator workflow MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
 
+![DSH MediaForge 横幅](docs/assets/banner.png)
+
+### 界面实拍
+
+| 总览 · 热点 → 选题 → 创作 → 排版 → 复盘 | 热点雷达 · 22 个公开源模板 |
+| --- | --- |
+| ![总览](docs/assets/overview.png) | ![热点雷达](docs/assets/radar.png) |
+| **AI 创作 · 草稿与写作助手** | **核心闭环** |
+| ![AI 创作](docs/assets/editor.png) | 热点发现 → 账号画像 → 选题研究 → AI 创作 → 多平台排版 → 内容日历 → 内容诊断 → 发布复盘 |
+
+<sub>真实运行界面截图（v0.4.2 本地服务，品牌名「小K自媒体工坊 · 创作者情报工作台」）。</sub>
+
 ## 中文
 
 ### 项目是什么
