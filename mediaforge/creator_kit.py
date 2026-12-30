@@ -239,7 +239,9 @@ def _section_number(index: int) -> str:
 
 def _titles(idea: str, goal: str, material: list[str]) -> list[str]:
     short = _title_subject(idea)
-    count = max(3, min(6, len(material) + 2)) if material else 3
+    # Keep the promised number of methods honest: it should match the number
+    # of concrete material points the reader will actually find in the draft.
+    count = max(3, min(6, len(material))) if material else 3
     templates = GOAL_TITLES[goal]
     raw = [idea] + [template.format(short=short, n=count) for template in templates]
     result: list[str] = []
@@ -258,9 +260,10 @@ def _hooks(idea: str, material: list[str]) -> list[str]:
     raw = []
     if material:
         raw.append(material[0])
+    lead_idea = str(idea or "").strip().rstrip("？?！!。，,；;：: ")
     raw.extend([
         f"关于「{short}」，这篇把能落地的做法一次讲清楚。",
-        f"你是不是也遇到过：{idea}？",
+        f"你是不是也遇到过：{lead_idea}？",
         f"不绕弯子，直接说{short}最关键的几步。",
     ])
     result: list[str] = []

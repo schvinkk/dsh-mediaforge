@@ -407,4 +407,4 @@ Omit `format` or use `format=markdown` for the original Markdown response.
 - `POST /api/drafts/{id}/variants` with `mode: "local"` powers 「本地规则适配」.
 - `GET /api/publishing/checklist?format=json` powers the 发布助手 panel.
 - `POST /api/quick-create`, `GET /api/drafts/{id}/visuals`, `GET /api/drafts/{id}/asset-pack` and `POST /api/drafts/{id}/variants/bulk` power the v0.6.0 「快速创作」/「多平台排版」 workflow. Quick Create and the visual asset pack are implemented in the local Python service; the hosted Supabase Edge Function keeps the v0.5.x API surface and does not expose these local-only v0.6.0 routes yet.
-- Health version reports `0.6.0` on both local service and hosted Edge Function.
+- Health version reports `0.6.1` on both local service and hosted Edge Function (v0.6.0 introduced ContentKit; v0.6.1 is a content-quality patch).

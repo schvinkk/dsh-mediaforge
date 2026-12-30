@@ -104,7 +104,7 @@ class HostedEdgeStaticParityTests(unittest.TestCase):
             'route.startsWith("/api/draft-variants/")&&route.endsWith("/export")',
             'buildChecklistMarkdown(platform)',
             'renderWechatHtml(',
-            'version:"0.6.0"',
+            'version:"0.6.1"',
         ):
             self.assertIn(needle, edge)
         self.assertNotIn('if(route==="/api/items")return json({items:[],count:0}', edge)

@@ -265,7 +265,7 @@ function check(name, condition, detail = "") {
 {
   const res = await call("GET", "/api/health", { token: null });
   const data = await readJson(res);
-  check("health ok", res.status === 200 && data.ok === true && data.version === "0.6.0" && Array.isArray(data.capabilities) && data.capabilities.includes("overview_dashboard"), JSON.stringify(data));
+  check("health ok", res.status === 200 && data.ok === true && data.version === "0.6.1" && Array.isArray(data.capabilities) && data.capabilities.includes("overview_dashboard"), JSON.stringify(data));
   const unauth = await call("GET", "/api/overview", { token: null });
   check("unauthenticated rejected", unauth.status === 401);
   const overview = await call("GET", "/api/overview");

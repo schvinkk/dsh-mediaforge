@@ -7,7 +7,7 @@
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
-**当前版本：`v0.6.0` · 创作者编辑部 + 快速创作 ContentKit**  
+**当前版本：`v0.6.1` · 创作者编辑部 + 快速创作 ContentKit**  
 一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
 
 ### 界面实拍（v0.6.0 · 演示数据）
@@ -203,7 +203,7 @@ dsh-mediaforge/
 
 AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
 
-**Status**: `v0.6.0`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status**: `v0.6.1`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

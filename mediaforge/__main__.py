@@ -282,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.6.0"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.6.1"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -292,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.6.0",
+                "ok": True, "name": "DSH MediaForge", "version": "0.6.1",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             })
