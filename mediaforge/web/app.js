@@ -523,10 +523,10 @@ async function loadCalendar() {
 }
 async function loadDashboard() {
   const data = await api("/api/dashboard/summary");
-  $("#source-count").textContent = data.sources_enabled;
-  $("#item-total").textContent = data.items_total;
-  $("#article-total").textContent = data.articles_imported;
-  $("#draft-total").textContent = data.drafts_saved;
+  for (const [selector, value] of [["#source-count", data.sources_enabled], ["#item-total", data.items_total], ["#article-total", data.articles_imported], ["#draft-total", data.drafts_saved]]) {
+    const el = $(selector);
+    if (el) el.textContent = value;
+  }
 }
 async function loadSources() {
   const data = await api("/api/sources");
@@ -589,7 +589,8 @@ function renderDraft(draft, noticeText) {
   for (const profile of platformProfiles) {
     const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.label; select.append(option);
   }
-  const variantButton = document.createElement("button"); variantButton.type = "button"; variantButton.textContent = "生成平台版本";
+  const variantButton = document.createElement("button"); variantButton.type = "button"; variantButton.textContent = "生成平台版本（AI）";
+  const localVariantButton = document.createElement("button"); localVariantButton.type = "button"; localVariantButton.className = "ghost-btn"; localVariantButton.textContent = "本地适配（免 AI）"; localVariantButton.title = "按平台结构规则自动重组你的草稿，不需要配置模型";
   const output = document.createElement("div"); output.className = "variant-output";
   save.addEventListener("click", async () => {
     save.disabled = true;
@@ -606,13 +607,16 @@ function renderDraft(draft, noticeText) {
     } catch (error) { note.textContent = error.message; mfToast(error.message, true); }
     finally { save.disabled = false; }
   });
-  variantButton.addEventListener("click", async () => {
-    variantButton.disabled = true;
+  const runVariant = async (mode, trigger) => {
+    trigger.disabled = true;
     try {
+      const payload = { platform: select.value };
+      if (mode === "local") payload.mode = "local";
       const result = await api(`/api/drafts/${draft.id}/variants`, {
-        method: "POST", body: JSON.stringify({ platform: select.value })
+        method: "POST", body: JSON.stringify(payload)
       });
-      const label = document.createElement("b"); label.textContent = `平台版本 · ${select.options[select.selectedIndex].text}`;
+      const platformLabel = select.options[select.selectedIndex]?.text || select.value;
+      const label = document.createElement("b"); label.textContent = `${mode === "local" ? "本地适配版本" : "平台版本"} · ${platformLabel}`;
       const variant = document.createElement("pre"); variant.textContent = result.variant.body_markdown;
       const variantNote = document.createElement("small"); variantNote.textContent = result.notice;
       const exportVariant = document.createElement("a"); exportVariant.href = `/api/draft-variants/${result.variant.id}/export`; exportVariant.download = `mediaforge-${select.value}-${draft.id}.md`; exportVariant.textContent = "下载平台版本 Markdown";
@@ -621,9 +625,12 @@ function renderDraft(draft, noticeText) {
       checklist.download = `mediaforge-${select.value}-publishing-checklist.md`;
       checklist.textContent = "下载人工发布检查清单";
       output.replaceChildren(label, variant, variantNote, exportVariant, checklist);
-    } catch (error) { note.textContent = error.message; mfToast(error.message, true); }
-    finally { variantButton.disabled = false; }
-  });
+      mfToast(result.notice || "平台版本已生成");
+    } catch (error) { note.textContent = mfFriendlyError(error.message); mfToast(mfFriendlyError(error.message), true); }
+    finally { trigger.disabled = false; }
+  };
+  variantButton.addEventListener("click", () => runVariant("ai", variantButton));
+  localVariantButton.addEventListener("click", () => runVariant("local", localVariantButton));
   const scheduleDraft = document.createElement("button");
   scheduleDraft.type = "button";
   scheduleDraft.textContent = "安排草稿发布";
@@ -635,7 +642,7 @@ function renderDraft(draft, noticeText) {
     $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
     $("#calendar-scheduled-at").focus();
   });
-  controls.append(save, download, select, variantButton, scheduleDraft);
+  controls.append(save, download, select, variantButton, localVariantButton, scheduleDraft);
   if (draft.research_analysis_id) {
     const researchProvenance = document.createElement("a");
     researchProvenance.href = `/api/research-analyses/${draft.research_analysis_id}/export.md`;
@@ -651,8 +658,12 @@ async function loadAIStatus() {
   try { data = await api("/api/ai/status"); } catch (_) {}
   const el = $("#ai-status");
   if (el) {
-    if (data.configured) el.textContent = "已配置 · " + safeText(data.model);
-    else el.textContent = "未配置模型";
+    if (data.configured) {
+      const sourceLabel = data.source === "local_settings" ? "本机配置" : data.source === "environment" ? "环境变量" : "";
+      el.textContent = "已连接 · " + safeText(data.model) + (sourceLabel ? `（${sourceLabel}）` : "");
+    } else {
+      el.textContent = "未连接模型 · 可用本地写作";
+    }
     if (data.error) el.title = data.error;
   }
   const banner = $("#ai-setup-banner");
@@ -670,18 +681,37 @@ async function loadProfile() {
 async function loadTopics() {
   const statusFilter = $("#topic-filter")?.value || "";
   const data = await api("/api/topics" + (statusFilter ? "?status=" + encodeURIComponent(statusFilter) : "")); const list = $("#topic-list");
-  if (!data.topics.length) { list.innerHTML = '<span class="muted">暂无选题。先采集内容并保存账号画像。</span>'; return; }
+  if (!data.topics.length) { list.innerHTML = '<span class="muted">暂无选题。先去「热点雷达」同步内容、在「我的赛道」填好画像，再点「生成选题候选」。</span>'; return; }
   list.replaceChildren(...data.topics.map(topic => {
     const row = document.createElement("article"); row.className = "topic-row";
-    const heading = document.createElement("div");
+    const statusLabels = { suggested: "待处理", saved: "已收藏", in_progress: "创作中", done: "已完成", dismissed: "已忽略" };
+    const status = document.createElement("small"); status.className = "topic-status"; status.textContent = statusLabels[topic.status] || topic.status;
+    const top = document.createElement("div"); top.className = "topic-top";
     const title = document.createElement("b"); title.textContent = safeText(topic.title);
     const score = document.createElement("span"); score.className = "topic-score"; score.textContent = `规则分 ${topic.score}/100`;
-    heading.append(title, score);
+    top.append(title, status, score);
     const angle = document.createElement("p"); angle.textContent = safeText(topic.suggested_angle);
     const why = document.createElement("small"); why.textContent = safeText(topic.rationale);
     const source = document.createElement("a"); source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源";
     const brief = document.createElement("a"); brief.href = `/api/topics/${topic.id}/brief?format=markdown`; brief.download = `mediaforge-topic-${topic.id}-brief.md`; brief.textContent = "导出研究简报";
-    const draftButton = document.createElement("button"); draftButton.type = "button"; draftButton.textContent = "生成 AI 草稿";
+    const outlineButton = document.createElement("button");
+    outlineButton.type = "button";
+    outlineButton.className = "primary-btn";
+    outlineButton.textContent = "先写本地提纲（免 AI）";
+    outlineButton.title = "不用配置模型，按选题来源和你的账号画像生成一份可编辑的写作提纲";
+    outlineButton.addEventListener("click", async () => {
+      outlineButton.disabled = true;
+      try {
+        const result = await api(`/api/topics/${topic.id}/outline`, { method: "POST", body: JSON.stringify({}) });
+        await loadPlatforms();
+        renderDraft(result.draft, result.notice || "已生成本地提纲，并保存为可编辑草稿。");
+        $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
+        mfToast("本地提纲已保存为草稿，可以开始补充内容");
+      } catch (error) { $("#topic-message").textContent = mfFriendlyError(error.message); }
+      finally { outlineButton.disabled = false; }
+    });
+    const draftButton = document.createElement("button"); draftButton.type = "button"; draftButton.className = "ghost-btn"; draftButton.textContent = "AI 写稿";
+    draftButton.title = "连接 AI 模型后，一键生成完整草稿初稿";
     draftButton.addEventListener("click", async () => {
       draftButton.disabled = true;
       try {
@@ -689,7 +719,7 @@ async function loadTopics() {
         await loadPlatforms();
         renderDraft(result.draft, result.notice);
         $("#editor").scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (error) { $("#topic-message").textContent = error.message; }
+      } catch (error) { $("#topic-message").textContent = mfFriendlyError(error.message); }
       finally { draftButton.disabled = false; }
     });
     const evidenceDraftButton = document.createElement("button");
@@ -713,8 +743,6 @@ async function loadTopics() {
         $("#topic-message").textContent = error.message;
       } finally { evidenceDraftButton.disabled = false; }
     });
-    const statusLabels = { suggested: "待处理", saved: "已收藏", in_progress: "创作中", done: "已完成", dismissed: "已忽略" };
-    const status = document.createElement("small"); status.className = "topic-status"; status.textContent = statusLabels[topic.status] || topic.status;
     const actions = document.createElement("div"); actions.className = "topic-actions";
     for (const [value, label] of [["saved", "收藏"], ["in_progress", "开始创作"], ["done", "完成"], ["dismissed", "忽略"]]) {
       const action = document.createElement("button"); action.type = "button"; action.textContent = label;
@@ -860,7 +888,21 @@ async function loadTopics() {
       $("#calendar").scrollIntoView({ behavior: "smooth", block: "start" });
       $("#calendar-scheduled-at").focus();
     });
-    row.append(heading, status, angle, why, source, brief, draftButton, evidenceDraftButton, researchButton, researchOutput, researchHistoryButton, researchHistory, scheduleButton, actions); return row;
+    const moreToggle = document.createElement("button");
+    moreToggle.type = "button";
+    moreToggle.className = "link-btn topic-more-toggle";
+    moreToggle.textContent = "更多操作 ▾";
+    moreToggle.setAttribute("aria-expanded", "false");
+    const primary = document.createElement("div"); primary.className = "topic-primary";
+    primary.append(outlineButton, draftButton, moreToggle);
+    const more = document.createElement("div"); more.className = "topic-more"; more.hidden = true;
+    more.append(source, brief, evidenceDraftButton, researchButton, researchHistoryButton, scheduleButton, actions);
+    moreToggle.addEventListener("click", () => {
+      more.hidden = !more.hidden;
+      moreToggle.textContent = more.hidden ? "更多操作 ▾" : "收起操作 ▴";
+      moreToggle.setAttribute("aria-expanded", String(!more.hidden));
+    });
+    row.append(top, angle, why, primary, more, researchOutput, researchHistory); return row;
   }));
 }
 async function loadArticleAnalysis() {
@@ -1418,17 +1460,15 @@ $("#import-articles")?.addEventListener("click", async event => {
   finally { button.disabled = false; }
 });
 $("#profile-form")?.addEventListener("submit", async event => {
-  event.preventDefault(); const button = event.submitter; button.disabled = true;
-  const split = value => value.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean);
+  event.preventDefault(); const button = event.submitter || event.currentTarget.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
   try {
-    await api("/api/profile", { method: "PUT", body: JSON.stringify({
-      niche: $("#profile-niche").value, audience: $("#profile-audience").value,
-      tone: $("#profile-tone").value, keywords: split($("#profile-keywords").value),
-      excluded_keywords: split($("#profile-excluded").value)
-    }) });
-    $("#profile-message").textContent = "账号画像已保存。"; await loadTopics();
-  } catch (error) { $("#profile-message").textContent = error.message; }
-  finally { button.disabled = false; }
+    await api("/api/profile", { method: "PUT", body: JSON.stringify(mfCurrentProfilePayload()) });
+    const msg = $("#profile-message");
+    if (msg) { msg.textContent = "账号画像已保存，选题评分与平台适配会参考这些信息。"; msg.classList.remove("is-error"); }
+    await Promise.all([loadTopics().catch(() => {}), loadOverview().catch(() => {})]);
+  } catch (error) { const msg = $("#profile-message"); if (msg) { msg.textContent = mfFriendlyError(error.message); msg.classList.add("is-error"); } }
+  finally { if (button) button.disabled = false; }
 });
 $("#topic-filter")?.addEventListener("change", () => loadTopics().catch(error => { $("#topic-message").textContent = error.message; }));
 $("#item-search-form")?.addEventListener("submit", async event => {
@@ -1919,16 +1959,16 @@ api("/api/health").then(data => {
    ========================================================================== */
 
 const MF_VIEW_META = {
-  overview: { eyebrow: "OVERVIEW", title: "总览", sub: "一屏掌握来源、内容、选题与排期动态。" },
-  radar: { eyebrow: "DISCOVERY", title: "热点雷达", sub: "公开 RSS / Atom 多源采集、搜索与一键转选题。" },
-  profile: { eyebrow: "AUDIENCE", title: "账号画像", sub: "先让系统理解你的赛道，再判断什么值得写。" },
-  topics: { eyebrow: "INTELLIGENCE", title: "选题研究", sub: "热度评分与 AI 证据分析，判断什么值得写。" },
-  editor: { eyebrow: "CREATION", title: "AI 创作", sub: "草稿库、标题建议、润色扩写与多版本修订。" },
-  format: { eyebrow: "FORMATTING", title: "多平台排版", sub: "一份内容，七种平台表达。" },
+  overview: { eyebrow: "OVERVIEW", title: "总览", sub: "今天从哪一篇开始？先看赛道、排期和待办。" },
+  radar: { eyebrow: "DISCOVERY", title: "热点雷达", sub: "按赛道选几个公开来源，把今天的热点收进来。" },
+  profile: { eyebrow: "AUDIENCE", title: "我的赛道", sub: "告诉我们你想为谁写什么，30 秒建好账号画像。" },
+  topics: { eyebrow: "INTELLIGENCE", title: "选题库", sub: "看看今天什么值得写，再决定从哪一篇开始。" },
+  editor: { eyebrow: "CREATION", title: "写稿台", sub: "编辑、打磨你的草稿；AI 是可选的加速器。" },
+  format: { eyebrow: "FORMATTING", title: "多平台排版", sub: "一份核心内容，七种平台表达。" },
   calendar: { eyebrow: "PLANNING", title: "内容日历", sub: "月历排期与计划清单，选题或草稿一键入历。" },
   review: { eyebrow: "EDITORIAL QUALITY", title: "内容诊断", sub: "夸大表达、结构、来源核验与可读性检查。" },
-  publish: { eyebrow: "PUBLISHING & ANALYTICS", title: "发布与复盘", sub: "官方接口连接、发布跟踪与跨平台数据归档。" },
-  settings: { eyebrow: "SETTINGS", title: "设置", sub: "服务与模型状态、数据备份与使用技巧。" },
+  publish: { eyebrow: "PUBLISHING & ANALYTICS", title: "发布与复盘", sub: "复制、导出、打开创作中心，再记录发布与复盘。" },
+  settings: { eyebrow: "SETTINGS", title: "设置", sub: "连接你的 AI 模型（可选）、查看服务状态与备份数据。" },
 };
 let mfActiveView = "";
 
@@ -2053,9 +2093,13 @@ function mfActivateView(name, options = {}) {
   if (!options.silent) { try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (_) { window.scrollTo(0, 0); } }
   if (name === "overview") loadOverview().catch(() => {});
   if (name === "radar") ensureTemplateLibrary();
+  if (name === "profile") { loadProfile().catch(() => {}); loadArticleAnalysis().catch(() => {}); }
+  if (name === "topics") loadTopics().catch(() => {});
   if (name === "editor") loadDraftLibrary().catch(() => {});
   if (name === "format") loadFormatWorkspace().catch(() => {});
   if (name === "calendar") renderCalendarBoard().catch(() => {});
+  if (name === "review") mfPopulateReviewDrafts().catch(() => {});
+  if (name === "publish") mfInitPublishAssistant().catch(() => {});
   if (name === "settings") loadSettings().catch(() => {});
   return name;
 }
@@ -2077,7 +2121,7 @@ document.addEventListener("click", (event) => {
 });
 window.addEventListener("hashchange", () => {
   const name = String(location.hash || "").replace(/^#/, "").split("?")[0];
-  if (MF_VIEW_META[name] && name !== mfActiveView) mfActivateView(name, { silent: true });
+  if (MF_VIEW_META[name] && name !== mfActiveView) mfActivateView(name, { silent: false });
 });
 
 /* --------------------------------------------------------------------------
@@ -2128,11 +2172,10 @@ function renderOnboarding(data, aiStatus, profileData) {
   const profile = profileData?.profile || {};
   const topics = Object.values(data.topics_by_status || {}).reduce((a, b) => a + (Number(b) || 0), 0);
   const steps = [
-    { key: "ai", done: Boolean(aiStatus?.configured), title: "配置 AI 模型", note: aiStatus?.configured ? `已连接：${safeText(aiStatus.model || "模型")}` : "可选；配置后可用 AI 写作（点击查看方法）", goto: "settings" },
-    { key: "sources", done: Number(data.sources_total || 0) > 0, title: "添加热点来源", note: Number(data.sources_total || 0) > 0 ? `已添加 ${data.sources_total} 个来源` : "在模板库一键订阅，或添加自己的 RSS", goto: "radar" },
-    { key: "profile", done: Boolean(String(profile.niche || "").trim()), title: "填写账号画像", note: String(profile.niche || "").trim() ? `赛道：${safeText(String(profile.niche).slice(0, 18))}` : "告诉系统你的赛道和目标读者", goto: "profile" },
-    { key: "topics", done: topics > 0, title: "生成第一批选题", note: topics > 0 ? `已有 ${topics} 个选题候选` : "采集内容后一键生成带热度评分的选题", goto: "topics" },
-    { key: "drafts", done: Number(data.drafts_saved || 0) > 0, title: "写出第一篇草稿", note: Number(data.drafts_saved || 0) > 0 ? `已保存 ${data.drafts_saved} 篇草稿` : "从选题一键生成 AI 草稿并打磨", goto: "editor" },
+    { key: "profile", done: Boolean(String(profile.niche || "").trim()), title: "选定你的赛道", note: String(profile.niche || "").trim() ? `赛道：${safeText(String(profile.niche).slice(0, 20))}` : "点一个方向，自动填好画像（约 30 秒）", goto: "profile" },
+    { key: "sources", done: Number(data.sources_total || 0) > 0, title: "订阅热点来源", note: Number(data.sources_total || 0) > 0 ? `已添加 ${data.sources_total} 个来源` : "按分类一键订阅 2–3 组公开来源", goto: "radar" },
+    { key: "topics", done: topics > 0, title: "生成第一批选题", note: topics > 0 ? `已有 ${topics} 个选题候选` : "采集内容后一键生成带评分的选题", goto: "topics" },
+    { key: "drafts", done: Number(data.drafts_saved || 0) > 0, title: "保存第一篇草稿", note: Number(data.drafts_saved || 0) > 0 ? `已保存 ${data.drafts_saved} 篇草稿` : "用「本地提纲（免 AI）」就能起稿", goto: "editor" },
   ];
   const doneCount = steps.filter(step => step.done).length;
   panel.hidden = doneCount === steps.length;
@@ -2152,6 +2195,7 @@ async function loadOverview() {
   let aiStatus = null, profileData = null;
   try { [aiStatus, profileData] = await Promise.all([api("/api/ai/status"), api("/api/profile")]); } catch (_) {}
   renderOnboarding(data, aiStatus, profileData);
+  mfRenderOverviewStudio(data, aiStatus, profileData);
   const byStatus = data.topics_by_status || {};
   const topicTotal = Object.values(byStatus).reduce((a, b) => a + (Number(b) || 0), 0);
   const topicPending = (byStatus.suggested || 0) + (byStatus.saved || 0) + (byStatus.in_progress || 0);
@@ -2161,7 +2205,7 @@ async function loadOverview() {
     const kpis = [
       ["选题候选", topicTotal, `待处理 ${topicPending} 个`, "topics"],
       ["平台版本", data.variants_total || 0, "已生成多平台文案", "format"],
-      ["证据分析", data.research_analyses_total || 0, "AI 研究分析记录", "topics"],
+      ["证据分析", data.research_analyses_total || 0, "研究分析记录", "topics"],
       ["待发布排期", data.calendar_pending || 0, "计划中 / 准备完成", "calendar"],
       ["启用来源", `${data.sources_enabled ?? 0}/${data.sources_total ?? 0}`, "公开 RSS / Atom", "radar"],
     ];
@@ -2183,7 +2227,7 @@ async function loadOverview() {
     const steps = [
       ["01", "热点采集", "已采集内容条目", data.items_total ?? 0, "radar"],
       ["02", "选题候选", "规则引擎生成的候选", topicTotal, "topics"],
-      ["03", "AI 草稿", "已保存的可编辑草稿", data.drafts_saved ?? 0, "editor"],
+      ["03", "可编辑草稿", "已保存的草稿", data.drafts_saved ?? 0, "editor"],
       ["04", "平台版本", "多平台排版产物", data.variants_total ?? 0, "format"],
       ["05", "内容排期", "待发布 / 准备完成", data.calendar_pending ?? 0, "calendar"],
     ];
@@ -2215,7 +2259,7 @@ async function loadOverview() {
   const topicBox = $("#ov-topics");
   if (topicBox) {
     const rows = data.recent_topics || [];
-    if (!rows.length) topicBox.replaceChildren(mfEl("span", "muted", "暂无选题。去「选题研究」点击生成选题。"));
+    if (!rows.length) topicBox.replaceChildren(mfEl("span", "muted", "暂无选题。去「选题库」点击生成选题。"));
     else topicBox.replaceChildren(...rows.map(topic => {
       const item = document.createElement("button");
       item.type = "button"; item.className = "mini-item";
@@ -2264,47 +2308,137 @@ async function loadOverview() {
    2. 热点雷达：来源模板库 + 条目分页/筛选/转选题
    -------------------------------------------------------------------------- */
 let mfTemplatesLoaded = false;
-async function ensureTemplateLibrary() {
-  const box = $("#template-list");
-  if (!box || mfTemplatesLoaded) return;
+let mfTemplateData = null;
+let mfTemplateFilter = "all";
+const mfTemplateSourceUrls = new Set();
+
+function mfTemplateSubscribed(tpl) {
+  return mfTemplateSourceUrls.has(String(tpl.url || "").trim());
+}
+
+async function mfRefreshTemplateSourceState() {
   try {
-    const data = await api("/api/sources/templates");
+    const data = await api("/api/sources");
+    mfTemplateSourceUrls.clear();
+    for (const source of (data.sources || [])) mfTemplateSourceUrls.add(String(source.url || "").trim());
+  } catch (_) { /* 保留现有状态 */ }
+}
+
+async function mfSubscribeTemplate(tpl, button, card) {
+  if (button) button.disabled = true;
+  try {
+    await api("/api/sources", { method: "POST", body: JSON.stringify({ name: tpl.name, url: tpl.url }) });
+    mfTemplateSourceUrls.add(String(tpl.url || "").trim());
+    if (card) card.classList.add("is-subscribed");
+    if (button) { button.textContent = "已订阅 ✓"; button.disabled = true; }
+    mfToast(`已订阅：${tpl.name}，点「同步全部来源」开始采集`);
+    await loadSources();
+    return true;
+  } catch (error) {
+    if (/存在|duplicate|already/i.test(error.message || "")) {
+      mfTemplateSourceUrls.add(String(tpl.url || "").trim());
+      if (card) card.classList.add("is-subscribed");
+      if (button) { button.textContent = "已订阅 ✓"; button.disabled = true; }
+      return true;
+    }
+    if (button) button.disabled = false;
+    mfToast(error.message || "订阅失败", true);
+    return false;
+  }
+}
+
+async function mfSubscribeCategory(category, trigger) {
+  if (trigger) trigger.disabled = true;
+  const targets = (category.items || []).filter(tpl => !mfTemplateSubscribed(tpl));
+  if (!targets.length) { mfToast("本类来源都已经订阅过了"); if (trigger) trigger.disabled = false; return; }
+  let added = 0, failed = 0;
+  for (const tpl of targets) {
+    try {
+      await api("/api/sources", { method: "POST", body: JSON.stringify({ name: tpl.name, url: tpl.url }) });
+      mfTemplateSourceUrls.add(String(tpl.url || "").trim());
+      added += 1;
+    } catch (error) {
+      if (/存在|duplicate|already/i.test(error.message || "")) {
+        mfTemplateSourceUrls.add(String(tpl.url || "").trim());
+      } else { failed += 1; }
+    }
+  }
+  mfToast(`「${category.name}」已加入 ${added} 个来源${failed ? `，${failed} 个失败` : ""}，记得点「同步全部来源」`);
+  await loadSources();
+  mfRenderTemplateLibrary();
+}
+
+function mfRenderTemplateLibrary() {
+  const box = $("#template-list");
+  if (!box || !mfTemplateData) return;
+  const categories = mfTemplateData.categories || [];
+  const allCount = categories.reduce((sum, cat) => sum + (cat.items || []).length, 0);
+  const stats = mfEl("div", "tpl-filter-hint", `共 ${allCount} 个公开来源 · 已订阅 ${mfTemplateSourceUrls.size} 个；建议每个赛道先选 2–3 个，不用全订阅。`);
+  const filterBar = mfEl("div", "tpl-filter-bar");
+  const filterOptions = [{ name: "all", label: `全部方向 (${allCount})` }, ...categories.map(cat => ({ name: cat.name, label: `${cat.name} (${cat.items.length})` }))];
+  for (const opt of filterOptions) {
+    const chip = mfEl("button", "tpl-filter-chip" + (mfTemplateFilter === opt.name ? " is-active" : ""), opt.label);
+    chip.type = "button";
+    chip.addEventListener("click", () => { mfTemplateFilter = opt.name; mfRenderTemplateLibrary(); });
+    filterBar.append(chip);
+  }
+  const visible = mfTemplateFilter === "all" ? categories : categories.filter(cat => cat.name === mfTemplateFilter);
+  const actionRow = mfEl("div", "tpl-filter-actions");
+  actionRow.append(stats);
+  if (visible.length === 1) {
+    const subAll = mfEl("button", "ghost-btn", `订阅「${visible[0].name}」全部（${visible[0].items.length} 个）`);
+    subAll.type = "button";
+    subAll.disabled = visible[0].items.every(mfTemplateSubscribed);
+    if (subAll.disabled) subAll.textContent = "本类已全部订阅 ✓";
+    subAll.addEventListener("click", () => mfSubscribeCategory(visible[0], subAll));
+    actionRow.append(subAll);
+  }
+  const frag = document.createDocumentFragment();
+  frag.append(filterBar, actionRow);
+  for (const cat of visible) {
+    const group = mfEl("div", "template-group");
+    const heading = mfEl("h4");
+    heading.append(document.createTextNode(cat.name), mfEl("span", "", `${cat.items.length} 个源`));
+    const pending = cat.items.filter(tpl => !mfTemplateSubscribed(tpl));
+    const subCat = mfEl("button", "link-btn", pending.length ? `订阅本类全部（${pending.length}）` : "本类已全部订阅 ✓");
+    subCat.type = "button";
+    subCat.disabled = !pending.length;
+    subCat.addEventListener("click", () => mfSubscribeCategory(cat, subCat));
+    heading.append(subCat);
+    const grid = mfEl("div", "template-grid");
+    for (const tpl of cat.items) {
+      const subscribed = mfTemplateSubscribed(tpl);
+      const card = mfEl("div", "template-card" + (subscribed ? " is-subscribed" : ""));
+      card.append(mfEl("b", "", tpl.name));
+      card.append(mfEl("small", "", tpl.desc || ""));
+      const meta = mfEl("div", "template-meta");
+      meta.append(mfEl("span", "chip", cat.name), mfEl("span", "chip gray", tpl.url.includes("atom") ? "Atom" : "RSS"));
+      card.append(meta);
+      const templateUrlText = mfEl("small", "", tpl.url);
+      templateUrlText.title = tpl.url;
+      card.append(templateUrlText);
+      const btn = mfEl("button", "", subscribed ? "已订阅 ✓" : "一键订阅");
+      btn.type = "button";
+      btn.disabled = subscribed;
+      btn.addEventListener("click", () => mfSubscribeTemplate(tpl, btn, card));
+      card.append(btn);
+      grid.append(card);
+    }
+    group.append(heading, grid);
+    frag.append(group);
+  }
+  box.replaceChildren(frag);
+}
+
+async function ensureTemplateLibrary(force = false) {
+  const box = $("#template-list");
+  if (!box) return;
+  if (mfTemplatesLoaded && !force) { mfRenderTemplateLibrary(); return; }
+  try {
+    const [data] = await Promise.all([api("/api/sources/templates"), mfRefreshTemplateSourceState()]);
     mfTemplatesLoaded = true;
-    const categories = data.categories || [];
-    box.replaceChildren(...categories.map(cat => {
-      const group = mfEl("div", "template-group");
-      const heading = mfEl("h4");
-      heading.append(document.createTextNode(cat.name), mfEl("span", "", `${cat.items.length} 个源`));
-      const grid = mfEl("div", "template-grid");
-      for (const tpl of cat.items) {
-        const card = mfEl("div", "template-card");
-        card.append(mfEl("b", "", tpl.name));
-        card.append(mfEl("small", "", tpl.desc || ""));
-        const meta = mfEl("div", "template-meta");
-        meta.append(mfEl("span", "chip", cat.name), mfEl("span", "chip gray", tpl.url.includes("atom") ? "Atom" : "RSS"));
-        card.append(meta);
-        card.append(mfEl("small", "", tpl.url));
-        const btn = mfEl("button", "", "一键订阅");
-        btn.type = "button";
-        btn.addEventListener("click", async () => {
-          btn.disabled = true;
-          try {
-            await api("/api/sources", { method: "POST", body: JSON.stringify({ name: tpl.name, url: tpl.url }) });
-            btn.textContent = "已订阅 ✓";
-            mfToast(`已订阅：${tpl.name}，点击「同步全部来源」开始采集`);
-            await loadSources();
-          } catch (error) {
-            btn.disabled = false;
-            if (/存在|duplicate|already/i.test(error.message || "")) btn.textContent = "已存在";
-            mfToast(error.message, true);
-          }
-        });
-        card.append(btn);
-        grid.append(card);
-      }
-      group.append(heading, grid);
-      return group;
-    }));
+    mfTemplateData = data;
+    mfRenderTemplateLibrary();
   } catch (error) {
     box.replaceChildren(mfEl("span", "muted", "模板库暂时不可用：" + error.message));
   }
@@ -2390,6 +2524,10 @@ loadSources = async function () {
       if ([...select.options].some(o => o.value === prev)) select.value = prev;
     }
   } catch (_) { /* 保留旧选项 */ }
+  if (mfTemplatesLoaded && mfTemplateData) {
+    await mfRefreshTemplateSourceState();
+    mfRenderTemplateLibrary();
+  }
 };
 $("#item-source-filter")?.addEventListener("change", (event) => {
   mfItemView.sourceId = event.currentTarget.value || "";
@@ -2558,7 +2696,7 @@ async function mfDecorateTopics() {
     row.dataset.topicId = String(topic.id);
     row.dataset.score = String(topic.score ?? 0);
     row.dataset.created = String(topic.created_at || topic.id || "");
-    const heading = row.firstElementChild;
+    const heading = row.querySelector(".topic-top") || row.firstElementChild;
     if (heading && (topic.evidence_count || 0) > 1 && !heading.querySelector(".evidence-tag")) {
       heading.append(mfEl("span", "tag evidence-tag", `${topic.evidence_count} 条证据`));
     }
@@ -2567,13 +2705,14 @@ async function mfDecorateTopics() {
       titleEl.title = "点击查看选题详情";
       titleEl.addEventListener("click", () => openTopicDrawer(topic.id).catch(() => {}));
     }
-    const actions = row.querySelector(".topic-actions");
-    if (actions && !actions.querySelector("[data-detail-btn]")) {
-      const detailBtn = mfEl("button", "", "查看详情");
+    const primary = row.querySelector(".topic-primary") || row.querySelector(".topic-actions");
+    if (primary && !primary.querySelector("[data-detail-btn]")) {
+      const detailBtn = mfEl("button", "ghost-btn", "查看详情");
       detailBtn.type = "button";
       detailBtn.dataset.detailBtn = "1";
       detailBtn.addEventListener("click", () => openTopicDrawer(topic.id).catch(() => {}));
-      actions.prepend(detailBtn);
+      const toggle = primary.querySelector(".topic-more-toggle");
+      if (toggle) primary.insertBefore(detailBtn, toggle); else primary.append(detailBtn);
     }
   }
   const sort = $("#topic-sort")?.value || "score";
@@ -2779,7 +2918,7 @@ async function mfFillFormatDrafts() {
   select.replaceChildren();
   if (!drafts.length) {
     const opt = document.createElement("option");
-    opt.value = ""; opt.textContent = "暂无草稿，请先在「AI 创作」生成";
+    opt.value = ""; opt.textContent = "暂无草稿，请先在「选题库」生成本地提纲或 AI 草稿";
     select.append(opt);
   } else {
     for (const d of drafts) {
@@ -2834,26 +2973,28 @@ async function mfShowExistingVariants() {
     out.append(list);
   } catch (_) {}
 }
-$("#format-generate")?.addEventListener("click", async (event) => {
-  const btn = event.currentTarget;
+async function mfGenerateFormatVariant(mode, btn) {
   const out = $("#format-output"), msg = $("#format-message");
   const draftId = $("#format-draft-select")?.value;
   const platform = $("#format-platform-select")?.value || "wechat";
   if (!draftId) { if (msg) msg.textContent = "请先选择一份草稿。"; return; }
   btn.disabled = true;
-  if (msg) msg.textContent = "正在按平台模板生成版本…";
+  if (msg) msg.textContent = mode === "local" ? "正在按平台结构规则本地适配（不需要 AI）…" : "正在按平台模板生成版本…";
   try {
-    const res = await api(`/api/drafts/${draftId}/variants`, { method: "POST", body: JSON.stringify({ platform }) });
+    const payload = { platform };
+    if (mode === "local") payload.mode = "local";
+    const res = await api(`/api/drafts/${draftId}/variants`, { method: "POST", body: JSON.stringify(payload) });
     const variant = res.variant;
     const label = platformProfiles.find(p => p.id === platform)?.label || platform;
     if (out) {
       out.classList.remove("muted");
       out.replaceChildren();
-      out.append(mfEl("h4", "", `${label} · 平台版本`));
+      out.append(mfEl("h4", "", `${label} · ${mode === "local" ? "本地适配版本" : "平台版本"}`));
       const meta = mfEl("div", "format-meta");
       meta.append(mfEl("span", "tag", `${(variant.body_markdown || "").length} 字`));
       meta.append(mfEl("span", "tag", `生成于 ${mfDate(variant.created_at || new Date().toISOString(), true)}`));
       meta.append(mfEl("span", "tag", `草稿 #${draftId}`));
+      if (mode === "local") meta.append(mfEl("span", "tag", "免 AI · 规则适配"));
       out.append(meta);
       if (res.notice) out.append(mfEl("p", "hint", res.notice));
       const pre = document.createElement("pre");
@@ -2876,14 +3017,16 @@ $("#format-generate")?.addEventListener("click", async (event) => {
       out.append(actions);
     }
     if (msg) msg.textContent = res.notice || "平台版本已生成。";
-    mfToast(`${label} 版本已生成`);
+    mfToast(`${label} ${mode === "local" ? "本地适配版本" : "平台版本"}已生成`);
   } catch (error) {
     const friendly = mfFriendlyError(error.message);
     if (msg) msg.textContent = friendly;
     if (out) { out.classList.remove("muted"); out.replaceChildren(mfEl("p", "message error", friendly)); }
     mfToast(friendly, true);
   } finally { btn.disabled = false; }
-});
+}
+$("#format-generate")?.addEventListener("click", (event) => mfGenerateFormatVariant("ai", event.currentTarget));
+$("#format-generate-local")?.addEventListener("click", (event) => mfGenerateFormatVariant("local", event.currentTarget));
 mfUpdateChecklistLink();
 
 /* --------------------------------------------------------------------------
@@ -3023,15 +3166,11 @@ refresh = async function () {
 };
 $("#btn-test-ai")?.addEventListener("click", async (event) => {
   const btn = event.currentTarget;
-  const message = $("#settings-ai-message");
   btn.disabled = true;
-  if (message) { message.textContent = "正在测试…"; message.classList.remove("is-error"); }
+  const message = $("#settings-ai-message");
+  if (message) { message.textContent = "正在刷新连接状态…"; message.classList.remove("is-error"); }
   try {
-    const data = await loadAIStatus();
-    if (message) {
-      message.textContent = data?.configured ? `连接正常 · ${safeText(data.model || "模型")}` : (data?.error || "尚未配置 AI 模型，请按下方说明设置环境变量后重启服务");
-      message.classList.toggle("is-error", !data?.configured);
-    }
+    await mfRefreshAiConnectionStatus(true);
   } catch (error) {
     if (message) { message.textContent = error.message || "测试失败"; message.classList.add("is-error"); }
   } finally { btn.disabled = false; }
@@ -3051,6 +3190,600 @@ $("#btn-refresh-all")?.addEventListener("click", async (event) => {
   finally { btn.disabled = false; }
 });
 
+/* --------------------------------------------------------------------------
+   9. v0.5 创作者编辑部：赛道预设 / 今日工作台 / 发布助手 / 内容诊断载入
+   -------------------------------------------------------------------------- */
+const MF_PLATFORM_OPTIONS = [
+  { id: "wechat", label: "微信公众号" },
+  { id: "xiaohongshu", label: "小红书" },
+  { id: "douyin", label: "抖音" },
+  { id: "weibo", label: "微博" },
+  { id: "baijiahao", label: "百家号" },
+  { id: "zhihu", label: "知乎" },
+  { id: "toutiao", label: "今日头条" },
+];
+const MF_GOAL_OPTIONS = [
+  { id: "grow", label: "涨粉曝光" },
+  { id: "authority", label: "专业信任" },
+  { id: "monetize", label: "接单变现" },
+  { id: "lead", label: "引流获客" },
+  { id: "habit", label: "稳定更新" },
+  { id: "brand", label: "个人品牌" },
+  { id: "community", label: "社群运营" },
+];
+const MF_TRACKS = [
+  { key: "ai_tools", name: "AI 工具与效率", icon: "🤖", desc: "教程、测评、工作流", category: "科技与商业", niche: "AI 工具与效率", audience: "想用 AI 提效的大学生、职场人和自由职业者", tone: "直接、实用、有判断，少讲概念多给步骤", keywords: ["AI 工具", "大模型", "Agent", "效率工作流", "提示词"], excluded: ["币圈", "纯娱乐八卦"], goals: ["grow", "authority", "monetize"], platforms: ["xiaohongshu", "wechat", "zhihu", "douyin"], primary: "xiaohongshu" },
+  { key: "tech_business", name: "科技与商业", icon: "📈", desc: "公司、产品与行业趋势", category: "科技与商业", niche: "科技与商业观察", audience: "关注科技行业的从业者、投资人和创业团队", tone: "克制、有信息量，讲清来龙去脉", keywords: ["科技公司", "商业模式", "产品发布", "行业趋势"], excluded: ["未经证实的爆料"], goals: ["authority", "brand", "grow"], platforms: ["wechat", "zhihu", "toutiao", "weibo"], primary: "wechat" },
+  { key: "product_ops", name: "产品与运营", icon: "🧩", desc: "产品方法、增长与用户", category: "产品与创作", niche: "产品与运营方法", audience: "产品经理、运营、独立开发者和早期创业者", tone: "结构化、案例先行、可落地", keywords: ["产品设计", "用户研究", "增长", "运营", "商业化"], excluded: ["空泛成功学"], goals: ["authority", "monetize", "lead"], platforms: ["zhihu", "wechat", "xiaohongshu"], primary: "zhihu" },
+  { key: "coding", name: "开发与技术", icon: "💻", desc: "编程、开源与工程实践", category: "开发与技术", niche: "软件开发与工程实践", audience: "开发者、技术负责人和想入门编程的人", tone: "清晰、准确、代码与步骤并重", keywords: ["开源", "前端", "后端", "AI 编程", "工程实践"], excluded: ["未经验证的性能结论"], goals: ["authority", "brand", "community"], platforms: ["zhihu", "wechat", "baijiahao"], primary: "zhihu" },
+  { key: "finance_career", name: "财经与职场", icon: "💼", desc: "商业财经、求职与成长", category: "财经与职场", niche: "财经与职场成长", audience: "关注个人成长、理财和职场发展的年轻上班族", tone: "理性、审慎、不制造焦虑", keywords: ["职场", "理财", "商业", "个人成长", "行业观察"], excluded: ["荐股", "稳赚承诺"], goals: ["grow", "authority", "monetize"], platforms: ["toutiao", "wechat", "xiaohongshu"], primary: "toutiao" },
+  { key: "education", name: "教育学习", icon: "📚", desc: "学习方法、备考与工具", category: "教育与健康", niche: "学习方法与教育成长", audience: "学生、家长、老师和终身学习者", tone: "耐心、具体、有鼓励感", keywords: ["学习方法", "备考", "阅读", "教育", "知识管理"], excluded: ["焦虑营销"], goals: ["authority", "grow", "community"], platforms: ["xiaohongshu", "wechat", "zhihu"], primary: "xiaohongshu" },
+  { key: "health", name: "健康与心理", icon: "🌿", desc: "身心健康、习惯与科普", category: "教育与健康", niche: "身心健康与生活方式", audience: "想改善作息、情绪和健康习惯的普通上班族", tone: "温和、有依据、避免绝对化", keywords: ["健康", "心理", "睡眠", "运动", "习惯"], excluded: ["替代正规医疗的建议"], goals: ["authority", "grow", "habit"], platforms: ["xiaohongshu", "wechat", "douyin"], primary: "xiaohongshu" },
+  { key: "lifestyle", name: "生活方式", icon: "🍳", desc: "美食、旅行与日常灵感", category: "生活方式与亲子", niche: "生活方式与日常灵感", audience: "热爱生活、喜欢实用攻略和真实体验的年轻人", tone: "轻松、真诚、有画面感", keywords: ["生活方式", "美食", "旅行", "家居", "好物"], excluded: ["未体验的云测评"], goals: ["grow", "brand", "monetize"], platforms: ["xiaohongshu", "douyin", "weibo"], primary: "xiaohongshu" },
+  { key: "parenting", name: "亲子与家庭", icon: "🧸", desc: "育儿经验、亲子关系", category: "生活方式与亲子", niche: "亲子教育与家庭生活", audience: "新手父母和关注亲子关系的家庭", tone: "共情、务实、不评判", keywords: ["亲子", "育儿", "家庭", "儿童成长", "绘本"], excluded: ["制造育儿焦虑"], goals: ["grow", "community", "brand"], platforms: ["xiaohongshu", "douyin", "wechat"], primary: "xiaohongshu" },
+  { key: "film_sports", name: "影视与体育", icon: "🎬", desc: "影视评论、赛事与娱乐", category: "影视娱乐与体育", niche: "影视娱乐与体育观察", audience: "喜欢追剧、看电影和关注体育赛事的用户", tone: "有观点、讲事实、尊重作品与运动员", keywords: ["影视", "剧评", "体育", "赛事", "娱乐"], excluded: ["搬运盗版", "恶意引战"], goals: ["grow", "community", "brand"], platforms: ["weibo", "douyin", "toutiao"], primary: "weibo" },
+  { key: "design_digital", name: "设计·数码·摄影", icon: "🎨", desc: "设计、数码测评与摄影", category: "设计·数码·汽车", niche: "设计与数码产品", audience: "设计师、数码爱好者和摄影创作者", tone: "审美在线、细节准确、不堆参数", keywords: ["设计", "数码", "摄影", "评测", "创意"], excluded: ["云评测"], goals: ["authority", "brand", "monetize"], platforms: ["xiaohongshu", "zhihu", "douyin"], primary: "xiaohongshu" },
+  { key: "auto", name: "汽车与出行", icon: "🚗", desc: "新车、新能源与出行", category: "设计·数码·汽车", niche: "汽车与新能源出行", audience: "准备买车、关注新能源和汽车文化的用户", tone: "客观、数据准确、不做夸大对比", keywords: ["汽车", "新能源", "电动车", "试驾", "出行"], excluded: ["未试驾的臆测"], goals: ["grow", "authority", "monetize"], platforms: ["douyin", "toutiao", "wechat"], primary: "douyin" },
+];
+const mfProfileState = { platforms: new Set(), goals: new Set() };
+function mfPlatformLabel(id) { return (MF_PLATFORM_OPTIONS.find(p => p.id === id) || {}).label || id || "未设置"; }
+function mfGoalLabel(id) { return (MF_GOAL_OPTIONS.find(g => g.id === id) || {}).label || id; }
+function mfTrackByKey(key) { return MF_TRACKS.find(t => t.key === key) || null; }
+
+function mfSyncChoiceChips() {
+  document.querySelectorAll("#profile-platforms .choice-chip").forEach(btn => {
+    const active = mfProfileState.platforms.has(btn.dataset.value);
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll("#profile-goals .choice-chip").forEach(btn => {
+    const active = mfProfileState.goals.has(btn.dataset.value);
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll("#track-grid .track-card").forEach(card => {
+    card.classList.toggle("is-active", card.dataset.trackKey === ($("#profile-track-key")?.value || ""));
+  });
+}
+function mfEnsureProfileControls() {
+  const grid = $("#track-grid");
+  if (grid && !grid.dataset.built) {
+    grid.dataset.built = "1";
+    for (const tpl of MF_TRACKS) {
+      const card = mfEl("button", "track-card");
+      card.type = "button";
+      card.dataset.trackKey = tpl.key;
+      card.append(mfEl("span", "track-icon", tpl.icon), mfEl("b", "", tpl.name), mfEl("small", "", tpl.desc));
+      card.append(mfEl("em", "", `${tpl.category} · 主阵地 ${mfPlatformLabel(tpl.primary)}`));
+      card.addEventListener("click", () => {
+        $("#profile-track-key").value = tpl.key;
+        $("#profile-niche").value = tpl.niche;
+        $("#profile-audience").value = tpl.audience;
+        $("#profile-tone").value = tpl.tone;
+        $("#profile-keywords").value = tpl.keywords.join("，");
+        $("#profile-excluded").value = tpl.excluded.join("，");
+        mfProfileState.platforms = new Set(tpl.platforms);
+        mfProfileState.goals = new Set(tpl.goals);
+        const primary = $("#profile-primary-platform");
+        if (primary) primary.value = tpl.primary;
+        mfSyncChoiceChips();
+        const msg = $("#profile-message");
+        if (msg) { msg.textContent = `已按「${tpl.name}」预填画像，可继续修改后点「保存账号画像」。`; msg.classList.remove("is-error"); }
+      });
+      grid.append(card);
+    }
+  }
+  const pBox = $("#profile-platforms");
+  if (pBox && !pBox.dataset.built) {
+    pBox.dataset.built = "1";
+    pBox.replaceChildren(...MF_PLATFORM_OPTIONS.map(opt => {
+      const chip = mfEl("button", "choice-chip", opt.label);
+      chip.type = "button"; chip.dataset.value = opt.id;
+      chip.addEventListener("click", () => {
+        if (mfProfileState.platforms.has(opt.id)) mfProfileState.platforms.delete(opt.id);
+        else mfProfileState.platforms.add(opt.id);
+        mfSyncChoiceChips();
+      });
+      return chip;
+    }));
+  }
+  const gBox = $("#profile-goals");
+  if (gBox && !gBox.dataset.built) {
+    gBox.dataset.built = "1";
+    gBox.replaceChildren(...MF_GOAL_OPTIONS.map(opt => {
+      const chip = mfEl("button", "choice-chip", opt.label);
+      chip.type = "button"; chip.dataset.value = opt.id;
+      chip.addEventListener("click", () => {
+        if (mfProfileState.goals.has(opt.id)) mfProfileState.goals.delete(opt.id);
+        else mfProfileState.goals.add(opt.id);
+        mfSyncChoiceChips();
+      });
+      return chip;
+    }));
+  }
+  const primary = $("#profile-primary-platform");
+  if (primary && !primary.dataset.built) {
+    primary.dataset.built = "1";
+    primary.replaceChildren(mfEl("option", "", "未指定"));
+    primary.firstChild.value = "";
+    for (const opt of MF_PLATFORM_OPTIONS) {
+      const option = document.createElement("option");
+      option.value = opt.id; option.textContent = opt.label;
+      primary.append(option);
+    }
+  }
+  mfSyncChoiceChips();
+}
+function mfCurrentProfilePayload() {
+  const split = value => String(value || "").split(/[,，、;；]/).map(x => x.trim()).filter(Boolean);
+  const primary = $("#profile-primary-platform")?.value || "";
+  const platforms = [...mfProfileState.platforms];
+  if (primary && !platforms.includes(primary)) platforms.push(primary);
+  return {
+    niche: $("#profile-niche").value, audience: $("#profile-audience").value,
+    tone: $("#profile-tone").value, keywords: split($("#profile-keywords").value),
+    excluded_keywords: split($("#profile-excluded").value),
+    track_key: $("#profile-track-key")?.value || "",
+    primary_platform: primary,
+    goals: [...mfProfileState.goals],
+    platforms,
+  };
+}
+const mfOrigLoadProfile = loadProfile;
+loadProfile = async function () {
+  const data = await api("/api/profile");
+  const p = data.profile || {};
+  mfEnsureProfileControls();
+  $("#profile-niche").value = p.niche || "";
+  $("#profile-audience").value = p.audience || "";
+  $("#profile-tone").value = p.tone || "";
+  $("#profile-keywords").value = (p.keywords || []).join(", ");
+  $("#profile-excluded").value = (p.excluded_keywords || []).join(", ");
+  const trackKey = $("#profile-track-key"); if (trackKey) trackKey.value = p.track_key || "";
+  const primary = $("#profile-primary-platform"); if (primary) primary.value = p.primary_platform || "";
+  mfProfileState.platforms = new Set(Array.isArray(p.platforms) ? p.platforms : []);
+  mfProfileState.goals = new Set(Array.isArray(p.goals) ? p.goals : []);
+  mfSyncChoiceChips();
+};
+
+function mfRenderOverviewStudio(data, aiStatus, profileData) {
+  const dateEl = $("#ov-date-label");
+  if (dateEl) {
+    try { dateEl.textContent = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" }); }
+    catch (_) { dateEl.textContent = ""; }
+  }
+  const p = profileData?.profile || {};
+  const chipBox = $("#ov-track-chips");
+  if (chipBox) {
+    chipBox.replaceChildren();
+    if (String(p.niche || "").trim()) {
+      const addChip = (label, value) => { const chip = mfEl("span", "hero-chip"); chip.append(mfEl("b", "", label + " "), document.createTextNode(value)); chipBox.append(chip); };
+      addChip("赛道", p.niche);
+      if (p.primary_platform) addChip("主阵地", mfPlatformLabel(p.primary_platform));
+      if (Array.isArray(p.platforms) && p.platforms.length) addChip("同步平台", p.platforms.map(mfPlatformLabel).join(" / "));
+      if (Array.isArray(p.goals) && p.goals.length) addChip("目标", p.goals.slice(0, 3).map(mfGoalLabel).join(" · "));
+    } else {
+      const chip = mfEl("button", "hero-chip", "＋ 先选一个赛道，30 秒建好画像");
+      chip.type = "button"; chip.dataset.goto = "profile";
+      chipBox.append(chip);
+    }
+  }
+  const card = $("#ov-today-card");
+  if (!card) return;
+  const byStatus = data.topics_by_status || {};
+  const topicTotal = Object.values(byStatus).reduce((a, b) => a + (Number(b) || 0), 0);
+  const sourcesTotal = Number(data.sources_total || 0);
+  const itemsTotal = Number(data.items_total || 0);
+  const draftsSaved = Number(data.drafts_saved || 0);
+  const hasProfile = Boolean(String(p.niche || "").trim());
+  const doneCount = [hasProfile, sourcesTotal > 0, topicTotal > 0, draftsSaved > 0].filter(Boolean).length;
+  const tasks = [];
+  if (!hasProfile) tasks.push(["选定你的赛道", "点一个方向，画像自动填好（约 30 秒）", "profile"]);
+  if (sourcesTotal === 0) tasks.push(["订阅 2–3 个热点来源", "按方向一键加入，再点「同步全部来源」", "radar"]);
+  else if (itemsTotal === 0) tasks.push(["同步来源，收进今天的热点", "在热点雷达点「同步全部来源」", "radar"]);
+  if (itemsTotal > 0 && topicTotal === 0) tasks.push(["把热点变成选题候选", "到选题库点「生成选题候选」", "topics"]);
+  if (draftsSaved === 0) tasks.push(["保存第一篇草稿", "用「本地提纲（免 AI）」马上开始", "topics"]);
+  else if (tasks.length < 2) tasks.push(["打开草稿继续打磨", `已保存 ${draftsSaved} 篇，接着写`, "editor"]);
+  if (tasks.length < 3 && draftsSaved > 0) tasks.push(["给内容排个期", "在内容日历安排发布时间", "calendar"]);
+  if (tasks.length < 3) tasks.push(["看看多平台排版", "一份草稿，七种平台表达", "format"]);
+  while (tasks.length < 3) tasks.push(["打开 AI 写稿助手（可选）", "连接自己的模型或中转站即可使用", "settings"]);
+  const head = mfEl("div", "today-card-head");
+  head.append(mfEl("span", "", "今日工作台"), mfEl("b", "", `${doneCount} / 4 步已完成`));
+  const label = mfEl("div", "today-section-label", "接下来做什么");
+  const taskBox = mfEl("div", "today-tasks");
+  tasks.slice(0, 3).forEach(([title, note, view], idx) => {
+    const a = document.createElement("a");
+    a.className = "today-task"; a.href = "#" + view; a.dataset.goto = view;
+    const num = mfEl("span", "task-num", String(idx + 1));
+    const text = mfEl("span"); text.append(mfEl("b", "", title), document.createElement("br"), mfEl("small", "", note));
+    a.append(num, text, mfEl("span", "task-arrow", "→"));
+    taskBox.append(a);
+  });
+  const tip = mfEl("div", "today-tip");
+  if (aiStatus?.configured) {
+    tip.append(mfEl("b", "", "AI 已就绪："), document.createTextNode(`${safeText(aiStatus.model || "你的模型")} 可以帮你起稿、润色和适配平台。`));
+  } else {
+    tip.append(mfEl("b", "", "不连 AI 也能用："), document.createTextNode("本地提纲、本地平台适配、排版与发布检查都不需要模型；想用 AI 时再到设置里连接自己的 API 或中转站。"));
+  }
+  card.replaceChildren(head, label, taskBox, tip);
+}
+
+/* 内容诊断：从草稿载入 */
+async function mfPopulateReviewDrafts() {
+  const select = $("#review-draft-select");
+  if (!select) return;
+  const prev = select.value;
+  let drafts = [];
+  try { drafts = (await api("/api/drafts")).drafts || []; } catch (_) {}
+  select.replaceChildren(mfEl("option", "", drafts.length ? "手动粘贴内容" : "暂无草稿，先到选题库生成"));
+  select.firstChild.value = "";
+  for (const d of drafts) {
+    const option = document.createElement("option");
+    option.value = String(d.id); option.textContent = `#${d.id} · ${d.title || "未命名草稿"}`;
+    select.append(option);
+  }
+  if (prev && [...select.options].some(o => o.value === prev)) select.value = prev;
+}
+$("#review-draft-select")?.addEventListener("change", async (event) => {
+  const id = event.currentTarget.value;
+  if (!id) return;
+  try {
+    const data = await api("/api/drafts/" + id);
+    const draft = data.draft || {};
+    $("#review-title").value = draft.title || "";
+    $("#review-body").value = draft.body_markdown || "";
+    const urls = [...new Set(String(draft.body_markdown || "").match(/https?:\/\/[^\s)>\]]+/g) || [])].slice(0, 12);
+    const sources = $("#review-sources"); if (sources) sources.value = urls.join("\n");
+  } catch (error) { mfToast(mfFriendlyError(error.message), true); }
+});
+
+/* 发布助手：复制 / 导出 / 打开创作中心 / 人工标记已发布 */
+const MF_PUBLISH_CENTERS = {
+  wechat: "https://mp.weixin.qq.com/", xiaohongshu: "https://creator.xiaohongshu.com/",
+  douyin: "https://creator.douyin.com/", weibo: "https://weibo.com/",
+  baijiahao: "https://baijiahao.baidu.com/", zhihu: "https://zhuanlan.zhihu.com/write",
+  toutiao: "https://mp.toutiao.com/",
+};
+const mfPublishState = { drafts: [], draft: null, variant: null, title: "", body: "", platform: "" };
+function mfPublishMessage(text, isError = false) {
+  const el = $("#publish-message");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("is-error", Boolean(isError));
+}
+function mfEnsurePublishPlatforms() {
+  const select = $("#publish-platform-select");
+  if (!select || select.dataset.built) return;
+  select.dataset.built = "1";
+  select.replaceChildren(...MF_PLATFORM_OPTIONS.map(p => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.label; return o; }));
+}
+function mfStripLeadingTitle(body, title) {
+  const lines = String(body || "").split(/\r?\n/);
+  if (lines.length && lines[0].trim().replace(/^#\s+/, "") === String(title || "").trim()) return lines.slice(1).join("\n").replace(/^\s*\n/, "");
+  return String(body || "");
+}
+async function mfLoadPublishDrafts() {
+  mfEnsurePublishPlatforms();
+  const select = $("#publish-draft-select");
+  if (!select) return;
+  const preferred = select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  let drafts = [];
+  try { drafts = (await api("/api/drafts")).drafts || []; } catch (error) { mfPublishMessage(mfFriendlyError(error.message), true); }
+  mfPublishState.drafts = drafts;
+  select.replaceChildren();
+  if (!drafts.length) {
+    const option = mfEl("option", "", "暂无草稿，请先到选题库生成提纲或草稿");
+    option.value = ""; select.append(option);
+  } else {
+    for (const d of drafts) {
+      const option = document.createElement("option");
+      option.value = String(d.id); option.textContent = `#${d.id} · ${d.title || "未命名草稿"}`;
+      select.append(option);
+    }
+    if (preferred && [...select.options].some(o => o.value === preferred)) select.value = preferred;
+  }
+  await mfRefreshPublishPreview();
+}
+async function mfRefreshPublishPreview() {
+  const draftId = $("#publish-draft-select")?.value || "";
+  const platform = $("#publish-platform-select")?.value || "wechat";
+  const meta = $("#publish-preview-meta"), bodyEl = $("#publish-preview-body");
+  mfPublishState.draft = null; mfPublishState.variant = null; mfPublishState.title = ""; mfPublishState.body = ""; mfPublishState.platform = platform;
+  if (!meta || !bodyEl) return;
+  if (!draftId) {
+    meta.textContent = "还没有草稿。可以先到「选题库」用本地提纲（免 AI）生成一份。";
+    bodyEl.textContent = "这里会显示即将复制到平台的标题与正文。";
+    return;
+  }
+  meta.textContent = "正在整理发布预览…";
+  try {
+    const [draftRes, variantRes] = await Promise.all([
+      api("/api/drafts/" + draftId),
+      api(`/api/drafts/${draftId}/variants`).catch(() => ({ variants: [] })),
+    ]);
+    const draft = draftRes.draft || {};
+    const variants = (variantRes.variants || []).filter(v => v.platform === platform);
+    const variant = variants.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
+    const body = variant ? mfStripLeadingTitle(variant.body_markdown || "", draft.title) : String(draft.body_markdown || "");
+    mfPublishState.draft = draft; mfPublishState.variant = variant; mfPublishState.title = draft.title || "未命名草稿";
+    mfPublishState.body = body.trim();
+    meta.replaceChildren();
+    meta.append(mfEl("b", "", mfPublishState.title), mfEl("span", "tag", mfPlatformLabel(platform)), mfEl("span", "tag", variant ? (String(variant.model || "").startsWith("local") ? "本地适配版本" : "AI 平台版本") : "使用草稿原文"));
+    if (variant) meta.append(mfEl("small", "", `版本 #${variant.id} · ${mfDate(variant.created_at, true)}`));
+    bodyEl.textContent = mfPublishState.body || "（正文为空）";
+    mfPublishMessage(variant ? `已载入 ${mfPlatformLabel(platform)} ${String(variant.model || "").startsWith("local") ? "本地适配" : "AI"} 版本，确认后复制或导出。` : "还没有该平台的适配版本，当前展示草稿原文；可先到「多平台排版」生成平台版本。");
+  } catch (error) {
+    meta.textContent = "预览加载失败：" + mfFriendlyError(error.message);
+    bodyEl.textContent = "";
+  }
+}
+async function mfInitPublishAssistant() {
+  if (!platformProfiles.length) { try { await loadPlatforms(); } catch (_) {} }
+  mfEnsurePublishPlatforms();
+  await mfLoadPublishDrafts();
+}
+async function mfDownloadUrl(url, filename) {
+  const a = document.createElement("a");
+  a.href = url; a.download = filename || "";
+  document.body.append(a); a.click(); a.remove();
+}
+$("#publish-draft-select")?.addEventListener("change", () => { mfRefreshPublishPreview().catch(() => {}); });
+$("#publish-platform-select")?.addEventListener("change", () => {
+  mfRefreshPublishPreview().catch(() => {});
+  const box = $("#publish-checklist-box"); if (box) box.hidden = true;
+});
+$("#publish-preview")?.addEventListener("click", () => mfRefreshPublishPreview().catch(() => {}));
+$("#publish-copy-title")?.addEventListener("click", () => {
+  if (!mfPublishState.title) { mfPublishMessage("请先选择一份草稿。", true); return; }
+  mfCopy(mfPublishState.title, "标题已复制，去平台粘贴吧");
+});
+$("#publish-copy-body")?.addEventListener("click", () => {
+  if (!mfPublishState.body) { mfPublishMessage("当前没有可复制的正文。", true); return; }
+  mfCopy(mfPublishState.body, "正文已复制（不含标题）");
+});
+$("#publish-download-md")?.addEventListener("click", () => {
+  const draft = mfPublishState.draft;
+  if (!draft) { mfPublishMessage("请先选择一份草稿。", true); return; }
+  const url = mfPublishState.variant ? `/api/draft-variants/${mfPublishState.variant.id}/export` : `/api/drafts/${draft.id}/export`;
+  mfDownloadUrl(url, `mediaforge-${mfPublishState.platform}-${draft.id}.md`);
+  mfPublishMessage("已开始下载 Markdown，可直接编辑或转换为 Word / PDF。");
+});
+$("#publish-download-html")?.addEventListener("click", () => {
+  const draft = mfPublishState.draft;
+  if (!draft) { mfPublishMessage("请先选择一份草稿。", true); return; }
+  const useVariant = mfPublishState.variant && mfPublishState.platform === "wechat";
+  const url = useVariant ? `/api/draft-variants/${mfPublishState.variant.id}/export?format=html` : `/api/drafts/${draft.id}/export?format=html`;
+  mfDownloadUrl(url, `mediaforge-${mfPublishState.platform}-${draft.id}.html`);
+  mfPublishMessage("已开始下载 HTML（适合公众号图文排版或浏览器打开后另存 PDF）。");
+});
+$("#publish-open-platform")?.addEventListener("click", () => {
+  const platform = mfPublishState.platform || $("#publish-platform-select")?.value || "wechat";
+  const url = MF_PUBLISH_CENTERS[platform];
+  if (!url) { mfPublishMessage("暂未收录该平台的创作中心地址，请手动打开平台官网。", true); return; }
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  document.body.append(a); a.click(); a.remove();
+  mfPublishMessage(`已在新标签页打开${mfPlatformLabel(platform)}创作中心；发布前请再次核对内容与平台规则。`);
+});
+$("#publish-load-checklist")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const platform = $("#publish-platform-select")?.value || "wechat";
+  const box = $("#publish-checklist-box");
+  if (!box) return;
+  btn.disabled = true;
+  try {
+    const data = await api(`/api/publishing/checklist?platform=${encodeURIComponent(platform)}&format=json`);
+    const title = mfEl("h4", "", data.title || `${mfPlatformLabel(platform)}发布前检查清单`);
+    const list = document.createElement("ol");
+    for (const step of data.steps || []) list.append(mfEl("li", "", String(step)));
+    const notice = mfEl("p", "notice", data.notice || "");
+    const dl = mfEl("a", "ghost-btn", "下载 Markdown 版检查清单");
+    dl.href = `/api/publishing/checklist?platform=${encodeURIComponent(platform)}`;
+    dl.download = `mediaforge-${platform}-publishing-checklist.md`;
+    box.replaceChildren(title, list, notice, dl);
+    box.hidden = false;
+    mfPublishMessage("检查清单已载入，发布前请逐项确认。");
+  } catch (error) { mfPublishMessage(mfFriendlyError(error.message), true); }
+  finally { btn.disabled = false; }
+});
+$("#publish-mark-done")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const draft = mfPublishState.draft, platform = mfPublishState.platform || "wechat";
+  if (!draft) { mfPublishMessage("请先选择一份草稿。", true); return; }
+  if (!window.confirm(`确认已将《${mfPublishState.title}》人工发布到${mfPlatformLabel(platform)}？\n\n这只会在本地内容日历里记录「已发布（人工记录）」，不会替你操作平台，也不代表平台已审核通过。`)) return;
+  btn.disabled = true;
+  try {
+    await api("/api/calendar", { method: "POST", body: JSON.stringify({
+      title: mfPublishState.title, scheduled_at: new Date().toISOString(), platform, status: "published",
+      topic_id: draft.topic_id || null, draft_id: draft.id,
+      notes: `发布助手人工记录为已发布；请补填作品链接与后台数据。${mfPublishState.variant ? `使用平台版本 #${mfPublishState.variant.id}` : "使用草稿原文"}`,
+    }) });
+    mfPublishMessage("已记录到内容日历（已发布 · 人工记录）。记得保存作品链接并到复盘区导入后台数据。");
+    mfToast("已记录为已发布（人工记录）");
+    loadCalendar().catch(() => {}); loadOverview().catch(() => {});
+  } catch (error) { mfPublishMessage(mfFriendlyError(error.message), true); }
+  finally { btn.disabled = false; }
+});
+
+/* --------------------------------------------------------------------------
+   10. v0.5 AI 模型连接设置（本机保存 / 环境变量优先 / 测试连接）
+   -------------------------------------------------------------------------- */
+let mfAiSettingsState = { settings: null, presets: [] };
+function mfAiSourceLabel(source) {
+  return { environment: "环境变量", local_settings: "本机设置文件", none: "未配置" }[source] || "未配置";
+}
+function mfSetAiSettingsMessage(text, isError = false) {
+  const el = $("#ai-settings-message");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("is-error", Boolean(isError));
+}
+function mfApplyAiPreset(preset, button) {
+  if (!preset || mfAiSettingsState.settings?.env_locked) return;
+  const base = $("#ai-base-url"), model = $("#ai-model");
+  if (base) base.value = preset.base_url || "";
+  if (model) model.value = preset.model || "";
+  document.querySelectorAll("#ai-provider-presets .provider-preset").forEach(btn => btn.classList.toggle("is-active", btn === button));
+  const key = $("#ai-api-key");
+  if (key) {
+    key.value = "";
+    key.placeholder = preset.id === "custom" ? "填写你的中转站 / 兼容接口 API Key" : `填写 ${preset.name} 的 API Key`;
+    if (!preset.base_url) base?.focus(); else key?.focus();
+  }
+  mfSetAiSettingsMessage(preset.id === "custom" ? "已选择「自定义 / 中转站」：请填写接口地址、模型和 API Key，然后点「保存配置」。" : `已填入「${preset.name}」的地址与模型；填入 API Key 后保存，或先点「测试连接」。`);
+}
+function mfRenderAiSettingsForm(settings) {
+  mfAiSettingsState.settings = settings;
+  const s = settings || {};
+  const presetsBox = $("#ai-provider-presets");
+  if (presetsBox) {
+    mfAiSettingsState.presets = s.presets || [];
+    presetsBox.replaceChildren(...mfAiSettingsState.presets.map(preset => {
+      const btn = mfEl("button", "provider-preset", preset.name);
+      btn.type = "button"; btn.dataset.presetId = preset.id;
+      btn.title = `${preset.note || ""}${preset.base_url ? "\n" + preset.base_url : ""}`;
+      if ((s.base_url && preset.base_url && s.base_url === preset.base_url) || (s.model && preset.model === s.model)) btn.classList.add("is-active");
+      btn.disabled = Boolean(s.env_locked);
+      btn.addEventListener("click", () => mfApplyAiPreset(preset, btn));
+      return btn;
+    }));
+  }
+  const locked = Boolean(s.env_locked);
+  const base = $("#ai-base-url"), model = $("#ai-model"), key = $("#ai-api-key"), allow = $("#ai-allow-local");
+  if (base) { base.value = s.base_url || ""; base.disabled = locked; }
+  if (model) { model.value = s.model || ""; model.disabled = locked; }
+  if (allow) { allow.checked = Boolean(s.allow_local_http); allow.disabled = locked; }
+  if (key) {
+    key.value = "";
+    key.disabled = locked;
+    key.placeholder = locked ? "由环境变量 MEDIAFORGE_AI_API_KEY 提供（此处不回显）" : (s.api_key_configured ? "已保存 Key · 留空表示保持不变" : "sk-...（可留空，部分本机接口不需要 Key）");
+  }
+  const save = $("#ai-settings-save"), clear = $("#btn-ai-clear");
+  if (save) save.disabled = locked;
+  if (clear) { clear.disabled = locked || !s.api_key_configured && !s.configured; }
+  const badge = $("#ai-settings-badge");
+  if (badge) {
+    if (s.configured) badge.textContent = `已连接 · ${safeText(s.model || "模型")}（${mfAiSourceLabel(s.source)}）`;
+    else if (locked) badge.textContent = "环境变量不完整";
+    else badge.textContent = "未连接（可选 · 本地写作可用）";
+  }
+  if (locked) mfSetAiSettingsMessage("当前由环境变量提供配置，页面只展示状态，不能覆盖或清除。");
+}
+async function mfRefreshAiConnectionStatus(showMessage = true) {
+  try {
+    const data = await loadAIStatus();
+    await loadSettings();
+    if (!showMessage) return data;
+    const message = $("#settings-ai-message");
+    if (message) {
+      if (data?.configured) {
+        message.textContent = `已连接 · ${safeText(data.model || "模型")}（${mfAiSourceLabel(data.source)}）`;
+        message.classList.remove("is-error");
+      } else {
+        message.textContent = "未连接 AI 模型：可以用本地提纲与本地适配；要启用 AI，请在上方填写并保存配置。";
+        message.classList.add("is-error");
+      }
+    }
+    return data;
+  } catch (error) {
+    const message = $("#settings-ai-message");
+    if (message) { message.textContent = mfFriendlyError(error.message); message.classList.add("is-error"); }
+    return null;
+  }
+}
+loadSettings = async function () {
+  const statusBox = $("#settings-status");
+  const versionTag = $("#settings-version");
+  if (!statusBox) return;
+  let health = mfHealthInfo;
+  try { health = mfHealthInfo = await api("/api/health"); } catch (_) {}
+  let summary = null;
+  try { summary = await api("/api/dashboard/summary"); } catch (_) {}
+  let ai = null;
+  try { ai = await api("/api/ai/status"); } catch (_) {}
+  let settingsPayload = null;
+  try { settingsPayload = (await api("/api/ai/settings")).settings; } catch (_) {}
+  if (!settingsPayload && ai) settingsPayload = ai;
+  if (settingsPayload) mfRenderAiSettingsForm(settingsPayload);
+  if (versionTag) versionTag.textContent = health ? `v${health.version}` : "未知版本";
+  const aiText = settingsPayload
+    ? (settingsPayload.configured ? `已连接 · ${settingsPayload.model || "未知模型"}（${mfAiSourceLabel(settingsPayload.source)}）` : "未连接（仍可用本地提纲与本地平台适配）")
+    : "未知";
+  const rows = [
+    ["服务版本", health ? `v${health.version} · ${health.stage || "ok"}` : "不可用"],
+    ["AI 模型", aiText],
+    ["凭证存储", settingsPayload ? (settingsPayload.env_locked ? "环境变量（页面只读）" : settingsPayload.api_key_configured ? "本机 ai_settings.json（0600，不回显）" : "尚未设置") : "—"],
+    ["热点来源", summary ? `${summary.sources_enabled}/${summary.sources_total} 启用` : "—"],
+    ["采集内容", summary ? `${summary.items_total} 条` : "—"],
+    ["导入历史文章", summary ? `${summary.articles_imported} 篇` : "—"],
+    ["已保存草稿", summary ? `${summary.drafts_saved} 份` : "—"],
+    ["能力清单", health && Array.isArray(health.capabilities) ? `${health.capabilities.length} 项已启用` : "—"],
+  ];
+  statusBox.replaceChildren(...rows.map(([k, v]) => {
+    const row = mfEl("div", "kv-row");
+    row.append(mfEl("span", "", k), mfEl("b", "", String(v)));
+    return row;
+  }));
+};
+$("#ai-settings-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const s = mfAiSettingsState.settings || {};
+  if (s.env_locked) { mfSetAiSettingsMessage("当前由环境变量提供配置；如需在页面修改，请先移除 MEDIAFORGE_AI_* 环境变量并重启服务。", true); return; }
+  const save = $("#ai-settings-save");
+  const payload = {
+    base_url: $("#ai-base-url").value.trim(),
+    model: $("#ai-model").value.trim(),
+    allow_local_http: Boolean($("#ai-allow-local").checked),
+  };
+  const keyValue = $("#ai-api-key").value.trim();
+  if (keyValue) payload.api_key = keyValue;
+  if (save) save.disabled = true;
+  mfSetAiSettingsMessage("正在保存配置到本机…");
+  try {
+    const result = await api("/api/ai/settings", { method: "PUT", body: JSON.stringify(payload) });
+    mfRenderAiSettingsForm(result.settings);
+    mfSetAiSettingsMessage(result.notice || "AI 配置已保存到本机。");
+    mfToast("AI 配置已保存");
+    await Promise.all([loadAIStatus().catch(() => {}), loadSettings().catch(() => {})]);
+  } catch (error) { mfSetAiSettingsMessage(mfFriendlyError(error.message), true); }
+  finally { if (save && !(mfAiSettingsState.settings || {}).env_locked) save.disabled = false; }
+});
+$("#btn-ai-settings-test")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const s = mfAiSettingsState.settings || {};
+  const payload = {};
+  if (!s.env_locked) {
+    payload.base_url = $("#ai-base-url").value.trim();
+    payload.model = $("#ai-model").value.trim();
+    payload.allow_local_http = Boolean($("#ai-allow-local").checked);
+    const keyValue = $("#ai-api-key").value.trim();
+    if (keyValue) payload.api_key = keyValue;
+    if (!payload.base_url || !payload.model) { mfSetAiSettingsMessage("请先填写接口地址（Base URL）和模型名称，再测试连接。", true); return; }
+  }
+  btn.disabled = true;
+  mfSetAiSettingsMessage("正在向模型发送一条最小测试消息…");
+  try {
+    const result = await api("/api/ai/settings/test", { method: "POST", body: JSON.stringify(payload) });
+    mfSetAiSettingsMessage(`连接成功：模型 ${result.model} 返回「${result.reply || "OK"}」，延迟 ${result.latency_ms} ms（${result.provider_host || "接口"}）。${s.env_locked ? "" : " 记得点「保存配置」让设置生效。"}`);
+    mfToast("AI 连接测试成功");
+  } catch (error) { mfSetAiSettingsMessage(mfFriendlyError(error.message), true); }
+  finally { btn.disabled = false; }
+});
+$("#btn-ai-clear")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  if (mfAiSettingsState.settings?.env_locked) { mfSetAiSettingsMessage("当前由环境变量提供配置，不能在页面清除。", true); return; }
+  if (!window.confirm("清除本机保存的 AI 接口地址、模型和 API Key？\n\n清除后仍可使用本地提纲、本地平台适配和其他本地功能。")) return;
+  btn.disabled = true;
+  try {
+    const result = await api("/api/ai/settings", { method: "DELETE" });
+    mfRenderAiSettingsForm(result.settings);
+    mfSetAiSettingsMessage(result.notice || "已清除本机保存的 AI 配置。");
+    mfToast("已清除本机 AI 配置");
+    await Promise.all([loadAIStatus().catch(() => {}), loadSettings().catch(() => {})]);
+  } catch (error) { mfSetAiSettingsMessage(mfFriendlyError(error.message), true); }
+  finally { btn.disabled = false; }
+});
+
 (function mfInit() {
   // 健康状态文案（去掉重复圆点，由 CSS 渲染状态点）
   api("/api/health").then(data => {
@@ -3060,7 +3793,12 @@ $("#btn-refresh-all")?.addEventListener("click", async (event) => {
     mfHealthInfo = data;
   }).catch(() => {});
   const initial = String(location.hash || "").replace(/^#/, "").split("?")[0];
-  mfActivateView(MF_VIEW_META[initial] ? initial : "overview", { silent: true });
+  mfActivateView(MF_VIEW_META[initial] ? initial : "overview", { silent: false });
+  // 旧页面里部分内层面板（#profile/#topics/#format/#publish 等）与视图 hash 同名，浏览器会在 load 后按锚点滚动；
+  // 首次加载时延迟把页面拉回顶部，避免直接刷新 /#publish 时停在页面中间。
+  const mfResetInitialScroll = () => { try { window.scrollTo(0, 0); } catch (_) {} };
+  if (document.readyState === "complete") setTimeout(mfResetInitialScroll, 0);
+  else window.addEventListener("load", () => setTimeout(mfResetInitialScroll, 0), { once: true });
   mfUpdateChecklistLink();
 })();
 

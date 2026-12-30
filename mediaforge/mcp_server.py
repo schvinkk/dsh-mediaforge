@@ -13,7 +13,7 @@ from . import __version__
 from .ai import (
     AIConfig, OpenAICompatibleClient, analyze_creator_profile as analyze_creator_profile_with_ai,
     generate_article_draft, generate_platform_variant as generate_platform_variant_with_ai,
-    suggest_draft_titles, compose_draft_text,
+    suggest_draft_titles, compose_draft_text, resolve_ai_config,
 )
 from .articles import ArticleLibrary
 from .briefs import ResearchBriefBuilder
@@ -122,7 +122,7 @@ def create_mcp_server(database: Database | None = None):
     @server.tool()
     def analyze_creator_profile() -> dict:
         """Send up to 10 imported article excerpts to the configured AI provider for profile suggestions; does not save them."""
-        client = OpenAICompatibleClient(AIConfig.from_env())
+        client = OpenAICompatibleClient(resolve_ai_config())
         articles = db.get_creator_article_texts(10)
         if not articles:
             raise ValueError("Import creator-owned articles before profile analysis")
@@ -159,7 +159,7 @@ def create_mcp_server(database: Database | None = None):
     @server.tool()
     def get_ai_provider_status() -> dict:
         """Check configured model name and credential presence; never returns API keys."""
-        config = AIConfig.from_env()
+        config = resolve_ai_config()
         if not config.configured:
             return {"configured": False, "credential_present": bool(config.api_key)}
         return OpenAICompatibleClient(config).status()
@@ -172,7 +172,7 @@ def create_mcp_server(database: Database | None = None):
     @server.tool()
     def generate_draft(topic_id: int, instruction: str = "") -> dict:
         """Generate and save a local AI article draft from a research brief. Does not publish."""
-        client = OpenAICompatibleClient(AIConfig.from_env())
+        client = OpenAICompatibleClient(resolve_ai_config())
         brief = ResearchBriefBuilder(db).build(topic_id)
         body = generate_article_draft(client, brief, instruction)
         first_line = next((line.strip() for line in body.splitlines() if line.strip()), "Untitled draft")
@@ -207,7 +207,7 @@ def create_mcp_server(database: Database | None = None):
         if draft is None:
             raise ValueError("Draft not found")
         profile = get_platform_profile(platform)
-        client = OpenAICompatibleClient(AIConfig.from_env())
+        client = OpenAICompatibleClient(resolve_ai_config())
         brief = ResearchBriefBuilder(db).build(draft["topic_id"])
         body = generate_platform_variant_with_ai(client, draft, brief, profile)
         variant = db.save_draft_variant(draft_id, profile["id"], body, client.config.model)
@@ -244,7 +244,7 @@ def create_mcp_server(database: Database | None = None):
         draft = db.get_draft(draft_id)
         if draft is None:
             raise ValueError("Draft not found")
-        client = OpenAICompatibleClient(AIConfig.from_env())
+        client = OpenAICompatibleClient(resolve_ai_config())
         action = (action or "titles").strip().lower()
         if action == "titles":
             return {"titles": suggest_draft_titles(client, draft)}

@@ -8,7 +8,7 @@
 // Usage: node tests/hosted_edge_harness.mjs
 
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -183,7 +183,7 @@ globalThis.Deno = {
   env: { get: (key) => ({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY }[key] ?? "") },
   serve: (handler) => { edgeHandler = handler; return { finished: Promise.resolve() }; },
 };
-await import(EDGE_ENTRY);
+await import(pathToFileURL(EDGE_ENTRY).href);
 assert.equal(typeof edgeHandler, "function", "Edge handler was not registered via Deno.serve");
 
 // ---------------------------------------------------------------- seed data
@@ -265,7 +265,7 @@ function check(name, condition, detail = "") {
 {
   const res = await call("GET", "/api/health", { token: null });
   const data = await readJson(res);
-  check("health ok", res.status === 200 && data.ok === true && data.version === "0.4.3" && Array.isArray(data.capabilities) && data.capabilities.includes("overview_dashboard"), JSON.stringify(data));
+  check("health ok", res.status === 200 && data.ok === true && data.version === "0.5.0" && Array.isArray(data.capabilities) && data.capabilities.includes("overview_dashboard"), JSON.stringify(data));
   const unauth = await call("GET", "/api/overview", { token: null });
   check("unauthenticated rejected", unauth.status === 401);
   const overview = await call("GET", "/api/overview");
@@ -286,10 +286,11 @@ function check(name, condition, detail = "") {
 {
   const res = await call("GET", "/api/sources/templates");
   const data = await readJson(res);
-  check("templates count", res.status === 200 && data.count === 22 && data.categories.length === 4, JSON.stringify({ c: data.count, g: (data.categories || []).length }));
+  check("templates count", res.status === 200 && data.count === 51 && data.categories.length === 9, JSON.stringify({ c: data.count, g: (data.categories || []).length }));
   const urls = data.categories.flatMap((group) => group.items.map((item) => item.url));
-  check("templates unique urls", new Set(urls).size === 22);
-  check("templates have 36kr", urls.includes("https://36kr.com/feed"));
+  check("templates unique urls", new Set(urls).size === 51);
+  check("templates include sspai", urls.includes("https://sspai.com/feed"));
+  check("templates include education & health", (data.categories || []).some(c => c.name === "教育与健康" && c.items.length >= 5));
 }
 
 // items: pagination / filter / search

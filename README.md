@@ -1,105 +1,89 @@
-# DSH MediaForge
+# DSH MediaForge · 小K自媒体工坊
 
-> **AI-powered multi-platform creator intelligence, research, writing and publishing workspace.**  
-> **AI 全平台自媒体情报、选题、创作与排版工作台。**
+> **把「今天写什么、怎么写、发到哪」变成一条普通人也能走通的创作流水线。**  
+> **Editorial Studio for independent creators — trend radar, topic desk, draft room, platform formatter and publishing checklist. Local-first, AI optional, open source (MIT).**
 
-[简体中文](#中文) · [English](#english) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Credits](CREDITS.md) · [Publishing](docs/PUBLISHING.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [API reference](docs/API.md) · [Platform integration research](docs/PLATFORM_INTEGRATION_RESEARCH.md)
-
-**Status: early development / creator workflow MVP.** This repository is being built as a real, independently runnable product. Features are marked by their actual implementation status; planned integrations are not presented as working features.
+[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
-### 界面实拍
+**当前版本：`v0.5.0` · 创作者编辑部（Editorial Studio）**  
+一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
 
-| 总览 · 热点 → 选题 → 创作 → 排版 → 复盘 | 热点雷达 · 22 个公开源模板 |
+### 界面实拍（v0.5.0 · 演示数据）
+
+| 总览 · 今天该做什么一目了然 | 第一次打开 · 四步上手清单 |
 | --- | --- |
-| ![总览](docs/assets/overview.png) | ![热点雷达](docs/assets/radar.png) |
-| **AI 创作 · 草稿与写作助手** | **核心闭环** |
-| ![AI 创作](docs/assets/editor.png) | 热点发现 → 账号画像 → 选题研究 → AI 创作 → 多平台排版 → 内容日历 → 内容诊断 → 发布复盘 |
+| ![总览](docs/assets/overview.png) | ![新手起步](docs/assets/fresh.png) |
+| **账号画像 · 12 个赛道卡片点一下自动预填** | **热点雷达 · 51 个公开 RSS/Atom 源模板 / 9 大分类** |
+| ![账号画像](docs/assets/profile.png) | ![热点雷达](docs/assets/radar.png) |
+| **选题库 · 每条只留 4 个主操作，其余收进「更多操作」** | **AI 创作 · 本地免 AI 提纲与 AI 写稿并存** |
+| ![选题库](docs/assets/topics.png) | ![AI 创作](docs/assets/editor.png) |
+| **多平台排版 · 7 个平台规则适配，可先本地适配再决定用不用 AI** | **发布助手 · 平台入口、检查清单、复制与导出** |
+| ![多平台排版](docs/assets/format.png) | ![发布助手](docs/assets/publish.png) |
+| **设置 · 8 个 AI 预设 / 自定义中转站，测试连接后再保存** | **本地优先 · 数据备份与导出** |
+| ![AI 设置](docs/assets/settings.png) | 完整 JSON 备份 / OPML 订阅源 / ICS 内容日历，三份文件各管一件事 |
 
-<sub>真实运行界面截图（v0.4.2 本地服务，品牌名「小K自媒体工坊 · 创作者情报工作台」）。</sub>
+<sub>截图来自 v0.5.0 真实运行界面（使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
 
 ## 中文
 
-### 项目是什么
+### 为什么做这个项目
 
-DSH MediaForge 面向自媒体作者、内容团队和独立创作者，目标是把「发现值得写的内容」到「完成多平台发布准备」串成一个可追溯、可复用的工作流：
+很多自媒体新手不是没有想法，而是被工具劝退：先装一堆插件、再理解一堆术语、还要来回切换热点网站、笔记软件、排版工具和平台后台。DSH MediaForge 想解决的是这个问题：
 
-1. **热点发现**：聚合公开热榜、RSS/Atom、新闻站点、官方公告和开源项目动态。
-2. **账号画像**：从作者主动导入的历史文章中提取赛道、受众、主题、表达风格和内容边界。
-3. **选题判断**：结合热点时效、跨来源出现情况、账号匹配度、竞争程度和证据质量，给出可解释的选题建议。
-4. **深度研究**：保存原始链接、发布时间、抓取时间和关键证据；可主动调用 AI 整理主张、支持/反向摘录与待确认问题，并对引用进行本地逐字校验；分析结果保存在本地历史记录中，可追溯模型和时间，并导出 Markdown 报告；这不是事实核验，仍需打开原文人工核对。
-5. **AI 创作**：生成文章草稿和平台专属版本；可选引用已保存的证据分析，强调来源冲突、待核实项和原文链接，不把 AI 摘录判断当作事实核验。
-6. **多平台排版**：面向微信公众号、抖音图文、小红书、微博、百度百家号、知乎、今日头条等输出适配内容。
-7. **发布准备与复盘**：优先使用平台官方接口；无官方或获准接口时提供复制、导出和人工发布流程，并记录作者提供的表现数据。
+- **打开就知道今天做什么**：总览页的「今日工作台 + 新手四步清单」告诉你下一步点哪里。
+- **按你的账号和赛道来找内容**：12 个赛道画像（AI 工具、科技商业、教育学习、健康心理、生活方式、亲子、影视体育、设计数码、汽车出行等）点一下自动填好受众、关键词、语气和主阵地。
+- **不接 AI 也能用**：本地提纲、本地 7 平台规则适配、发布检查清单、内容日历全部离线可用，不拿「先配 API Key」卡住新手。
+- **想用 AI 时门槛足够低**：设置页内置 DeepSeek、通义千问、智谱、Kimi、硅基流动、OpenAI、OpenRouter 7 个预设 + 自定义/中转站，支持「测试连接」后再保存。
+- **重视真实可用性**：每个关键流程都有自动化测试与真实浏览器走查，不把「规划中」写成「已完成」。
 
-本项目不承诺“保证爆款”或“保证进入流量池”。它通过时效、相关性、可信来源、差异化表达和数据反馈，帮助作者提高内容决策质量。
+### 一条完整的创作流程
 
-### 产品形态
+1. **选赛道 / 填账号画像**（`画像`）：不知道怎么填就点一张赛道卡片，自动预填赛道、受众、语气、关键词、排除词、内容目标、主发平台；之后可以自由改。
+2. **收热点**（`热点雷达`）：按 9 大分类浏览 51 个公开 RSS/Atom 源模板，搜索过滤后「一键批量订阅」；也可以自己粘贴任意公开 RSS/Atom 地址。同步后在「采集条目」里按来源筛选、搜索、分页浏览，感兴趣的直接「转为选题」。
+3. **看选题**（`选题库`）：系统按时效、跨来源、画像关键词匹配、证据数量给出可解释的规则分。每条选题默认只显示 4 个主操作：
+   - **先写本地提纲（免 AI）**：立刻生成带来源链接、待补充占位、可编辑提纲的草稿；
+   - **AI 写稿**：未配置 AI 时给出中文引导；
+   - **查看详情**：展开评分拆解与来源证据；
+   - **更多操作 ▾**：查看来源、导出研究简报、根据证据分析生成草稿、AI 证据分析、加入内容日历、收藏/开始创作/完成/忽略等收进折叠区，不把界面堆成按钮墙。
+4. **写稿**（`AI 创作`）：左侧草稿库 + 右侧 Markdown 编辑器；保存、修订历史、导出 Markdown；顶部写作助手（标题建议、开头钩子、列大纲、润色、精简、扩写）按需调用 AI，也支持不调用 AI 的本地提纲入口。
+5. **适配平台**（`多平台排版`）：选草稿 × 平台，可先点「本地规则适配」（微信公众号 / 小红书 / 抖音 / 微博 / 百家号 / 知乎 / 今日头条），不消耗 token；想要更贴合再点 AI 生成。每个版本有字数统计、复制、Markdown 下载，公众号支持 HTML 导出。
+6. **排期**（`内容日历`）：月视图点日期回填，记录平台、状态与关联选题，支持 `.ics` 导出。
+7. **发布前检查**（`发布助手`）：选好草稿和平台，一键拉取该平台的发布检查清单（界面渲染 + 可复制 + 可下载 JSON/Markdown）；附带 7 个平台创作中心直达链接，复制正文后去平台发布，回来后手动标记「已发布」。**不做绕过官方能力的自动群发。**
+8. **复盘**（`内容诊断` / `发布与复盘`）：粘贴标题正文做编辑质量检查；导入创作者中心导出的表现数据，按同口径查看。
 
-- **独立 Web App**：可本地运行，也可部署到自己的服务器。
-- **Universal Skill**：平台无关的标准 Skill 核心，可被支持 Skill/指令文件的 AI 客户端使用；提供客户端适配说明，但不依赖任何单一模型或平台。
-- **DSH 插件**：作为 DSH 生态的一个可选入口，调用同一核心能力；不是通用 Skill 的前提。
-- **网站板块入口**：已集成到「小K的小匣子」主站 `/mediaforge/`，由 Cloudflare Worker 提供同域入口与静态资源代理，Supabase Edge Function `mediaforge-api` 处理 API，Supabase Postgres 保存账号隔离的数据；使用主站账号凭据，不再设置第二套工作台密码。托管版已部署微信公众号直连 API 和抖音 OAuth/图文投稿路由；真实平台调用仍需配置抖音开放平台应用，并使用获准的公众号/抖音测试账号验收。
+### v0.5.0「创作者编辑部」主要更新
 
-### 当前开发原则
-
-- 先做独立产品，后做网站接入。
-- 先建立可测试的核心数据模型与工作流，再增加平台连接器。
-- 公开数据源优先；遵守 robots、平台服务条款、速率限制、版权和隐私要求。
-- 不绕过登录、验证码、付费墙或访问控制；不把未经授权的自动发布作为默认能力。
-- 第三方项目只在许可证允许的范围内复用代码/数据；所有借鉴、依赖、数据集和适配器在 [CREDITS.md](CREDITS.md) 明确署名。
-- AI 输出必须保留来源，标注不确定性，不编造热度、阅读量或事实。
+- **全新视觉与信息架构**：暖纸底 `#f7f0e1` + 墨绿 `#1f5c46` + 番茄红 + 向日葵黄的编辑部风格，去除浓重「AI 科技蓝紫」；10 个视图统一侧栏/顶栏、响应式三档断点、修正 hash 锚点滚动与吸顶遮挡问题。
+- **小白友好重做**：总览新手四步清单、选题卡片大瘦身（13+ 按钮 → 4 个主操作 + 折叠更多）、设置页备份说明卡片、模板源 URL 单行省略、全站中文错误提示与 toast。
+- **账号画像 2.0**：新增 `track_key` / `primary_platform` / `platforms` / `goals`，12 赛道卡片一键预填、7 平台与内容目标 chips；旧数据库自动迁移。
+- **热点雷达 2.0**：源模板从 22 个 / 4 类扩展到 **51 个 / 9 类**（每个模板唯一 URL，已同步到托管 Edge），支持分类筛选与批量订阅。
+- **免 AI 也能产出**：
+  - `POST /api/topics/{id}/outline`：本地提纲生成并直接存为草稿（`model=local-outline-v1`），包含来源链接、`[待补充]` / `[待核实]` 占位与画像字段；不需要任何 AI 配置。
+  - `POST /api/drafts/{id}/variants` 的 `mode: "local"`（也接受 `offline` / `rule`）：本地确定性 7 平台适配（`model=local-adapter-v1`），保留来源链接不消耗 token；AI 模式未配置时返回清晰 503 中文引导。
+- **AI 配置真正可用了**：设置页支持预设选择、自定义 Base URL / 模型 / API Key、HTTP 本地网关开关、「测试连接」、保存与清除；Key 以原子写 `0600` 存入数据库同目录 `ai_settings.json`，接口**绝不回显** Key；环境变量优先且会锁定本地设置（409 提示）。内置 8 个预设（含自定义/中转站），可对接任意 OpenAI-compatible 接口（含网站中转站）。
+- **发布助手**：7 平台创作中心链接、草稿 × 平台预览、`GET /api/publishing/checklist?platform=&format=json`（同时保留 Markdown 输出）、复制正文、下载清单、标记已发布。
+- **设置页整理**：AI 配置与状态合一，增加完整 JSON 备份 / OPML / ICS 三份导出的用途说明；状态徽标区分「本机设置文件」与「环境变量锁定」。
 
 ### 当前已实现（以代码和测试为准）
 
-- RSS 2.0 / Atom feed 解析与标准化；支持 OPML 来源批量导入/导出，便于与阅读器和其他聚合工具交换订阅源。
-- URL canonicalization：移除常见追踪参数并按规范 URL 合并重复内容，同时保留每个 RSS 来源各自的标题、摘要、作者和时间信息，供后续证据链使用。
-- SQLite 本地持久化：来源元数据、采集内容、账号画像、作者历史文章、选题候选及其多来源证据关联。
-- HTTP API：来源管理（启用/停用、OPML 导入导出）、单源/批量同步、内容搜索、账号画像、文章导入/导出、选题生命周期、研究简报、AI 草稿、平台版本和本地内容日历（时区感知排期、平台/状态筛选、选题关联、人工状态记录和 .ics 日历导出）。
-- Web 工作台：动态仪表盘、采集内容搜索；添加 RSS/Atom 来源、手动同步、查看采集结果、编辑账号画像、导入 TXT/Markdown/HTML 历史文章，并支持 JSON 备份导入/导出往返、查看文章/段落/句长分布、段落结构、第一/二人称与互动线索、平台构成等可复算写作风格指标，并可主动调用 AI 结合指标生成画像建议（需人工应用）、生成标题相似度聚类选题、导出来源可追溯的 Markdown 研究简报。
-- Python wheel：包含核心服务和打包后的 Web 静态资源，可通过 `pip install .` 安装。
-- 可选 MCP stdio 服务：安装 `pip install ".[mcp]"`（Python 3.11+）后，Claude、Cursor、VS Code 等支持本地 MCP 的宿主可调用 MediaForge 工具；不依赖 DSH。
-- AI 写作：首个 OpenAI-compatible Chat Completions 客户端，基于研究简报、可编辑账号画像和聚合写作风格指标生成可追溯草稿；可选纳入同一选题已保存的 AI 证据分析，保留冲突与待核实项，并在草稿中记录所使用的分析版本；
-- 内容诊断：可在 Web 工作台粘贴标题、正文和来源链接，获得可解释的编辑质量提示。
-- 平台接入能力目录：展示七个平台的授权、作品读取、数据分析和发布接口调研状态。托管版已实现微信公众号 AppID/AppSecret 直连、令牌刷新、封面/正文图片上传、草稿创建、明确确认后的发布提交、发布状态查询和 Data Cube 统计；已实现抖音官方 OAuth、基础资料读取、图片上传和明确确认后的图文投稿。抖音连接需要配置 Client Key/Secret、回调 URI 与 `user_info,video.create` scope；视频发布和抖音数据分析尚未实现。小红书、微博、知乎、今日头条、百家号仍未接入自动授权/发布。
-- 账号安全底座：已实现 AES-256-GCM 令牌与 AppSecret 加密存储；加密密钥由数据库内 Supabase Vault 生成并保管，Edge Function 通过仅授予 `service_role` 的 RPC 获取，不要求把加密密钥写入源码或浏览器。OAuth state 为短时、单次使用并以哈希保存；账号元数据列表和本地令牌清除已接入。
-- 本地独立服务与网站托管版状态分开管理。网站版只使用主站账号登录，不收集微信或抖音平台登录密码；微信公众号使用 AppID/AppSecret 官方 API 方式，抖音使用官方 OAuth 用户授权。
-- 其他平台 OAuth 授权、数据读取和发布连接器仍按平台逐个开发。
-- 支持手动编辑、保存、修订历史和 Markdown 下载；AI 密钥只从环境变量读取，草稿不会自动发布。
-- 平台版本：为微信公众号、小红书、抖音、微博、百家号、知乎和今日头条定义输出契约，并可调用 AI 生成各平台独立版本；当前可下载 Markdown 版本，并提供基础微信公众号 HTML 导出。公众号草稿/发布接口需要账号主体、认证状态和微信接口权限；抖音图文投稿需要应用权限及用户 `video.create` 授权，投稿审核期间仅自己可见。
-- 基础安全措施：RSS 抓取仅允许 HTTP(S) 默认端口；检查全部 DNS 应答并将实际 socket 固定到已验证的公网 IP，防止 DNS 重绑定；禁用环境代理；重定向重新校验；限制响应大小、超时和每主机速率。HTTP API 增加本地 Host/Origin 校验；非 loopback 绑定必须配置 Bearer Token。
-- GitHub Actions：Python 3.10–3.13 编译和单元测试矩阵；已验证的 CI 运行记录以仓库 Actions 页面为准。
+- RSS 2.0 / Atom 解析与标准化、URL 规范化去重、SQLite 持久化、来源启用/停用、单源/批量同步、OPML 导入导出。
+- 账号画像、历史文章导入与写作风格指标分析、AI 画像建议（可人工应用）、标题相似度聚类选题、Markdown 研究简报。
+- 选题生命周期（收藏 / 开始创作 / 完成 / 忽略 / 导出简报 / 加入日历）、证据链（原始链接、发布时间、抓取时间、逐字引用校验）、AI 证据分析及历史记录。
+- AI 写作助手：标题建议、开头钩子、大纲、润色、精简、扩写；草稿保存、修订历史、Markdown 导出、微信 HTML 导出。
+- 多平台版本：7 平台输出契约，本地规则适配 + AI 适配双模式。
+- 内容日历：时区感知排期、月视图、平台/状态筛选、`.ics` 导出；内容诊断；表现数据导入与同口径分析。
+- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.5.0）与本地能力对齐，支持主站账号隔离。
+- 托管版已实现的平台直连：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）。其余平台仍需人工发布，不伪造自动发布能力。
+- 安全：AES-256-GCM 令牌加密、OAuth state 短时单次哈希保存、RSS 抓取 SSRF 防护（公网 IP 固定、禁代理、重定向复检、响应大小/超时/限速）、本地 API Host/Origin 校验、非 loopback 绑定强制 Bearer Token。
+- **测试**：Python 全量 **181 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器（Edge CDP）走查总览、四步引导、画像预填、分类批量订阅、本地提纲、本地适配、发布助手、AI 设置测试/保存/清除、诊断与移动端布局，无 JS 异常。
 
-**0.4.3 全链路真实可用性修复（以代码和测试为准）**：
-
-- 中文界面错误统一转成中文提示（保留原始错误细节）；修复 AI 未配置等校验误伤其他错误文案。
-- 草稿保存按钮改走统一 API 客户端，保存后刷新草稿库并弹出 toast；平台版本生成失败在当前面板 + toast 明确提示。
-- 开头/钩子生成 prompt 改为直接输出 Markdown，并兼容旧版 JSON 数组响应归一化为「开头方案 N」；本地与 Edge 同步。
-- 草稿 Markdown 导出若正文首行不是标题则自动补 `# 标题`，本地下载带 `Content-Disposition`；本地与 Edge 同步。
-
-**0.4.1 托管形态对齐（历史版本）**：
-
-- **托管 Edge 与本地能力对齐**：网站托管版 `mediaforge-api` 补齐总览、22 个源模板、选题详情、条目录转化为选题、AI 草稿助手（标题/钩子/大纲/润色/精简/扩写）、近期排期、发布前检查清单（Markdown）、全库 JSON 备份、草稿与平台版本导出（Markdown / 微信公众号 HTML）等接口，并修复非法参数 500 与微信 HTML 转义问题。
-- **托管前端可用性**：修复 iframe 嵌入时账号密钥未注入 API 请求的问题；备份、研究简报、检查清单、微信 HTML 等下载链接统一走带鉴权的 Blob 下载；健康状态区分云端/本地。
-- **测试**：新增托管 Edge 契约 harness（48 项断言）与 Python 契约/一致性测试，全量 172 项通过。
-
-**0.4.0 深度优化重做（工作台 2.0，以代码和测试为准）**：
-
-- **10 视图 SPA 工作台**：总览 / 热点雷达 / 账号画像 / 选题研究 / AI 创作 / 多平台排版 / 内容日历 / 内容诊断 / 发布与复盘 / 设置；侧栏 + 顶栏导航、hash 深链、响应式三档断点、浅色/深色自适应，兼容宿主嵌入与移动端。
-- **总览仪表盘**：KPI、近 14 天采集趋势图、内容流水线、近期排期、热线选题、最新采集与活跃来源。
-- **热点雷达 2.0**：22 个公开 RSS/Atom 源模板分 4 类一键订阅；条目支持来源筛选、分页加载，可一键「转为选题」。
-- **选题研究 2.0**：排序、证据数标签、详情抽屉（评分拆解、证据来源、生成草稿、下载简报、复制标题）。
-- **AI 写作助手**：标题建议一键应用；写开头钩子 / 列大纲 / 润色 / 精简 / 扩写，支持插入或替换并自动保存修订（未配置 AI 时给出中文配置指引）。
-- **多平台排版工坊**：草稿 × 7 平台生成版本、字数统计、Markdown / 微信 HTML 导出、复制、发布检查清单联动。
-- **内容日历月视图**：42 格月历、平台色点、点击日期回填表单。
-- **新增接口与 MCP 工具**：`/api/overview`、`/api/sources/templates`、`/api/calendar/upcoming`、`/api/topics/{id}`、`/api/items/{id}/topic`、`/api/drafts/{id}/compose`、`/api/backup`，以及 `get_overview` / `create_topic_from_item` / `compose_draft`。
-
-**尚未实现/待验收**：小红书、微博、知乎、百家号、今日头条的官方账号连接与自动发布；抖音视频发布、抖音数据分析与投稿状态回查；公众号远端历史草稿读取；平台账号权限、真实上传和真实发布的端到端测试（当前没有已连接社交账号，需配置抖音应用并使用获准测试账号）；更深入的语义画像与风格建模、跨来源事实核验、非 OpenAI-compatible 的专有模型适配器、更完整的 WeChat HTML 主题和图卡/图片文件导出、Skill 与 Web App 的双向工具调用、PyPI 正式上传尚待一次性配置 PyPI Trusted Publisher（GitHub Release `v0.4.0` / `v0.4.1` / `v0.4.3` 已发布，PyPI 尚未发布）；预构建 Docker 镜像。当前选题引擎使用标题相似度规则聚类、关键词匹配和发布时间排序；它不是 AI 语义分析，类似报道也不等于事实已交叉验证，更不代表流量预测。独立本地 Python 服务仍是单用户模式；网站托管版使用主站账号凭据和服务端 account_id 隔离。
+**尚未实现 / 边界说明**：小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
 
 ### 快速开始
 
-当前仓库包含可运行的创作者工作流 MVP。运行本地服务：
+需要 Python 3.10+。
 
 ```bash
 git clone https://github.com/schvinkk/dsh-mediaforge.git
@@ -107,79 +91,96 @@ cd dsh-mediaforge
 python -m mediaforge
 ```
 
-也可以在仓库目录中安装本地 Python 包：
+或安装为本地包：
 
 ```bash
 python -m pip install .
 mediaforge
 ```
 
-当前源码版本为 0.4.3（全链路真实可用性修复）。CI 会构建 wheel 并检查安装后的资源路径；推送匹配版本的 vMAJOR.MINOR.PATCH 标签后，发布工作流会运行完整测试、构建 wheel/sdist/Universal Skill ZIP、尝试用 PyPI Trusted Publishing 发布 Python 包并创建 GitHub Release。PyPI 首次发布前，需按 [发布指南](docs/PUBLISHING.md) 完成一次 PyPI Trusted Publisher 配置；GitHub Release 不依赖 PyPI 配置，可独立完成。
+打开 <http://127.0.0.1:8765>。数据默认在 `~/.dsh-mediaforge/mediaforge.sqlite3`，可用 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 改路径。首次打开先按总览的四步清单走一遍即可。
 
-默认访问 `http://127.0.0.1:8765`。数据默认保存在用户目录 `~/.dsh-mediaforge/mediaforge.sqlite3`，可通过 `MEDIAFORGE_DATA_DIR` 或 `MEDIAFORGE_DB` 指定其他路径。
+**想用 AI？** 两种方式任选其一：
 
-添加公开 RSS/Atom 地址后，可在工作台点击「同步」或「同步全部来源」。也可调用：
+1. 打开工作台「设置 → AI 模型」，选一个预设或填你自己的中转站地址/模型/API Key，点「测试连接」通过后保存。Key 只保存在本机 `ai_settings.json`（权限 0600），界面不回显。
+2. 或者用环境变量（优先级更高，设置后界面会显示「环境变量锁定」）：
 
-- `GET /api/health` / `GET /api/dashboard/summary`
-- `GET /api/sources` / `POST /api/sources/import-opml` / `GET /api/sources/export-opml`
-- `POST /api/sources`，JSON: `{"name":"Example","url":"https://example.org/feed.xml"}`
-- `POST /api/sources/{id}/sync`
-- `POST /api/sources/sync`
-- `GET /api/items?limit=50&offset=0&q=keyword`
-- `GET /api/profile` / `PUT /api/profile`
-- `POST /api/articles/import` / `GET /api/articles` / `GET /api/articles/export?format=json|markdown`
-- `GET /api/profile/analysis` / `POST /api/profile/analyze`
-- `POST /api/topics/generate` / `GET /api/topics?status=saved` / `PUT /api/topics/{id}`
-- `GET /api/platforms` / `GET /api/ai/status` / `GET /api/accounts`
-- `POST /api/accounts/douyin/oauth/start` / `GET /oauth/douyin/callback`
-- `POST /api/accounts/wechat/connect`（AppID/AppSecret 直连；AppSecret 加密保存）
-- `POST /api/accounts/{id}/wechat/covers` / `POST /api/accounts/{id}/wechat/images`
-- `POST /api/accounts/{id}/wechat/drafts` / `GET /api/accounts/{id}/wechat/drafts`
-- `POST /api/accounts/{id}/wechat/publish` / `POST /api/accounts/{id}/wechat/publish-status`
-- `GET /api/accounts/{id}/wechat/analytics`（新版官方统计接口；认证企业账号权限受限，支持阅读、分享、账号概况与单篇详情）
-- `POST /api/analytics/import` / `GET /api/analytics` / `GET /api/analytics/performance`（跨平台统一指标归档与同口径表现分析；支持创作者中心导出的 JSON 数据，不跨平台混算，也不把账号级指标错误归因到作品）
-- `POST /api/accounts/{id}/douyin/images` / `POST /api/accounts/{id}/douyin/publish-image-text`
-- `GET /api/accounts/{id}/publications` / `POST /api/accounts/{id}/publications/{submission_id}/resolve`（仅在人工确认平台中不存在该投稿后解锁重试）
-- `POST /api/accounts/{id}/refresh` / `DELETE /api/accounts/{id}`（手动刷新或清除本地令牌；不代表远端平台撤销授权）
-- `POST /api/drafts/generate` / `PUT /api/drafts/{id}`
-- `POST /api/drafts/{id}/variants` / `GET /api/drafts/{id}/variants` / `GET /api/drafts/{id}/revisions`
-- `GET /api/drafts/{id}/export` / `GET /api/draft-variants/{id}/export?format=html`
-- `GET /api/topics/{id}/brief?format=markdown`
+```bash
+export MEDIAFORGE_AI_BASE_URL="https://api.deepseek.com/v1"
+export MEDIAFORGE_AI_MODEL="deepseek-chat"
+export MEDIAFORGE_AI_API_KEY="sk-..."
+python -m mediaforge
+```
 
-Docker Compose 本地部署：
+**不想用 AI？** 直接跳过，热点采集、选题、本地提纲、本地平台适配、日历和发布检查清单都可以独立工作。
+
+### 主要 API 一览
+
+```text
+GET  /api/health /api/dashboard/summary /api/overview
+GET  /api/sources /api/sources/templates
+POST /api/sources  /api/sources/import-opml  /api/sources/sync
+POST /api/sources/{id}/sync   GET /api/sources/export-opml
+GET  /api/items?limit=50&offset=0&q=keyword&source_id=1
+POST /api/items/{id}/topic
+GET  /api/profile             PUT /api/profile
+GET  /api/profile/analysis    POST /api/profile/analyze
+POST /api/articles/import     GET /api/articles
+POST /api/topics/generate     GET /api/topics  GET /api/topics/{id}
+POST /api/topics/{id}/outline            # 本地提纲（免 AI），直接生成草稿
+PUT  /api/topics/{id}         GET /api/topics/{id}/brief?format=markdown
+POST /api/ai/analyze          GET /api/ai/analyses
+GET  /api/ai/status           GET/PUT/DELETE /api/ai/settings
+POST /api/ai/settings/test               # 支持已保存配置或未保存表单
+POST /api/drafts/generate     PUT /api/drafts/{id}
+POST /api/drafts/{id}/compose            # 标题/钩子/大纲/润色/精简/扩写
+POST /api/drafts/{id}/variants           # mode: ai | local
+GET  /api/drafts/{id}/variants /revisions /export
+GET  /api/draft-variants/{id}/export?format=html
+POST /api/calendar/entries    GET /api/calendar/upcoming  GET /api/calendar/export.ics
+GET  /api/publishing/checklist?platform=&format=json|md
+POST /api/analytics/import    GET /api/analytics/performance
+GET  /api/backup              GET /api/platforms  GET /api/accounts
+```
+
+完整请求/响应示例见 [docs/API.md](docs/API.md)。MCP 安装见 [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md)。
+
+### 本地 / Docker
 
 ```bash
 docker compose up --build
 ```
 
-默认仅绑定本机 `127.0.0.1:8765`，数据持久化在 Docker volume。需要 AI 写作时，复制 `.env.example` 为 `.env` 并配置兼容接口的模型地址、模型名和 API Key；Key 只通过环境变量传入。默认只绑定本机。若确需绑定非 loopback 地址，必须设置强随机 `MEDIAFORGE_AUTH_TOKEN`，API 请求携带 `Authorization: Bearer <token>`；例如先设置 `MEDIAFORGE_HOST=0.0.0.0` 与 `MEDIAFORGE_AUTH_TOKEN`。这只增加 API bearer 校验，不代表具备多租户能力；当前 Web 工作台还没有令牌输入/会话管理界面，因此远程模式目前适合由带 Bearer Token 的 API 客户端调用，不应把它当作已完成远程登录的交互式 Web App。远程部署仍必须使用 HTTPS、反向代理访问控制和网络隔离。
-
-MCP 安装见 [MCP 集成文档](docs/MCP_INTEGRATION.md)。详见 [AI 模型配置](docs/AI_PROVIDERS.md)、[docs/ROADMAP.md](docs/ROADMAP.md) 和 [开源项目调研记录](docs/OPEN_SOURCE_RESEARCH.md)。
+默认只绑定 `127.0.0.1:8765`。若确需绑定非 loopback，必须配置强随机 `MEDIAFORGE_AUTH_TOKEN`，并用 HTTPS 反向代理和访问控制保护；这只提供 API Bearer 鉴权，不等于多租户远程 Web 登录。Docker 内的 AI 配置可继续用 `.env` 环境变量，或把数据目录挂载持久化后在设置页保存。
 
 ### 目录结构
 
-```
+```text
 dsh-mediaforge/
-├── mediaforge/             # Python 核心服务与领域逻辑
-├── web/                    # 独立 Web 工作台
+├── mediaforge/             # Python 核心服务、领域逻辑与内置 Web 资源
+├── web/                    # 独立 Web 工作台静态镜像（与 mediaforge/web/ 字节一致）
 ├── skills/mediaforge/      # 通用、平台无关 Skill
 ├── adapters/               # AI 客户端与 DSH 适配
 ├── config/                 # 数据源与平台能力声明
-├── docs/                   # 架构、路线图、开发文档
-├── tests/                  # 自动化测试
+├── supabase/               # 托管版 Edge Function（与本地 API 对齐）
+├── docs/                   # 架构、API、发布、AI 配置、路线图与截图
+├── tests/                  # 自动化测试（含 Edge 契约 harness）
 ├── CREDITS.md              # 第三方项目、数据和许可署名
-├── LICENSE
+├── CHANGELOG.md
+├── LICENSE                 # MIT
 └── pyproject.toml
 ```
 
 ## English
 
-DSH MediaForge is an open-source creator workflow workspace for trend discovery, audience-aware topic selection, source-grounded research, AI-assisted writing, and multi-platform formatting.
+**DSH MediaForge** is an open-source, local-first editorial workspace for independent creators: pick a creator track, collect public RSS/Atom signals, turn them into explainable topic candidates, generate a draft (with a **no-AI local outline** option), adapt it for 7 Chinese publishing platforms (with a **no-AI deterministic adapter** option), review a publishing checklist, and keep your own schedule and performance notes.
 
-It is designed around a reusable core with four optional delivery surfaces: a standalone web app, a platform-agnostic Universal Skill, a DSH plugin adapter, and a future website module. The Universal Skill is **not tied to DSH, DeepSeek, or any single model vendor**. Client-specific adapters are optional.
+**Version 0.5.0 — Editorial Studio** brings a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first".
 
-The project is in early development. Consult the roadmap and verify feature status before relying on any integration. It does not guarantee virality or platform distribution.
+AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
+
+**Status**: `v0.5.0`, actively developed. Python suite: 181 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-The original project code is licensed under MIT. Third-party code, datasets, trademarks, and platform APIs remain subject to their own licenses and terms. See [CREDITS.md](CREDITS.md) before redistributing bundled third-party material.
+Original project code is licensed under MIT. Third-party code, datasets, trademarks, and platform APIs remain subject to their own licenses and terms. See [CREDITS.md](CREDITS.md) before redistributing bundled third-party material.

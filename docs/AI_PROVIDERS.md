@@ -1,34 +1,71 @@
 # AI provider configuration
 
-MediaForge uses an OpenAI-compatible Chat Completions interface for its first AI writing adapter. This is an interoperability layer, not a claim that every model provider implements identical behavior.
+MediaForge talks to any **OpenAI-compatible Chat Completions** endpoint — a model vendor, a self-hosted gateway, or your own relay/中转站. AI is optional: local outlines, local platform adaptation, checklists, calendar and diagnosis work without any AI configuration.
 
-## Environment variables
+## Two ways to configure
+
+### 1. In the app (recommended for beginners)
+
+Open **设置 → AI 模型** in the workspace:
+
+1. Pick one of the 8 presets: DeepSeek, 通义千问 DashScope, 智谱 BigModel, Moonshot Kimi, 硅基流动, OpenAI, OpenRouter, or **自定义 / 中转站**.
+2. Adjust Base URL / Model / API Key if needed (a custom relay is just an OpenAI-compatible Base URL + model + key).
+3. Click **测试连接** — MediaForge sends a small real request (`max_tokens=256`) to verify the address, key and model before you save. You can test an unsaved form directly.
+4. Save. The key is stored atomically in `ai_settings.json` in the MediaForge data directory with file mode `0600` (owner-only). The API **never returns the key**; the UI shows only whether a key is saved and clears the input field.
+5. To remove the saved key without touching other fields, use **清除 Key**; to remove the whole local file, `DELETE /api/ai/settings`.
+
+Presets:
+
+| Preset | Base URL | Default model |
+|---|---|---|
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| 通义千问 DashScope | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| 智谱 BigModel | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
+| Moonshot Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` |
+| 自定义 / 中转站 | (your URL) | (your model) |
+
+### 2. Environment variables (higher priority)
 
 | Variable | Purpose |
 |---|---|
-| MEDIAFORGE_AI_BASE_URL | Provider API base URL, usually ending in /v1 |
-| MEDIAFORGE_AI_MODEL | Model identifier accepted by that provider |
-| MEDIAFORGE_AI_API_KEY | User-owned provider key; optional only for trusted local endpoints |
-| MEDIAFORGE_AI_TIMEOUT | Request timeout in seconds (default 45) |
-| MEDIAFORGE_AI_ALLOW_LOCAL_HTTP | Explicit opt-in for loopback HTTP model servers |
+| `MEDIAFORGE_AI_BASE_URL` | Provider API base URL, usually ending in `/v1` |
+| `MEDIAFORGE_AI_MODEL` | Model identifier accepted by that provider |
+| `MEDIAFORGE_AI_API_KEY` | User-owned provider key; optional only for trusted local endpoints |
+| `MEDIAFORGE_AI_TIMEOUT` | Request timeout in seconds (default 45, clamped 5–120) |
+| `MEDIAFORGE_AI_ALLOW_LOCAL_HTTP` | Explicit opt-in for loopback HTTP model servers (`1`/`true`/`yes`) |
 
-See [config/ai.example.env](../config/ai.example.env). Configure these variables in the environment that starts MediaForge. Do not put real keys in Git, browser storage, SQLite, screenshots, issue reports or logs.
+When environment variables fully define a provider, they take precedence over the local settings file: `/api/ai/status` reports `env_locked: true`, and attempts to overwrite/clear the local key return **409** with a Chinese explanation. Remove the environment variables and restart to return to the local file settings.
+
+See [config/ai.example.env](../config/ai.example.env). Do not put real keys in Git, browser storage, SQLite, screenshots, issue reports or logs.
+
+## API summary
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/ai/status` | `configured`, `source` (`environment` / `local_file` / `none`), `env_locked`, `presets`, `credential_storage` (`environment_only` / `local_file_0600`) |
+| `GET` | `/api/ai/settings` | Public local settings (base_url, model, has_api_key, preset, allow_local_http, path). Never returns the key. |
+| `PUT` | `/api/ai/settings` | Save base URL, model, optional new API key, `allow_local_http`, `preset_id`. Omit `api_key` to keep the saved key; send `clear_api_key: true` to remove it. |
+| `DELETE` | `/api/ai/settings` | Remove the local settings file and saved key |
+| `POST` | `/api/ai/settings/test` | Test an unsaved form payload, or the saved/environment config when the body is empty |
 
 ## Security behavior
 
 - Remote AI endpoints must use HTTPS.
-- HTTP is accepted only for loopback addresses and only when MEDIAFORGE_AI_ALLOW_LOCAL_HTTP=true.
-- The status API returns whether a credential is present; it never returns the credential.
-- Provider error response bodies are not echoed to the browser because they can contain sensitive request details.
-- The current adapter sends the selected research brief and creator instruction only when the user explicitly requests draft generation. The optional profile-analysis action sends up to 10 recently imported article excerpts (up to 5,000 characters each) only after the user clicks the analysis button.
-- Generated drafts are stored locally and are not automatically published.\n- AI profile suggestions are not saved automatically; the creator must review, apply and explicitly save them.
+- HTTP is accepted only for loopback addresses (`127.0.0.1` / `localhost`) and only when explicitly enabled (`allow_local_http` in the form or `MEDIAFORGE_AI_ALLOW_LOCAL_HTTP=true`).
+- The status/settings APIs return whether a credential is present; they never return the credential.
+- Provider error response bodies are not echoed to the browser because they can contain sensitive request details; 401 responses produce a clear Chinese hint mentioning the API Key.
+- The adapter sends the selected research brief and creator instruction only when the user explicitly requests AI generation/analysis. Local outline and local platform adaptation send **zero** AI requests.
+- Generated drafts are stored locally and are not automatically published.
+- AI profile suggestions are not saved automatically; the creator must review, apply and explicitly save them.
+- Local AI settings are excluded from `/api/backup` exports.
 
-## Compatibility
+## Compatibility and limitations
 
-Any provider exposing the expected Chat Completions request/response shape may be configured. Provider-specific base URLs, model names, authentication and rate limits are controlled by the user. This initial adapter does not claim native support for proprietary non-compatible APIs; those require separate adapters and tests.
+Any provider exposing the expected Chat Completions request/response shape may be configured, including website relay stations. Provider-specific base URLs, model names, authentication and rate limits are controlled by the user. Non-compatible proprietary APIs require separate adapters and tests.
 
 For local model servers, use a loopback URL and explicitly enable local HTTP. Do not expose an unauthenticated local model endpoint to a public network.
-
-## Output limitations
 
 The model receives a source-grounded brief and is instructed not to invent claims. That instruction is not a guarantee. Review every factual statement, open the original source links, and check numbers, quotes, dates and counter-evidence before publishing.

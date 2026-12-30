@@ -109,8 +109,10 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Push the release tag `v0.4.0`, `v0.4.1` and `v0.4.3`; verify GitHub Release assets.
 - [ ] Configure PyPI Trusted Publisher once and verify PyPI publication (GitHub Release is independent and already published).
 - [x] Align the hosted Supabase Edge Function with local 0.4.x APIs (overview, templates, item→topic, compose, calendar upcoming, checklist, backup, Markdown/WeChat HTML export) and add hosted contract harness tests.
+- [x] Release `v0.5.0` 创作者编辑部（Editorial Studio）: warm editorial redesign, 12 track presets in creator profile, 51 public templates across 9 categories, local no-AI outline and platform adapter, in-app AI settings with 8 presets/custom relay and connection test, publishing assistant with JSON checklist, updated README/banner/screenshots and docs.
+- [x] Expand `v0.5.0` test coverage: Python 181 passed / 1 skipped / 37 subtests, hosted Edge harness 49 checks, byte-identical `web/` and `mediaforge/web/` mirrors, real browser walkthrough of key flows.
 
-**Acceptance:** a release is complete only when the expected version appears on PyPI and the matching GitHub Release contains the wheel, source archive and Skill package.
+**Acceptance:** a release is complete only when the expected version appears on PyPI and the matching GitHub Release contains the wheel, source archive and Skill package. GitHub Release `v0.5.0` is published and verified; PyPI remains pending Trusted Publisher setup.
 
 ## Non-goals and safeguards
 

@@ -8,14 +8,31 @@ import json
 import os
 import ipaddress
 import socket
+import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlsplit
+
+from .config import get_database_path
 
 
 class AIProviderError(RuntimeError):
     pass
+
+
+AI_PROVIDER_PRESETS: list[dict[str, str]] = [
+    {"id": "deepseek", "name": "DeepSeek", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat", "note": "OpenAI 兼容接口"},
+    {"id": "dashscope", "name": "通义千问 DashScope", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus", "note": "阿里云百炼兼容模式"},
+    {"id": "zhipu", "name": "智谱 BigModel", "base_url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4-flash", "note": "OpenAI 兼容接口"},
+    {"id": "moonshot", "name": "Moonshot Kimi", "base_url": "https://api.moonshot.cn/v1", "model": "moonshot-v1-8k", "note": "OpenAI 兼容接口"},
+    {"id": "siliconflow", "name": "硅基流动", "base_url": "https://api.siliconflow.cn/v1", "model": "Qwen/Qwen2.5-7B-Instruct", "note": "模型广场任选"},
+    {"id": "openai", "name": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "note": "官方接口"},
+    {"id": "openrouter", "name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "model": "openai/gpt-4o-mini", "note": "多模型聚合"},
+    {"id": "custom", "name": "自定义 / 中转站", "base_url": "", "model": "", "note": "填写任意 OpenAI 兼容地址"},
+]
 
 
 @dataclass(frozen=True)
@@ -25,6 +42,7 @@ class AIConfig:
     api_key: str = ""
     timeout: float = 45.0
     allow_local_http: bool = False
+    source: str = "environment"
 
     @classmethod
     def from_env(cls) -> "AIConfig":
@@ -69,6 +87,135 @@ def validate_ai_base_url(base_url: str, allow_local_http: bool = False) -> str:
     if not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
         raise ValueError("AI base URL must be a clean origin/path without credentials, query or fragment")
     return base_url.rstrip("/")
+
+
+def ai_settings_path() -> Path:
+    """Path of the optional local-only AI connection settings file.
+
+    Stored beside the SQLite database. Environment variables always win, so
+    deployments that set MEDIAFORGE_AI_* never read or overwrite this file.
+    """
+    return Path(get_database_path()).expanduser().resolve().parent / "ai_settings.json"
+
+
+def read_local_ai_settings(path: Path | None = None) -> dict:
+    target = path or ai_settings_path()
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return raw
+
+
+def write_local_ai_settings(values: dict, path: Path | None = None) -> dict:
+    """Persist non-secret metadata plus the API key to a 0600 local JSON file."""
+    target = path or ai_settings_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "base_url": str(values.get("base_url", "")).strip().rstrip("/"),
+        "model": str(values.get("model", "")).strip(),
+        "api_key": str(values.get("api_key", "")),
+        "timeout": float(values.get("timeout", 45.0)),
+        "allow_local_http": bool(values.get("allow_local_http", False)),
+        "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    tmp = target.with_name(target.name + ".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    os.replace(tmp, target)
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
+    return payload
+
+
+def clear_local_ai_settings(path: Path | None = None) -> None:
+    target = path or ai_settings_path()
+    try:
+        target.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise AIProviderError("Could not remove local AI settings") from exc
+
+
+def resolve_ai_config(path: Path | None = None) -> AIConfig:
+    """Environment variables take priority; otherwise use local settings saved in the workbench."""
+    env_config = AIConfig.from_env()
+    if env_config.configured:
+        return replace(env_config, source="environment")
+    raw = read_local_ai_settings(path)
+    base_url = str(raw.get("base_url", "")).strip()
+    model = str(raw.get("model", "")).strip()
+    if base_url and model:
+        try:
+            timeout = max(5.0, min(float(raw.get("timeout", 45.0)), 120.0))
+        except (TypeError, ValueError):
+            timeout = 45.0
+        return AIConfig(
+            base_url=base_url,
+            model=model,
+            api_key=str(raw.get("api_key", "")),
+            timeout=timeout,
+            allow_local_http=bool(raw.get("allow_local_http", False)),
+            source="local_settings",
+        )
+    return replace(env_config, base_url="", model="", source="none") if not env_config.configured else env_config
+
+
+def public_ai_settings(config: AIConfig | None = None) -> dict:
+    """Safe status payload: never includes the API key."""
+    resolved = config or resolve_ai_config()
+    env_config = AIConfig.from_env()
+    data = {
+        "configured": bool(resolved.configured),
+        "source": resolved.source,
+        "env_locked": bool(env_config.configured),
+        "base_url": resolved.base_url if resolved.configured else "",
+        "model": resolved.model if resolved.configured else "",
+        "timeout": resolved.timeout,
+        "allow_local_http": bool(resolved.allow_local_http),
+        "api_key_configured": bool(resolved.api_key),
+        "credential_present": bool(resolved.api_key),
+        "credential_storage": "environment_only" if resolved.source == "environment" else (
+            "local_file_0600" if resolved.source == "local_settings" else "none"
+        ),
+        "presets": AI_PROVIDER_PRESETS,
+    }
+    if resolved.source == "local_settings":
+        raw = read_local_ai_settings()
+        data["updated_at"] = raw.get("updated_at")
+    return data
+
+
+def test_ai_connection(config: AIConfig) -> dict:
+    """Make a tiny real chat completion request to verify URL, model and key."""
+    started = time.monotonic()
+    client = OpenAICompatibleClient(config)
+    reply = client.chat(
+        "You are a connection test. Reply with exactly: OK",
+        "Reply with exactly: OK",
+        temperature=0.0,
+        max_tokens=16,
+    )
+    return {
+        "ok": True,
+        "model": config.model,
+        "provider_host": client.status().get("provider_host"),
+        "latency_ms": int((time.monotonic() - started) * 1000),
+        "reply": reply[:80],
+    }
 
 
 class OpenAICompatibleClient:

@@ -18,7 +18,7 @@ Unless noted, request and response bodies use UTF-8 JSON. The API is local-first
 | POST | /api/sources/sync | Sync all enabled sources |
 | POST | /api/sources/import-opml | Import OPML from JSON field opml |
 | GET | /api/sources/export-opml | Export current source list as OPML |
-| GET | /api/sources/templates | Curated public RSS/Atom subscription templates grouped by category (22 templates, 4 groups) |
+| GET | /api/sources/templates | Curated public RSS/Atom subscription templates grouped by category (51 templates, 9 groups) |
 | GET | /api/items?limit=50&offset=0&q=keyword&source_id=1 | Read or search normalized feed items; `source_id` filters by source and the response includes `count` |
 | POST | /api/items/{id}/topic | Turn one collected item into a scored topic candidate (honors profile excluded_keywords) |
 
@@ -271,3 +271,106 @@ This is an import path for creator-provided exports and manually prepared JSON. 
 
 
 The performance report groups observations only when platform, account, metric name and unit match exactly. It reports observation count, average, minimum, maximum and latest value/date; it deliberately does not sum snapshots across dates. Post-level grouping uses an explicit post_id when present, otherwise the exact supplied post_title. Account-level rows without either identifier are not attributed to posts. The report is descriptive, not causal: it cannot establish that a title or format caused a performance change, and cross-platform metric definitions may still differ.
+
+## v0.5.0 — Editorial Studio additions
+
+### Creator profile fields
+
+`PUT /api/profile` now accepts and `GET /api/profile` returns:
+
+| Field | Type | Notes |
+|---|---|---|
+| `track_key` | string | One of the 12 preset tracks (`ai_tools`, `tech_business`, `product_ops`, `coding`, `finance_career`, `education`, `health`, `lifestyle`, `parenting`, `film_sports`, `design_digital`, `auto`); empty allowed |
+| `primary_platform` | string | One of `wechat`, `xiaohongshu`, `douyin`, `weibo`, `baijiahao`, `zhihu`, `toutiao`; empty allowed |
+| `platforms` | string[] | Platforms the creator publishes on |
+| `goals` | string[] | Creator goals such as `grow`, `authority`, `monetize`, `brand`, `community`, `lead`, `habit` |
+
+Unknown values are rejected with HTTP 400. Existing databases are migrated automatically on startup by adding missing columns with empty defaults.
+
+### Source templates
+
+`GET /api/sources/templates` returns **51** unique public RSS/Atom templates across **9** categories (previously 22 across 4), mirrored in the hosted Edge `SOURCE_TEMPLATES` constant.
+
+### AI settings (local-first)
+
+All endpoints are local-service only; the hosted Edge Function exposes status but not local key storage.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/ai/status` | `configured`, `source` (`environment`/`local_file`/`none`), `env_locked`, `presets` (8), `credential_storage` (`environment_only`/`local_file_0600`) |
+| GET | `/api/ai/settings` | Public settings `{base_url, model, preset_id, has_api_key, allow_local_http, path}` — never returns the key |
+| PUT | `/api/ai/settings` | Save `{base_url, model, api_key?, preset_id?, allow_local_http?}`. Omitting `api_key` keeps the existing saved key; `clear_api_key: true` removes it. Returns 409 when environment variables lock the configuration. |
+| DELETE | `/api/ai/settings` | Delete `ai_settings.json` (clears local key and settings) |
+| POST | `/api/ai/settings/test` | Test connection. Empty body tests the saved/environment config; otherwise accepts an unsaved `{base_url, model, api_key?, allow_local_http?}`. Returns latency and Chinese message; 400 for empty config or non-loopback HTTP; 401 hint mentions API Key. |
+
+Request example:
+
+```json
+PUT /api/ai/settings
+{
+  "preset_id": "deepseek",
+  "base_url": "https://api.deepseek.com/v1",
+  "model": "deepseek-chat",
+  "api_key": "sk-...",
+  "allow_local_http": false
+}
+```
+
+Storage: `ai_settings.json` lives next to the SQLite database (same data directory), written atomically with mode `0600`. Excluded from `/api/backup`.
+
+### Local outline (no AI required)
+
+```text
+POST /api/topics/{id}/outline
+{"instruction": "optional extra angle"}
+```
+
+Creates a saved draft directly from the topic's evidence and the creator profile. Returns HTTP 201:
+
+```json
+{
+  "draft": {"id": 12, "title": "...", "body": "...", "model": "local-outline-v1"},
+  "outline": {"model": "local-outline-v1", "source_count": 3, "evidence_count": 3},
+  "notice": "已生成本地提纲草稿，可直接编辑..."
+}
+```
+
+The draft includes source URLs, `[待补充]` / `[待核实]` placeholders and profile fields (audience, tone, platform). The topic status becomes `in_progress`. Zero AI requests.
+
+### Platform variant modes
+
+```text
+POST /api/drafts/{id}/variants
+{"platform": "xiaohongshu", "mode": "local"}
+```
+
+- `mode: "ai"` (default): requires configured AI; otherwise HTTP 503 `AI provider is not configured`.
+- `mode: "local"` (aliases `offline`, `rule`): deterministic rule-based platform adaptation, saved as a normal variant with `model: "local-adapter-v1"`, returns 201 `{variant, notice}`. Zero AI requests.
+- Any other `mode` returns HTTP 400.
+
+### Publishing checklist
+
+```text
+GET /api/publishing/checklist?platform=xiaohongshu&format=json
+```
+
+`format=json` returns:
+
+```json
+{
+  "platform": "xiaohongshu",
+  "platform_label": "小红书",
+  "title": "发布前检查清单 · 小红书",
+  "steps": ["...", "..."],
+  "notice": "清单是发布前的核对提示，不代表平台审核结果。"
+}
+```
+
+Omit `format` or use `format=markdown` for the original Markdown response.
+
+### Renamed/new UI entry points
+
+- `POST /api/topics/{id}/outline` powers 「先写本地提纲（免 AI）」.
+- `POST /api/drafts/{id}/variants` with `mode: "local"` powers 「本地规则适配」.
+- `GET /api/publishing/checklist?format=json` powers the 发布助手 panel.
+- Health version reports `0.5.0` on both local service and hosted Edge Function.

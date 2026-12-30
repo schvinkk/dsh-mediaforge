@@ -22,7 +22,15 @@ from .feeds import parse_opml, render_opml
 from .articles import ArticleLibrary
 from .config import get_database_path
 from .briefs import ResearchBriefBuilder, attach_creator_context
-from .ai import AIConfig, AIProviderError, OpenAICompatibleClient, generate_article_draft, generate_platform_variant, analyze_creator_profile, analyze_research_brief, suggest_draft_titles, compose_draft_text
+from .ai import (
+    AIConfig, AIProviderError, OpenAICompatibleClient,
+    generate_article_draft, generate_platform_variant, analyze_creator_profile,
+    analyze_research_brief, suggest_draft_titles, compose_draft_text,
+    resolve_ai_config, public_ai_settings, write_local_ai_settings,
+    clear_local_ai_settings, read_local_ai_settings, test_ai_connection,
+    validate_ai_base_url, AI_PROVIDER_PRESETS,
+)
+from .local_writer import build_local_outline, build_local_platform_variant
 from .catalog import list_source_templates
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
@@ -272,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.4.3"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.5.0"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -282,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.4.3",
+                "ok": True, "name": "DSH MediaForge", "version": "0.5.0",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             })
@@ -478,21 +486,41 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self._json(400, {"error": str(exc)})
         if path == "/api/ai/status":
-            config = AIConfig.from_env()
+            config = resolve_ai_config()
             if not config.configured:
-                return self._json(200, {"configured": False, "credential_present": bool(config.api_key)})
+                return self._json(200, {
+                    "configured": False,
+                    "credential_present": bool(config.api_key),
+                    "source": config.source,
+                    "env_locked": bool(AIConfig.from_env().configured),
+                    "presets": AI_PROVIDER_PRESETS,
+                })
             try:
-                return self._json(200, OpenAICompatibleClient(config).status())
+                status = OpenAICompatibleClient(config).status()
+                storage = ("environment_only" if config.source == "environment"
+                           else ("local_file_0600" if config.source == "local_settings" else "none"))
+                status.update({
+                    "source": config.source,
+                    "env_locked": config.source == "environment",
+                    "credential_storage": storage,
+                    "presets": AI_PROVIDER_PRESETS,
+                })
+                return self._json(200, status)
             except AIProviderError as exc:
-                return self._json(200, {"configured": False, "error": str(exc)})
+                return self._json(200, {"configured": False, "error": str(exc), "source": config.source})
+        if path == "/api/ai/settings":
+            return self._json(200, {"settings": public_ai_settings()})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
         if path == "/api/publishing/checklist":
             try:
-                platform = parse_qs(parsed.query).get("platform", [""])[0]
+                params = parse_qs(parsed.query)
+                platform = params.get("platform", [""])[0]
                 if not platform:
                     raise ValueError("platform is required")
                 checklist = build_manual_checklist(platform)
+                if params.get("format", [""])[0].lower() == "json":
+                    return self._json(200, checklist)
                 body = checklist_to_markdown(checklist).encode("utf-8")
                 return self._send(200, body, "text/markdown; charset=utf-8")
             except ValueError as exc:
@@ -724,6 +752,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if not self._guard_api_request():
             return
+        if path == "/api/ai/settings":
+            try:
+                if AIConfig.from_env().configured:
+                    return self._json(409, {"error": "AI 配置当前由环境变量 MEDIAFORGE_AI_* 提供；移除环境变量并重启后再在页面清除。"})
+                clear_local_ai_settings()
+                return self._json(200, {"settings": public_ai_settings(), "notice": "已清除本机保存的 AI 配置。"})
+            except AIProviderError as exc:
+                return self._json(500, {"error": str(exc)})
         if path.startswith("/api/calendar/"):
             try:
                 entry_id = int(path[len("/api/calendar/"):])
@@ -758,6 +794,45 @@ class Handler(BaseHTTPRequestHandler):
                 if entry is None:
                     return self._json(404, {"error": "Calendar entry not found"})
                 return self._json(200, {"entry": entry})
+            if path == "/api/ai/settings":
+                if AIConfig.from_env().configured:
+                    return self._json(409, {"error": "AI 配置当前由环境变量 MEDIAFORGE_AI_* 提供；如需在页面修改，请先移除环境变量并重启服务。"})
+                body = self._read_json()
+                existing = read_local_ai_settings()
+                base_url = str(body.get("base_url", existing.get("base_url", ""))).strip().rstrip("/")
+                model = str(body.get("model", existing.get("model", ""))).strip()
+                if not base_url or not model:
+                    raise ValueError("请填写接口地址（Base URL）和模型名称")
+                if len(model) > 160:
+                    raise ValueError("模型名称过长（最多 160 个字符）")
+                allow_local_http = body.get("allow_local_http", existing.get("allow_local_http", False))
+                if not isinstance(allow_local_http, bool):
+                    raise ValueError("allow_local_http must be a boolean")
+                base_url = validate_ai_base_url(base_url, allow_local_http)
+                api_key = str(existing.get("api_key", ""))
+                if body.get("clear_api_key") is True:
+                    api_key = ""
+                elif isinstance(body.get("api_key"), str) and body["api_key"].strip():
+                    api_key = body["api_key"].strip()
+                if len(api_key) > 512:
+                    raise ValueError("API Key 过长（最多 512 个字符）")
+                try:
+                    timeout = float(body.get("timeout", existing.get("timeout", 45.0)))
+                except (TypeError, ValueError):
+                    raise ValueError("超时时间必须是数字（5–120 秒）")
+                if timeout < 5 or timeout > 120:
+                    raise ValueError("超时时间需在 5 到 120 秒之间")
+                write_local_ai_settings({
+                    "base_url": base_url,
+                    "model": model,
+                    "api_key": api_key,
+                    "timeout": timeout,
+                    "allow_local_http": allow_local_http,
+                })
+                return self._json(200, {
+                    "settings": public_ai_settings(),
+                    "notice": "AI 配置已保存到本机（仅当前用户可读，文件权限 0600）；API Key 不会回显，也不会写入数据库或日志。",
+                })
             if path == "/api/profile":
                 body = self._read_json()
                 profile = self.server.service.db.update_profile(body)
@@ -1101,13 +1176,45 @@ class Handler(BaseHTTPRequestHandler):
                     "scopes": list(config.scopes),
                     "notice": "请在抖音授权页核对账号和权限；MediaForge 不会接收或保存你的抖音密码。",
                 })
+            if path == "/api/ai/settings/test":
+                body = self._read_json() if int(self.headers.get("Content-Length", "0") or "0") else {}
+                env_config = AIConfig.from_env()
+                existing = read_local_ai_settings()
+                if env_config.configured:
+                    config = env_config
+                elif body.get("base_url") or body.get("model"):
+                    base_url = str(body.get("base_url") or existing.get("base_url", "")).strip().rstrip("/")
+                    model = str(body.get("model") or existing.get("model", "")).strip()
+                    if not base_url or not model:
+                        raise ValueError("请先填写接口地址（Base URL）和模型名称，再测试连接")
+                    allow_local_http = bool(body.get("allow_local_http", existing.get("allow_local_http", False)))
+                    base_url = validate_ai_base_url(base_url, allow_local_http)
+                    api_key = existing.get("api_key", "")
+                    if isinstance(body.get("api_key"), str) and body["api_key"].strip():
+                        api_key = body["api_key"].strip()
+                    config = AIConfig(base_url=base_url, model=model, api_key=api_key,
+                                      timeout=30.0, allow_local_http=allow_local_http, source="unsaved")
+                else:
+                    config = resolve_ai_config()
+                if not config.configured:
+                    raise ValueError("尚未配置 AI 模型：请填写接口地址和模型名称，或先保存配置")
+                try:
+                    result = test_ai_connection(config)
+                except AIProviderError as exc:
+                    message = str(exc)
+                    if "HTTP 401" in message or "HTTP 403" in message:
+                        message += "（请检查 API Key 是否正确、是否有该模型权限）"
+                    elif "HTTP 404" in message:
+                        message += "（请检查 Base URL 是否以 /v1 结尾、模型名称是否存在）"
+                    return self._json(400, {"error": f"AI 连接失败：{message}"})
+                return self._json(200, result)
             if path == "/api/content/diagnose":
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
                 result = diagnose_content(body)
                 result["source_urls"] = validate_source_urls(body.get("source_urls"))
                 return self._json(200, result)
             if path == "/api/profile/analyze":
-                client = OpenAICompatibleClient(AIConfig.from_env())
+                client = OpenAICompatibleClient(resolve_ai_config())
                 articles = self.server.service.db.get_creator_article_texts(10)
                 if not articles:
                     return self._json(400, {"error": "Import creator-owned articles before profile analysis"})
@@ -1140,7 +1247,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "Draft not found"})
                 body = self._read_json()
                 platform = get_platform_profile(str(body.get("platform", "")))
-                client = OpenAICompatibleClient(AIConfig.from_env())
+                mode = str(body.get("mode", "ai")).strip().lower()
+                if mode in {"local", "offline", "rule"}:
+                    variant_text = build_local_platform_variant(
+                        draft, platform["id"], self.server.service.db.get_profile(),
+                    )
+                    variant = self.server.service.db.save_draft_variant(
+                        draft_id, platform["id"], variant_text, "local-adapter-v1")
+                    return self._json(201, {
+                        "variant": variant,
+                        "notice": "已按平台结构做本地规则适配（未调用 AI、未改写事实）；请核对内容后复制到平台或再生成 AI 版本。",
+                    })
+                if mode not in {"ai", "llm", ""}:
+                    raise ValueError("mode must be ai or local")
+                client = OpenAICompatibleClient(resolve_ai_config())
                 brief = ResearchBriefBuilder(self.server.service.db).build(draft["topic_id"])
                 brief = attach_creator_context(self.server.service.db, brief)
                 if draft.get("research_analysis_id"):
@@ -1162,7 +1282,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "Research analysis route not found"})
                 topic_id = int(parts[2])
                 brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
-                client = OpenAICompatibleClient(AIConfig.from_env())
+                client = OpenAICompatibleClient(resolve_ai_config())
                 analysis = analyze_research_brief(client, brief)
                 record = self.server.service.db.save_research_analysis(
                     topic_id, client.config.model, analysis,
@@ -1171,6 +1291,30 @@ class Handler(BaseHTTPRequestHandler):
                     "analysis": analysis,
                     "record": record,
                     "notice": "分析仅在你主动请求时调用已配置模型；结果已保存在本地分析历史中。引文经过本地逐字匹配，但不代表原文完整或事实已核验。",
+                })
+            match_outline = re.fullmatch(r"/api/topics/(\d+)/outline", path)
+            if match_outline:
+                topic_id = int(match_outline.group(1))
+                detail = self.server.service.db.get_topic_detail(topic_id)
+                if detail is None:
+                    return self._json(404, {"error": "Topic not found"})
+                brief = attach_creator_context(
+                    self.server.service.db, ResearchBriefBuilder(self.server.service.db).build(topic_id))
+                body = self._read_json() if int(self.headers.get("Content-Length", "0") or "0") else {}
+                outline = build_local_outline(detail, brief, self.server.service.db.get_profile())
+                if isinstance(body.get("instruction"), str) and body["instruction"].strip():
+                    outline["body_markdown"] += (
+                        "\n\n## 补充写作要求（来自你）\n"
+                        + body["instruction"].strip()[:1000] + "\n"
+                    )
+                draft = self.server.service.db.save_draft(
+                    topic_id, outline["title"], outline["body_markdown"], outline["model"])
+                if detail.get("status") == "suggested":
+                    self.server.service.db.update_topic_status(topic_id, "in_progress")
+                return self._json(201, {
+                    "draft": draft,
+                    "outline": {k: outline[k] for k in ("model", "source_count", "evidence_count")},
+                    "notice": "已生成免 AI 的本地写作提纲并保存为草稿。提纲只整理已采集来源，所有事实与数字仍需打开原文核实。",
                 })
             match = re.fullmatch(r"/api/items/(\d+)/topic", path)
             if match:
@@ -1189,7 +1333,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "Draft not found"})
                 body = self._read_json()
                 action = str(body.get("action", "")).strip().lower()
-                client = OpenAICompatibleClient(AIConfig.from_env())
+                client = OpenAICompatibleClient(resolve_ai_config())
                 if action == "titles":
                     titles = suggest_draft_titles(client, draft, int(body.get("count", 5) or 5))
                     return self._json(200, {
@@ -1206,7 +1350,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/drafts/generate":
                 body = self._read_json()
                 topic_id = int(body.get("topic_id", 0))
-                client = OpenAICompatibleClient(AIConfig.from_env())
+                client = OpenAICompatibleClient(resolve_ai_config())
                 brief = ResearchBriefBuilder(self.server.service.db).build(topic_id)
                 brief = attach_creator_context(self.server.service.db, brief)
                 used_research_analysis = False

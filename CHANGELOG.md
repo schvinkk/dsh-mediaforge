@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.5.0 — 创作者编辑部（Editorial Studio）
+
+面向普通自媒体博主的一次完整重做：更少按钮、更清楚的下一步、**不接 AI 也能走通全流程**，同时把 AI 接入（含中转站）做成普通人能操作的表单。
+
+### 界面与体验
+
+- 全新暖纸编辑部视觉：`#f7f0e1` 纸底 + 墨绿 `#1f5c46` + 番茄红 + 向日葵黄，替换旧版深色/科技蓝紫风格；10 个视图统一侧栏与顶栏，响应式三档断点，修复初始 hash 与页面内锚点同名导致的滚动错位、吸顶栏透字与锚点遮挡问题。
+- 总览新手四步清单：选赛道 → 收热点 → 写本地提纲 → 适配并检查发布，直接显示完成进度并可点击跳转。
+- 选题卡片大瘦身：每条选题从 13+ 个按钮改为「先写本地提纲（免 AI）」「AI 写稿」「查看详情」「更多操作 ▾」4 个主操作，其余操作收进折叠区。
+- 设置页新增备份与导出说明（完整 JSON / OPML / ICS 三份文件各管什么），模板源地址单行省略，全站统一中文错误与 toast 反馈。
+
+### 账号画像与热点雷达
+
+- 账号画像新增 `track_key`、`primary_platform`、`platforms`、`goals` 字段并自动迁移旧数据库；新增 12 个赛道卡片（AI 工具与效率、科技与商业、产品与运营、开发与技术、财经与职场、教育学习、健康与心理、生活方式、亲子与家庭、影视与体育、设计·数码·摄影、汽车与出行），点击自动预填受众、语气、关键词、排除词、内容目标和主发平台。
+- 公开 RSS/Atom 源模板从 22 个 / 4 类扩展到 51 个 / 9 类（唯一 URL 校验），支持分类浏览、搜索与一键批量订阅；同步到托管 Edge `SOURCE_TEMPLATES`，两端保持一致。
+
+### 免 AI 与 AI 能力
+
+- 新增 `POST /api/topics/{id}/outline`：本地生成结构化提纲并保存为草稿（`model=local-outline-v1`），带来源链接、`[待补充]` / `[待核实]` 占位与画像信息，不依赖 AI。
+- `POST /api/drafts/{id}/variants` 新增 `mode: "local"`（兼容 `offline` / `rule`）：确定性 7 平台规则适配（`model=local-adapter-v1`），保留来源链接；AI 模式未配置时返回 503 与中文配置引导。
+- 新增本机 AI 设置：`GET/PUT/DELETE /api/ai/settings`、`POST /api/ai/settings/test`；8 个预设（DeepSeek、通义千问、智谱、Kimi、硅基流动、OpenAI、OpenRouter、自定义/中转站）；Key 原子写入数据库同目录 `ai_settings.json`（0600）且接口不回显、不进入备份；支持未保存表单直接测试、真实请求校验、清除 Key；环境变量优先并返回 `env_locked`（409 提示）。
+- `/api/ai/status` 增加 `source` / `env_locked` / `presets` / `credential_storage`，本机设置时返回 `local_file_0600`。
+
+### 发布助手
+
+- 新增 `GET /api/publishing/checklist?platform=&format=json`（保留 Markdown 输出），返回平台标签、标题、步骤列表与说明。
+- 工作台新增发布助手：选择草稿与平台、预览平台版本、查看/复制/下载检查清单、7 个平台创作中心入口、复制正文并手动标记已发布。
+- 修复抖音分镜表格结尾页码（超出 5 个分镜时使用 `min(len(points),5)+2`）。
+
+### 测试与文档
+
+- 新增 `tests/test_v050.py`（9 个测试方法）覆盖目录、画像迁移、AI 设置生命周期、环境变量优先、本地提纲、本地平台版本与 JSON 检查清单。
+- Python 全量 181 passed / 1 skipped / 37 subtests；托管 Edge 契约 harness 49 项通过；更新版本号、模板数量与 `web/` 镜像断言。
+- 重写 README 中英文简介，重做横幅与 9 张界面实拍截图（演示数据）；同步 `docs/API.md`、`docs/AI_PROVIDERS.md`、`docs/PUBLISHING.md`、`docs/ROADMAP.md`、`docs/PLATFORM_OUTPUTS.md`。
+
 ## 0.4.3 — 新手引导与 AI 配置可视化
 
 ### Web 工作台

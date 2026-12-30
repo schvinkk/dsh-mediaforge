@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS creator_profile (
     tone TEXT NOT NULL DEFAULT '',
     keywords_json TEXT NOT NULL DEFAULT '[]',
     excluded_keywords_json TEXT NOT NULL DEFAULT '[]',
+    track_key TEXT NOT NULL DEFAULT '',
+    primary_platform TEXT NOT NULL DEFAULT '',
+    goals_json TEXT NOT NULL DEFAULT '[]',
+    platforms_json TEXT NOT NULL DEFAULT '[]',
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 INSERT OR IGNORE INTO creator_profile(id) VALUES(1);
@@ -192,6 +196,15 @@ class Database:
                     "ALTER TABLE drafts ADD COLUMN research_analysis_id "
                     "INTEGER REFERENCES research_analyses(id) ON DELETE SET NULL"
                 )
+            profile_columns = {row["name"] for row in conn.execute("PRAGMA table_info(creator_profile)")}
+            for name, ddl in (
+                ("track_key", "TEXT NOT NULL DEFAULT ''"),
+                ("primary_platform", "TEXT NOT NULL DEFAULT ''"),
+                ("goals_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ("platforms_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ):
+                if name not in profile_columns:
+                    conn.execute(f"ALTER TABLE creator_profile ADD COLUMN {name} {ddl}")
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -354,16 +367,24 @@ class Database:
             result = dict(row)
             result["keywords"] = json.loads(result.pop("keywords_json"))
             result["excluded_keywords"] = json.loads(result.pop("excluded_keywords_json"))
+            result["goals"] = json.loads(result.pop("goals_json", "[]") or "[]")
+            result["platforms"] = json.loads(result.pop("platforms_json", "[]") or "[]")
+            result.setdefault("track_key", "")
+            result.setdefault("primary_platform", "")
             return result
 
     def update_profile(self, profile: dict) -> dict:
         current = self.get_profile()
-        merged = {**current, **profile}
-        for field in ("niche", "audience", "tone"):
+        known = {"niche", "audience", "tone", "keywords", "excluded_keywords",
+                 "track_key", "primary_platform", "goals", "platforms"}
+        if not isinstance(profile, dict):
+            raise ValueError("Profile must be an object")
+        merged = {**current, **{k: v for k, v in profile.items() if k in known}}
+        for field in ("niche", "audience", "tone", "track_key", "primary_platform"):
             if not isinstance(merged.get(field), str):
                 raise ValueError(f"{field} must be a string")
-            merged[field] = merged[field].strip()[:500]
-        for field in ("keywords", "excluded_keywords"):
+            merged[field] = merged[field].strip()[:500 if field in {"niche", "audience", "tone"} else 80]
+        for field in ("keywords", "excluded_keywords", "goals", "platforms"):
             values = merged.get(field, [])
             if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
                 raise ValueError(f"{field} must be a list of strings")
@@ -372,10 +393,14 @@ class Database:
             conn.execute(
                 """UPDATE creator_profile SET niche=?, audience=?, tone=?,
                    keywords_json=?, excluded_keywords_json=?,
+                   track_key=?, primary_platform=?, goals_json=?, platforms_json=?,
                    updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1""",
                 (merged["niche"], merged["audience"], merged["tone"],
                  json.dumps(merged["keywords"], ensure_ascii=False),
-                 json.dumps(merged["excluded_keywords"], ensure_ascii=False)),
+                 json.dumps(merged["excluded_keywords"], ensure_ascii=False),
+                 merged["track_key"], merged["primary_platform"],
+                 json.dumps(merged["goals"], ensure_ascii=False),
+                 json.dumps(merged["platforms"], ensure_ascii=False)),
             )
         return self.get_profile()
 

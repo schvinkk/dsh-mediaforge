@@ -66,7 +66,20 @@ A rank on one platform is not a universal measure of demand. Scores must expose 
 
 ## Model abstraction
 
-Model providers are adapters behind a common interface. Provider credentials are user-supplied, stored outside source control, redacted from logs, and never returned in API responses. Prompts and output schemas remain provider-neutral.
+Model providers are adapters behind a common interface. Provider credentials are user-supplied, stored outside source control, redacted from logs, and never returned in API responses. Prompts and output schemas remain provider-neutral. Since 0.5.0, local users can store one OpenAI-compatible profile (base URL, model, key, loopback-HTTP opt-in) in `ai_settings.json` beside the database with `0600` permissions; environment variables still take precedence and lock the local file. Local fallbacks (`local_writer.py`: outline generation and rule-based 7-platform adaptation) sit alongside the AI adapter so the core workflow remains usable without any provider.
+
+## Local-first creator workflow (0.5.0)
+
+```
+Track preset → 51 public feeds / 9 categories → Rule-scored topics
+  ├─ Local outline (local-outline-v1, no AI) → editable draft
+  └─ Optional AI draft / evidence analysis (OpenAI-compatible provider)
+Draft → Local adapter (local-adapter-v1) or AI adapter → 7 platform variants
+  → Publishing assistant (checklist JSON/MD, platform links, manual published mark)
+  → Calendar / diagnosis / imported performance notes
+```
+
+The local Web workspace (`mediaforge/web/`, mirrored byte-for-byte in `web/`) uses a warm editorial theme, 12 creator-track presets that prefill profile fields, and a topic desk with four primary actions plus a collapsible "更多操作" area. The hosted Edge Function mirrors source templates and APIs while keeping account credentials in Supabase Vault-backed encryption.
 
 ## Account authorization and publishing boundary
 

@@ -115,7 +115,7 @@ class MediaForgeV040Tests(unittest.TestCase):
     def test_health_reports_v040_capabilities(self):
         status, data = self.get_json("/api/health")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "0.4.3")
+        self.assertEqual(data["version"], "0.5.0")
         for capability in ("overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"):
             self.assertIn(capability, data["capabilities"])
 
@@ -151,8 +151,8 @@ class MediaForgeV040Tests(unittest.TestCase):
     def test_source_templates_catalog(self):
         status, data = self.get_json("/api/sources/templates")
         self.assertEqual(status, 200)
-        self.assertEqual(data["count"], 22)
-        self.assertEqual(len(data["categories"]), 4)
+        self.assertEqual(data["count"], 51)
+        self.assertEqual(len(data["categories"]), 9)
         total = 0
         for category in data["categories"]:
             self.assertTrue(category["name"])
