@@ -29,7 +29,15 @@ This is an intended compatibility matrix, not a claim that every client has been
 
 ## DSH plugin
 
-The DSH plugin is a separate adapter planned to call the same MediaForge core API. It is not the Skill itself and is not required by users of other AI assistants.
+A real DeepSeek Harness bundle is now shipped in this repository as `@schvinkk/dsh-mediaforge` (v0.7.0): root `package.json` (`dsh.bundle.patch`, `dsh.client`), `cordis.patch.yml`, `dsh-plugin/index.js` (six `mediaforge_*` tools), `client.js` (DSH Web sidebar and plugin settings panel), `icon.svg` and `locale/*.json`.
+
+Install inside DSH (no build approvals required, because the package declares no install-time scripts):
+
+```bash
+dsh plugin --profile web add github:schvinkk/dsh-mediaforge
+```
+
+At load time the host plugin starts the bundled Python core in the background when needed (Python 3.10+; core feature set uses the standard library only) and proxies tool calls to it; failures return actionable Chinese guidance instead of crashing DSH. The Skill remains client-agnostic and is not required by other assistants. See `docs/DSH_PLUGIN.md` for tools, configuration (`MEDIAFORGE_API_URL`, `MEDIAFORGE_AUTH_TOKEN`, `MEDIAFORGE_PORT`, `MEDIAFORGE_DB`, `MEDIAFORGE_PYTHON`, `MEDIAFORGE_DISABLE_AUTOSTART`), privacy boundaries and the real DSH 0.4.0-rc.2 verification record.
 
 ## Website integration
 

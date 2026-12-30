@@ -3,11 +3,11 @@
 > **把「今天写什么、怎么写、发到哪」变成一条普通人也能走通的创作流水线。**  
 > **Editorial Studio for independent creators — trend radar, topic desk, draft room, platform formatter and publishing checklist. Local-first, AI optional, open source (MIT).**
 
-[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [快速创作指南](docs/CONTENT_KIT.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [快速创作指南](docs/CONTENT_KIT.md) · [DSH 插件指南](docs/DSH_PLUGIN.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
-**当前版本：`v0.6.1` · 创作者编辑部 + 快速创作 ContentKit**  
+**当前版本：`v0.7.0` · 创作者编辑部 + 快速创作 ContentKit + 原生 DSH 插件**  
 一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
 
 ### 界面实拍（v0.6.0 · 演示数据）
@@ -27,6 +27,15 @@
 | ![AI 设置](docs/assets/settings.png) | 完整 JSON 备份 / OPML 订阅源 / ICS 内容日历，三份文件各管一件事 |
 
 <sub>截图来自真实运行界面（v0.6.0 延续暖纸编辑部视觉，使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
+
+### 在 DeepSeek Harness（DSH）里直接使用（v0.7.0 新增）
+
+![DSH MediaForge 插件面板](docs/assets/dsh-plugin-panel.png)
+
+- **真正的 DSH 组合包**：`@schvinkk/dsh-mediaforge` 提供 6 个 `mediaforge_*` 工具 + DSH Web 侧栏工作台面板 + 插件详情页配置面板；在 DSH 对话里说「用 MediaForge 写一篇小红书笔记」即可调用。
+- **一键安装、无构建授权**：`dsh plugin --profile web add github:schvinkk/dsh-mediaforge`，仓库不含任何安装期脚本，从 GitHub 直装不会触发 `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`。
+- **装完即用**：随包附带 Python 核心（纯标准库即可运行），插件加载时后台自动启动本地服务；默认 `mode=local` 不调用 AI、不上传素材、不产生费用。没有 Python 时插件仍可安装不报错，工具会返回清晰中文指引。
+- **真实环境验证**：`@deepseek-ai/dsh@0.4.0-rc.2` + Node 24.24.0 中实测安装、`Running` 状态、侧栏面板显示「已连接 · 0.7.0」、6 个工具注册与自动启动成功，0 页面错误。详见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)。
 
 ## 中文
 
@@ -56,6 +65,15 @@
 7. **排期**（`内容日历`）：月视图点日期回填，记录平台、状态与关联选题，支持 `.ics` 导出。
 8. **发布前检查**（`发布与复盘`）：选好草稿和平台，一键拉取该平台的发布检查清单（界面渲染 + 可复制 + 可下载 JSON/Markdown）；附带 7 个平台创作中心直达链接，复制正文后去平台发布，回来后手动标记「已发布」。**不做绕过官方能力的自动群发。**
 9. **复盘**（`内容诊断` / `发布与复盘`）：粘贴标题正文做编辑质量检查；导入创作者中心导出的表现数据，按同口径查看。
+
+### v0.7.0「原生 DSH 插件 + 本地服务自动启动」主要更新
+
+- **完整的 DSH 组合包**：新增根 `package.json`（`dsh.bundle.patch` / `dsh.client` / `exports` / `engines.dsh >=0.2.0 <0.5.0`）、`cordis.patch.yml`、`dsh-plugin/index.js`、`client.js`、`icon.svg` 与中英文 `locale`；`adapters/README.md` 中「计划中的 DSH 插件」正式落地。
+- **6 个模型工具**：`mediaforge_status` / `mediaforge_quick_create` / `mediaforge_diagnose` / `mediaforge_checklist` / `mediaforge_platforms` / `mediaforge_list_drafts`，把快速创作、内容体检、发布清单与草稿查询接进 DSH 对话；默认本地规则模式，不配 AI 也能用。
+- **自动启动 + 可配置**：插件加载时后台用随包附带的 Python 3.10+ 核心启动本地服务（默认 `127.0.0.1:8765`，数据在 `~/.dsh-mediaforge/mediaforge.sqlite3`）；支持 `MEDIAFORGE_API_URL` / `MEDIAFORGE_AUTH_TOKEN` / `MEDIAFORGE_PORT` / `MEDIAFORGE_DB` / `MEDIAFORGE_PYTHON` / `MEDIAFORGE_DISABLE_AUTOSTART`；Python 缺失、端口冲突或地址错误都只返回可操作中文提示，绝不让 DSH 启动失败或崩溃。
+- **DSH Web 面板**：侧栏「小K自媒体工坊」与插件详情页 Settings 实时显示连接状态、版本与工作台地址，一键打开工作台；为回环 `/api/health` 增加只读 CORS 白名单（其他跨站请求仍被 Host/Origin 校验拦截）。
+- **安装零摩擦**：`package.json` 不包含 `prepare`/`prepack`/`postinstall` 等安装期脚本；`npm run verify:bundle` 校验入口/补丁/locale/npm pack 文件（自动排除 `__pycache__`）。
+- **测试**：新增 `tests/dsh-plugin.test.mjs`（4 项，含真实 Python 子进程自动启动、快速创作/草稿/体检/清单/平台端到端、离线降级与非法配置提示）；Python 全量 195 passed / 1 skipped / 37 subtests passed，hosted Edge harness 49 checks；真实 `@deepseek-ai/dsh@0.4.0-rc.2` + Chromium 1440×900 验证侧栏面板、插件详情页 `Running` 与自动启动，0 console/page 错误。
 
 ### v0.6.0「快速创作 ContentKit + 视觉素材包」主要更新
 
@@ -98,16 +116,24 @@
 - 多平台版本：7 平台输出契约，本地规则适配 + AI 适配双模式。
 - 内容日历：时区感知排期、月视图、平台/状态筛选、`.ics` 导出；内容诊断；表现数据导入与同口径分析。
 - 快速创作 ContentKit：一句话 + 素材 → 5 标题 / 封面标题 / 钩子 / 提纲 / 初稿 / 摘要 / 图卡要点 / 标签 / 首评 / 发布提醒；本地免 AI 与 AI 双模式；手动灵感选题；封面与图卡 SVG（4 主题）；ZIP 素材包（MD/TXT/清单/SVG/metadata）；一键 7 平台本地版本（见 [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md)）。
-- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.6.0）与本地 v0.5.x 能力对齐，支持主站账号隔离（v0.6.0 快速创作 / 图卡 / 素材包 / 批量版本为本地 Python 服务独有，托管 Edge 暂未提供）。
+- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、**原生 DSH 组合包**（6 个工具 + Web 面板 + 自动启动本地服务，见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)）；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.7.0）与本地 v0.5.x 能力对齐，支持主站账号隔离（v0.6.0 快速创作 / 图卡 / 素材包 / 批量版本为本地 Python 服务独有，托管 Edge 暂未提供）。
 - 托管版已实现的平台直连：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）。其余平台仍需人工发布，不伪造自动发布能力。
 - 安全：AES-256-GCM 令牌加密、OAuth state 短时单次哈希保存、RSS 抓取 SSRF 防护（公网 IP 固定、禁代理、重定向复检、响应大小/超时/限速）、本地 API Host/Origin 校验、非 loopback 绑定强制 Bearer Token。
-- **测试**：Python 全量 **195 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路；v0.6.0 另走查快速创作（示例填入 → 生成内容包 → 切换图卡主题 → ZIP 素材包下载 → 日历预填并保存 → 发布助手预选草稿与平台 → 写稿台 → 7 平台本地版 → ZIP 下载 → 移动端/平板布局），无 JS 异常、无 ≥400 的 `/api` 响应。
+- **测试**：Python 全量 **195 passed, 1 skipped, 37 subtests passed**；DSH 插件测试 **4 passed**（真实本地服务端到端）；托管 Edge 契约 harness **49 checks passed**；`npm run verify:bundle` 通过；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路；v0.6.0 另走查快速创作（示例填入 → 生成内容包 → 切换图卡主题 → ZIP 素材包下载 → 日历预填并保存 → 发布助手预选草稿与平台 → 写稿台 → 7 平台本地版 → ZIP 下载 → 移动端/平板布局），无 JS 异常、无 ≥400 的 `/api` 响应。
 
-**尚未实现 / 边界说明**：快速创作、SVG 图卡、素材包和 7 平台批量版本只在本地 Python 服务提供，托管 Edge 仍保持 v0.5.x 接口；图卡为本地 SVG 源文件（不内置在线设计器或 `.docx` 导出，可用浏览器/Figma/Inkscape 编辑后导出 PNG，文案可下载 Markdown/TXT/HTML 再转 Word/PDF）；小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
+**尚未实现 / 边界说明**：DSH 插件的本地服务自动启动需要 Python 3.10+（无 Python 时插件本身可安装/加载但工具返回安装指引，也可用 `MEDIAFORGE_API_URL` 连接远程服务）；快速创作、SVG 图卡、素材包和 7 平台批量版本只在本地 Python 服务提供，托管 Edge 仍保持 v0.5.x 接口；图卡为本地 SVG 源文件（不内置在线设计器或 `.docx` 导出，可用浏览器/Figma/Inkscape 编辑后导出 PNG，文案可下载 Markdown/TXT/HTML 再转 Word/PDF）；小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
 
 ### 快速开始
 
-需要 Python 3.10+。
+**在 DeepSeek Harness（DSH）里使用**（需要 Python 3.10+，用于自动启动本地核心）：
+
+```bash
+dsh plugin --profile web add github:schvinkk/dsh-mediaforge
+```
+
+装好后重启 `dsh web`，侧栏会出现「小K自媒体工坊」，在对话里说「用 MediaForge 写一篇小红书笔记」即可。详见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)。
+
+**独立运行**（需要 Python 3.10+）：
 
 ```bash
 git clone https://github.com/schvinkk/dsh-mediaforge.git
@@ -167,7 +193,7 @@ POST /api/analytics/import    GET /api/analytics/performance
 GET  /api/backup              GET /api/platforms  GET /api/accounts
 ```
 
-完整请求/响应示例见 [docs/API.md](docs/API.md)。MCP 安装见 [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md)。
+完整请求/响应示例见 [docs/API.md](docs/API.md)。DSH 插件安装见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)，MCP 安装见 [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md)。
 
 ### 本地 / Docker
 
@@ -183,8 +209,11 @@ docker compose up --build
 dsh-mediaforge/
 ├── mediaforge/             # Python 核心服务、领域逻辑与内置 Web 资源
 ├── web/                    # 独立 Web 工作台静态镜像（与 mediaforge/web/ 字节一致）
+├── dsh-plugin/             # 原生 DSH 宿主插件入口（6 个 mediaforge_* 工具）
+├── client.js               # DSH Web 侧栏面板与插件详情页设置面板
+├── cordis.patch.yml        # DSH 组合包补丁
 ├── skills/mediaforge/      # 通用、平台无关 Skill
-├── adapters/               # AI 客户端与 DSH 适配
+├── adapters/               # AI 客户端兼容说明与 DSH 适配说明
 ├── config/                 # 数据源与平台能力声明
 ├── supabase/               # 托管版 Edge Function（与本地 API 对齐）
 ├── docs/                   # 架构、API、发布、AI 配置、路线图与截图
@@ -199,11 +228,13 @@ dsh-mediaforge/
 
 **DSH MediaForge** is an open-source, local-first editorial workspace for independent creators: start from a single idea with **ContentKit Quick Create** (idea + a few notes → 5 titles, cover title, hooks, outline, full draft, summary, card points, hashtags, first comment, publishing tips, SVG cover/cards and a ZIP publishing pack; local by default, AI optional), pick a creator track, collect public RSS/Atom signals, turn them into explainable topic candidates, generate a draft (with a **no-AI local outline** option), adapt it for 7 Chinese publishing platforms (with a **no-AI deterministic adapter** option), review a publishing checklist, and keep your own schedule and performance notes.
 
+**Version 0.7.0 — Native DeepSeek Harness (DSH) bundle** adds a real `@schvinkk/dsh-mediaforge` bundle: six `mediaforge_*` tools (status, quick create, diagnostics, publishing checklist, platforms, recent drafts), a DSH Web sidebar/plugin-settings panel, background auto-start of the bundled Python core (Python 3.10+, no pip install required), zero install-time scripts so `dsh plugin --profile web add github:schvinkk/dsh-mediaforge` works without `allowBuilds`, and graceful Chinese guidance when Python or the service is unavailable. Verified with `@deepseek-ai/dsh@0.4.0-rc.2` and Chromium (see [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)).
+
 **Version 0.6.0 — ContentKit Quick Create + visual asset pack** adds a 3-step Quick Create view and `POST /api/quick-create` (manual topics, local deterministic content kit or AI-assisted draft + platform variant), local SVG cover/card previews in 4 warm editorial themes (`GET /api/drafts/{id}/visuals`), a ZIP publishing pack with editable Markdown/TXT copy, checklist, SVG visuals and metadata (`GET /api/drafts/{id}/asset-pack`), and one-click local variants for all 7 platforms (`POST /api/drafts/{id}/variants/bulk`). Quick Create links into the editor, calendar, platform formatter and publishing assistant. **Version 0.5.1 — Editorial Studio** brought a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first".
 
 AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
 
-**Status**: `v0.6.1`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status**: `v0.7.0`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; DSH plugin tests: 4 passed (real local Python service end-to-end); hosted Edge contract harness: 49 checks; `npm run verify:bundle` passed. See [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

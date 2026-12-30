@@ -1,0 +1,68 @@
+{
+  "name": "@schvinkk/dsh-mediaforge",
+  "version": "0.7.0",
+  "private": false,
+  "description": "DSH MediaForge（小K自媒体工坊）DSH 组合包：内置快速创作、内容体检、发布检查清单与 7 平台适配工具，自动连接/启动本地 MediaForge 服务。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "mediaforge",
+    "content-creation",
+    "creator-economy"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dsh-plugin/index.js",
+  "exports": {
+    ".": "./dsh-plugin/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./client": "./client.js"
+  },
+  "icon": "./icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0 <0.5.0"
+  },
+  "files": [
+    "dsh-plugin/**",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "client.js",
+    "mediaforge/*.py",
+    "mediaforge/web/*.html",
+    "mediaforge/web/*.js",
+    "mediaforge/web/*.css",
+    "skills/**",
+    "docs/DSH_PLUGIN.md",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test:dsh": "node --test tests/dsh-plugin.test.mjs",
+    "verify:bundle": "node scripts/verify-dsh-bundle.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/schvinkk/dsh-mediaforge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/schvinkk/dsh-mediaforge/issues"
+  },
+  "homepage": "https://github.com/schvinkk/dsh-mediaforge#readme"
+}
