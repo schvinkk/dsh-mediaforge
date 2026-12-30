@@ -688,11 +688,14 @@ async function loadTopics() {
     const status = document.createElement("small"); status.className = "topic-status"; status.textContent = statusLabels[topic.status] || topic.status;
     const top = document.createElement("div"); top.className = "topic-top";
     const title = document.createElement("b"); title.textContent = safeText(topic.title);
-    const score = document.createElement("span"); score.className = "topic-score"; score.textContent = `规则分 ${topic.score}/100`;
+    const isManual = Boolean(topic.score_breakdown && topic.score_breakdown.manual) || String(topic.source_url || "").startsWith("manual://");
+    const score = document.createElement("span"); score.className = "topic-score"; score.textContent = isManual ? "手动灵感" : `规则分 ${topic.score}/100`;
     top.append(title, status, score);
     const angle = document.createElement("p"); angle.textContent = safeText(topic.suggested_angle);
     const why = document.createElement("small"); why.textContent = safeText(topic.rationale);
-    const source = document.createElement("a"); source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源";
+    const source = isManual ? document.createElement("span") : document.createElement("a");
+    if (isManual) { source.className = "tag"; source.textContent = "来自快速创作"; }
+    else { source.href = safeText(topic.source_url); source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "查看来源"; }
     const brief = document.createElement("a"); brief.href = `/api/topics/${topic.id}/brief?format=markdown`; brief.download = `mediaforge-topic-${topic.id}-brief.md`; brief.textContent = "导出研究简报";
     const outlineButton = document.createElement("button");
     outlineButton.type = "button";
@@ -1960,6 +1963,7 @@ api("/api/health").then(data => {
 
 const MF_VIEW_META = {
   overview: { eyebrow: "OVERVIEW", title: "总览", sub: "今天从哪一篇开始？先看赛道、排期和待办。" },
+  quick: { eyebrow: "CONTENT KIT", title: "快速创作", sub: "一句话 + 几行素材，变成标题、初稿、图卡和发布素材包。" },
   radar: { eyebrow: "DISCOVERY", title: "热点雷达", sub: "按赛道选几个公开来源，把今天的热点收进来。" },
   profile: { eyebrow: "AUDIENCE", title: "我的赛道", sub: "告诉我们你想为谁写什么，30 秒建好账号画像。" },
   topics: { eyebrow: "INTELLIGENCE", title: "选题库", sub: "看看今天什么值得写，再决定从哪一篇开始。" },
@@ -2092,6 +2096,7 @@ function mfActivateView(name, options = {}) {
   } catch (_) { /* sandboxed iframe may block history */ }
   if (!options.silent) { try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (_) { window.scrollTo(0, 0); } }
   if (name === "overview") loadOverview().catch(() => {});
+  if (name === "quick") loadQuickCreate().catch(() => {});
   if (name === "radar") ensureTemplateLibrary();
   if (name === "profile") { loadProfile().catch(() => {}); loadArticleAnalysis().catch(() => {}); }
   if (name === "topics") loadTopics().catch(() => {});
@@ -2732,6 +2737,10 @@ $("#topic-sort")?.addEventListener("change", () => loadTopics().catch(error => {
    4. AI 创作：草稿库 + AI 写作助手
    -------------------------------------------------------------------------- */
 let mfCurrentDraft = null;
+let mfPendingFormatDraft = "";
+let mfPendingFormatPlatform = "";
+let mfPendingPublishDraft = "";
+let mfPendingPublishPlatform = "";
 function mfMarkCurrentDraft() {
   document.querySelectorAll("#draft-list .draft-item").forEach(btn => {
     btn.classList.toggle("is-current", !!(mfCurrentDraft && String(btn.dataset.draftId) === String(mfCurrentDraft.id)));
@@ -2896,6 +2905,10 @@ async function loadFormatWorkspace() {
       return opt;
     }));
     if (prev && [...platformSelect.options].some(o => o.value === prev)) platformSelect.value = prev;
+    if (mfPendingFormatPlatform) {
+      const wanted = mfPendingFormatPlatform; mfPendingFormatPlatform = "";
+      if ([...platformSelect.options].some(o => o.value === wanted)) platformSelect.value = wanted;
+    }
   }
   const rulesBox = $("#platform-rules");
   if (rulesBox && platformProfiles.length) {
@@ -2908,13 +2921,15 @@ async function loadFormatWorkspace() {
     }));
   }
   await mfFillFormatDrafts();
+  mfUpdateFormatPackLink();
 }
 async function mfFillFormatDrafts() {
   const select = $("#format-draft-select");
   if (!select) return;
   let drafts = [];
   try { drafts = (await api("/api/drafts")).drafts || []; } catch (_) {}
-  const preferred = select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  const preferred = mfPendingFormatDraft || select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  mfPendingFormatDraft = "";
   select.replaceChildren();
   if (!drafts.length) {
     const opt = document.createElement("option");
@@ -2938,9 +2953,77 @@ function mfUpdateChecklistLink() {
 }
 $("#format-platform-select")?.addEventListener("change", () => {
   mfUpdateChecklistLink();
+  mfUpdateFormatPackLink();
   mfShowExistingVariants().catch(() => {});
 });
-$("#format-draft-select")?.addEventListener("change", () => mfShowExistingVariants().catch(() => {}));
+$("#format-draft-select")?.addEventListener("change", () => { mfUpdateFormatPackLink(); mfShowExistingVariants().catch(() => {}); });
+$("#format-pack-theme")?.addEventListener("change", () => mfUpdateFormatPackLink());
+function mfUpdateFormatPackLink() {
+  const link = $("#format-pack-download");
+  if (!link) return;
+  const draftId = $("#format-draft-select")?.value || "";
+  const platform = $("#format-platform-select")?.value || "wechat";
+  const theme = $("#format-pack-theme")?.value || "forest";
+  if (!draftId) { link.href = "#"; link.removeAttribute("download"); link.setAttribute("aria-disabled", "true"); link.style.opacity = ".55"; return; }
+  link.href = `/api/drafts/${draftId}/asset-pack?platform=${encodeURIComponent(platform)}&theme=${encodeURIComponent(theme)}`;
+  link.download = `mediaforge-${platform}-${draftId}-pack.zip`;
+  link.removeAttribute("aria-disabled");
+  link.style.opacity = "";
+}
+$("#format-pack-download")?.addEventListener("click", (event) => {
+  if (!($("#format-draft-select")?.value || "")) {
+    event.preventDefault();
+    mfToast("请先选择一份草稿，再下载素材包。", true);
+  }
+});
+async function mfGenerateAllFormats(btn) {
+  const out = $("#format-output"), msg = $("#format-message");
+  const draftId = $("#format-draft-select")?.value;
+  if (!draftId) { if (msg) msg.textContent = "请先选择一份草稿。"; mfToast("请先选择一份草稿", true); return; }
+  btn.disabled = true;
+  if (msg) msg.textContent = "正在为 7 个平台生成本地适配版本（免 AI）…";
+  try {
+    const res = await api(`/api/drafts/${draftId}/variants/bulk`, { method: "POST", body: JSON.stringify({ mode: "local" }) });
+    const variants = res.variants || [];
+    if (out) {
+      out.classList.remove("muted");
+      out.replaceChildren();
+      out.append(mfEl("h4", "", `草稿 #${draftId} · 全部 7 个平台本地版本`));
+      if (res.notice) out.append(mfEl("p", "hint", res.notice));
+      const list = mfEl("div", "format-all-list");
+      for (const variant of variants) {
+        const label = platformProfiles.find(p => p.id === variant.platform)?.label || variant.platform;
+        const details = document.createElement("details");
+        details.className = "format-all-item";
+        const summary = document.createElement("summary");
+        const left = document.createElement("b"); left.textContent = label;
+        const right = document.createElement("span"); right.textContent = `${(variant.body_markdown || "").length} 字 · 点击展开`;
+        summary.append(left, right);
+        const pre = document.createElement("pre"); pre.textContent = variant.body_markdown || "";
+        const actions = mfEl("div", "format-all-actions");
+        const dl = document.createElement("a");
+        dl.className = "ghost-btn tiny-btn"; dl.href = `/api/draft-variants/${variant.id}/export`;
+        dl.download = `mediaforge-${variant.platform}-${draftId}.md`; dl.textContent = "下载 Markdown";
+        const copy = mfEl("button", "ghost-btn tiny-btn", "复制全文");
+        copy.type = "button";
+        copy.addEventListener("click", () => mfCopy(variant.body_markdown || "", `${label}文案已复制`));
+        actions.append(dl, copy);
+        details.append(summary, pre, actions);
+        list.append(details);
+      }
+      out.append(list);
+    }
+    if (msg) msg.textContent = res.notice || "7 个平台版本已全部生成。";
+    mfToast("7 个平台版本已全部生成");
+    mfUpdateFormatPackLink();
+  } catch (error) {
+    const friendly = mfFriendlyError(error.message);
+    if (msg) msg.textContent = friendly;
+    if (out) { out.classList.remove("muted"); out.replaceChildren(mfEl("p", "message error", friendly)); }
+    mfToast(friendly, true);
+  } finally { btn.disabled = false; }
+}
+$("#format-generate-all")?.addEventListener("click", (event) => mfGenerateAllFormats(event.currentTarget));
 $("#format-use-current")?.addEventListener("click", async () => {
   if (!mfCurrentDraft) { mfToast("当前没有打开的草稿，请先在「AI 创作」打开一份。", true); return; }
   await mfFillFormatDrafts();
@@ -3466,7 +3549,11 @@ async function mfLoadPublishDrafts() {
   mfEnsurePublishPlatforms();
   const select = $("#publish-draft-select");
   if (!select) return;
-  const preferred = select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  const preferred = mfPendingPublishDraft || select.value || (mfCurrentDraft ? String(mfCurrentDraft.id) : "");
+  const pendingPlatform = mfPendingPublishPlatform;
+  mfPendingPublishDraft = ""; mfPendingPublishPlatform = "";
+  const platformSelect = $("#publish-platform-select");
+  if (pendingPlatform && platformSelect && [...platformSelect.options].some(o => o.value === pendingPlatform)) platformSelect.value = pendingPlatform;
   let drafts = [];
   try { drafts = (await api("/api/drafts")).drafts || []; } catch (error) { mfPublishMessage(mfFriendlyError(error.message), true); }
   mfPublishState.drafts = drafts;
@@ -3783,6 +3870,324 @@ $("#btn-ai-clear")?.addEventListener("click", async (event) => {
   } catch (error) { mfSetAiSettingsMessage(mfFriendlyError(error.message), true); }
   finally { btn.disabled = false; }
 });
+
+
+/* ==========================================================================
+   v0.6 · 快速创作 ContentKit
+   ========================================================================== */
+let mfQuickState = null;
+let mfQuickTopics = [];
+let mfQuickVisualSeq = 0;
+let mfQuickBusy = false;
+
+function mfQuickSetMessage(text, isError = false) {
+  const el = $("#quick-message");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("is-error", !!isError);
+}
+
+async function loadQuickCreate() {
+  const select = $("#quick-topic-pick");
+  if (select) {
+    try {
+      const data = await api("/api/topics");
+      mfQuickTopics = data.topics || [];
+      const current = select.value;
+      select.replaceChildren(new Option("— 不用已有选题，按上面的想法新建 —", ""));
+      for (const topic of mfQuickTopics.slice(0, 80)) {
+        const label = String(topic.title || "未命名选题").slice(0, 46);
+        select.append(new Option(label, String(topic.id)));
+      }
+      if (current && mfQuickTopics.some(t => String(t.id) === current)) select.value = current;
+    } catch (_) { /* 选题加载失败不阻塞快速创作 */ }
+  }
+  const statusEl = $("#quick-ai-status");
+  const aiRadio = $("#quick-mode-ai");
+  const aiChoice = $("#quick-ai-choice");
+  try {
+    const status = await api("/api/ai/status");
+    if (status.configured) {
+      if (statusEl) statusEl.textContent = `已连接 · ${status.model || "模型"}`;
+      if (aiRadio) aiRadio.disabled = false;
+      aiChoice?.classList.remove("is-disabled");
+    } else {
+      if (statusEl) statusEl.textContent = "未配置 · 请先用本地模式";
+      if (aiRadio) { aiRadio.disabled = true; if (aiRadio.checked) { const local = document.querySelector('input[name="quick-mode"][value="local"]'); if (local) local.checked = true; } }
+      aiChoice?.classList.add("is-disabled");
+    }
+  } catch (_) {
+    if (statusEl) statusEl.textContent = "状态未知 · 请先用本地模式";
+    if (aiRadio) aiRadio.disabled = true;
+    aiChoice?.classList.add("is-disabled");
+  }
+}
+
+function mfQuickApplySample(text) {
+  const parts = String(text || "").split("|");
+  let current = "";
+  const parsed = { idea: "", notes: [], goal: "", platform: "" };
+  for (const part of parts) {
+    if (/^idea:/.test(part)) { current = "idea"; parsed.idea = part.slice(5); }
+    else if (/^notes:/.test(part)) { current = "notes"; parsed.notes.push(part.slice(6)); }
+    else if (/^goal:/.test(part)) { current = "goal"; parsed.goal = part.slice(5); }
+    else if (/^platform:/.test(part)) { current = "platform"; parsed.platform = part.slice(9); }
+    else if (current === "notes") parsed.notes.push(part);
+  }
+  const ideaInput = $("#quick-idea"), notesInput = $("#quick-notes"), topicSelect = $("#quick-topic-pick");
+  if (ideaInput) ideaInput.value = parsed.idea;
+  if (notesInput) notesInput.value = parsed.notes.join("\n");
+  if (topicSelect) topicSelect.value = "";
+  if (parsed.platform) { const p = $("#quick-platform"); if (p) p.value = parsed.platform; }
+  if (parsed.goal) {
+    const g = document.querySelector(`input[name="quick-goal"][value="${parsed.goal}"]`);
+    if (g) g.checked = true;
+  }
+  mfQuickSetMessage("示例已填入。可以直接点「生成整套内容包」，也可以改成你自己的内容。");
+  $("#quick-create-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function mfQuickRenderResult(result) {
+  mfQuickState = result;
+  const kit = result.kit || {};
+  const draft = result.draft || {};
+  const box = $("#quick-result");
+  if (!box) return;
+  box.hidden = false;
+  const titleEl = $("#quick-result-title");
+  if (titleEl) titleEl.textContent = kit.draft_title || draft.title || "你的内容包";
+  const meta = $("#quick-result-meta");
+  if (meta) {
+    meta.replaceChildren();
+    const tags = [
+      kit.platform_label || kit.platform || "",
+      kit.goal_label || "",
+      kit.used_ai ? "AI 深度成稿" : "本地内容包（未调用 AI）",
+      `草稿 #${draft.id || "—"}`,
+    ].filter(Boolean);
+    for (const text of tags) { const span = document.createElement("span"); span.textContent = text; meta.append(span); }
+  }
+  const titlesEl = $("#quick-titles");
+  if (titlesEl) {
+    titlesEl.replaceChildren();
+    (kit.titles || []).forEach((titleText, idx) => {
+      const row = document.createElement("div");
+      row.className = "quick-title-row" + (idx === 0 ? " is-top" : "");
+      const b = document.createElement("b"); b.textContent = titleText;
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "ghost-btn tiny-btn"; btn.textContent = idx === 0 ? "推荐 · 复制" : "复制";
+      btn.addEventListener("click", () => mfCopy(titleText, "标题已复制"));
+      row.append(b, btn);
+      titlesEl.append(row);
+    });
+  }
+  $("#quick-cover-title").textContent = kit.cover_title || draft.title || "";
+  const hooks = $("#quick-hooks");
+  if (hooks) {
+    hooks.replaceChildren();
+    for (const hook of (kit.hooks || [])) { const li = document.createElement("li"); li.textContent = hook; hooks.append(li); }
+  }
+  const summaryEl = $("#quick-summary");
+  if (summaryEl) summaryEl.textContent = kit.summary || "";
+  const points = $("#quick-card-points");
+  if (points) {
+    points.replaceChildren();
+    for (const point of (kit.card_points || [])) { const li = document.createElement("li"); li.textContent = point; points.append(li); }
+  }
+  const tagsEl = $("#quick-hashtags");
+  if (tagsEl) {
+    tagsEl.replaceChildren();
+    for (const tag of (kit.hashtags || [])) { const span = document.createElement("span"); span.textContent = tag; tagsEl.append(span); }
+  }
+  $("#quick-first-comment").textContent = kit.first_comment || "";
+  const tipsEl = $("#quick-publish-tips");
+  if (tipsEl) {
+    tipsEl.replaceChildren();
+    for (const tip of (kit.publish_tips || [])) { const li = document.createElement("li"); li.textContent = tip; tipsEl.append(li); }
+  }
+  const preview = $("#quick-draft-preview");
+  if (preview) preview.textContent = kit.draft_markdown || draft.body_markdown || "";
+  const draftMeta = $("#quick-draft-meta");
+  if (draftMeta) draftMeta.textContent = `${String(kit.draft_markdown || "").length} 字 · 草稿 #${draft.id || "—"}`;
+  const theme = $("#quick-theme")?.value || "forest";
+  mfQuickUpdatePackLink(theme);
+  mfQuickLoadVisuals(theme).catch(() => {});
+}
+
+function mfQuickUpdatePackLink(theme) {
+  const link = $("#quick-pack-download");
+  const state = mfQuickState;
+  if (!link || !state || !state.draft) return;
+  const platform = state.kit?.platform || "xiaohongshu";
+  link.href = `/api/drafts/${state.draft.id}/asset-pack?platform=${encodeURIComponent(platform)}&theme=${encodeURIComponent(theme || "forest")}`;
+  link.download = `mediaforge-${platform}-${state.draft.id}-pack.zip`;
+  link.classList.toggle("is-disabled", false);
+}
+
+async function mfQuickLoadVisuals(theme) {
+  const state = mfQuickState;
+  const grid = $("#quick-visuals");
+  if (!state || !state.draft || !grid) return;
+  const seq = ++mfQuickVisualSeq;
+  grid.innerHTML = '<span class="muted">正在本地生成封面和图卡…</span>';
+  const platform = state.kit?.platform || "xiaohongshu";
+  try {
+    const data = await api(`/api/drafts/${state.draft.id}/visuals?platform=${encodeURIComponent(platform)}&theme=${encodeURIComponent(theme || "forest")}`);
+    if (seq !== mfQuickVisualSeq) return;
+    const visuals = data.visuals || {};
+    const makeFigure = (label, svg, wide) => {
+      const fig = document.createElement("figure");
+      fig.className = "quick-visual-card" + (wide ? " is-wide" : "");
+      const holder = document.createElement("div");
+      holder.innerHTML = svg || "";
+      const caption = document.createElement("figcaption");
+      const left = document.createElement("span"); left.textContent = label;
+      const right = document.createElement("span"); right.textContent = "SVG 矢量";
+      caption.append(left, right);
+      fig.append(holder, caption);
+      return fig;
+    };
+    const parts = [];
+    if (visuals.cover) {
+      const coverWrap = document.createElement("div");
+      coverWrap.className = "quick-visual-cover" + (visuals.cover.width > visuals.cover.height * 1.4 ? " is-wide" : "");
+      coverWrap.append(makeFigure(`封面 · ${visuals.cover.width}×${visuals.cover.height}`, visuals.cover.svg, true));
+      parts.push(coverWrap);
+    }
+    if ((visuals.cards || []).length) {
+      const cardGrid = document.createElement("div");
+      cardGrid.className = "quick-visual-card-grid";
+      for (const card of visuals.cards) {
+        cardGrid.append(makeFigure(`图卡 ${String(card.index).padStart(2, "0")} / ${String(card.total).padStart(2, "0")}`, card.svg, false));
+      }
+      parts.push(cardGrid);
+    }
+    grid.replaceChildren(...parts);
+  } catch (error) {
+    if (seq !== mfQuickVisualSeq) return;
+    grid.innerHTML = `<span class="muted">视觉图卡生成失败：${safeText(mfFriendlyError(error.message))}</span>`;
+  }
+}
+
+function mfBindQuickCreate() {
+  const form = $("#quick-create-form");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (mfQuickBusy) return;
+    const idea = $("#quick-idea").value.trim();
+    const topicId = $("#quick-topic-pick")?.value || "";
+    if (!idea && !topicId) {
+      mfQuickSetMessage("请先写一句你的内容想法，或从选题库里选一个已有选题。", true);
+      $("#quick-idea")?.focus();
+      return;
+    }
+    const mode = document.querySelector('input[name="quick-mode"]:checked')?.value || "local";
+    const goal = document.querySelector('input[name="quick-goal"]:checked')?.value || "tutorial";
+    const payload = {
+      idea,
+      notes: $("#quick-notes").value,
+      platform: $("#quick-platform").value,
+      goal,
+      tone: $("#quick-tone").value.trim(),
+      mode,
+      topic_id: topicId ? Number(topicId) : null,
+    };
+    const btn = $("#quick-generate");
+    mfQuickBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = mode === "ai" ? "AI 正在写稿，请稍等…" : "正在整理内容包…"; }
+    mfQuickSetMessage(mode === "ai" ? "正在调用你配置的模型写稿和适配平台，可能需要几十秒……" : "正在本地整理标题、初稿、图卡要点和平台版本……");
+    try {
+      const result = await api("/api/quick-create", { method: "POST", body: JSON.stringify(payload) });
+      mfQuickRenderResult(result);
+      mfQuickSetMessage(result.notice || "内容包已生成，已保存为草稿。");
+      mfToast("整套内容包已生成");
+      $("#quick-result")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      loadTopics().catch(() => {});
+      loadDraftLibrary().catch(() => {});
+      loadOverview().catch(() => {});
+    } catch (error) {
+      const friendly = mfFriendlyError(error.message);
+      mfQuickSetMessage(friendly, true);
+      mfToast(friendly, true);
+    } finally {
+      mfQuickBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "生成整套内容包"; }
+    }
+  });
+  document.querySelectorAll("[data-quick-sample]").forEach(btn => {
+    btn.addEventListener("click", () => mfQuickApplySample(btn.dataset.quickSample));
+  });
+  $("#quick-topic-pick")?.addEventListener("change", async (event) => {
+    const id = event.currentTarget.value;
+    if (!id) return;
+    try {
+      const data = await api(`/api/topics/${id}`);
+      const topic = data.topic || {};
+      const ideaInput = $("#quick-idea"), notesInput = $("#quick-notes");
+      if (ideaInput && !ideaInput.value.trim()) ideaInput.value = topic.title || "";
+      if (notesInput && !notesInput.value.trim()) {
+        const lines = (topic.evidence || []).map(item => String(item.summary || "").trim()).filter(Boolean).slice(0, 4);
+        notesInput.value = lines.join("\n");
+      }
+      mfQuickSetMessage("已带入选题标题和证据摘要，你可以继续补充自己的想法和素材。");
+    } catch (error) { mfQuickSetMessage(mfFriendlyError(error.message), true); }
+  });
+  $("#quick-theme")?.addEventListener("change", (event) => {
+    const theme = event.currentTarget.value || "forest";
+    mfQuickUpdatePackLink(theme);
+    mfQuickLoadVisuals(theme).catch(() => {});
+  });
+  $("#quick-open-editor")?.addEventListener("click", async () => {
+    const state = mfQuickState;
+    if (!state || !state.draft) return;
+    if (!platformProfiles.length) { try { await loadPlatforms(); } catch (_) {} }
+    renderDraft(state.draft, state.notice || "这是快速创作生成的草稿，可继续编辑、保存并生成平台版本。");
+    mfActivateView("editor");
+    loadDraftLibrary().catch(() => {});
+    mfToast("已载入写稿台，可以继续修改");
+  });
+  $("#quick-goto-format")?.addEventListener("click", () => {
+    const state = mfQuickState;
+    if (!state || !state.draft) return;
+    mfCurrentDraft = state.draft;
+    mfPendingFormatDraft = String(state.draft.id);
+    mfPendingFormatPlatform = state.kit?.platform || "xiaohongshu";
+  });
+  $("#quick-goto-publish")?.addEventListener("click", () => {
+    const state = mfQuickState;
+    if (!state || !state.draft) return;
+    mfCurrentDraft = state.draft;
+    mfPendingPublishDraft = String(state.draft.id);
+    mfPendingPublishPlatform = state.kit?.platform || "xiaohongshu";
+  });
+  $("#quick-schedule")?.addEventListener("click", () => {
+    const state = mfQuickState;
+    if (!state || !state.draft) return;
+    const draft = state.draft, kit = state.kit || {};
+    const titleEl = $("#calendar-title"), topicEl = $("#calendar-topic-id"), draftEl = $("#calendar-draft-id");
+    const platformEl = $("#calendar-platform"), notesEl = $("#calendar-notes"), whenEl = $("#calendar-scheduled-at");
+    if (titleEl) titleEl.value = kit.draft_title || draft.title || "";
+    if (topicEl) topicEl.value = draft.topic_id || "";
+    if (draftEl) draftEl.value = draft.id || "";
+    if (platformEl) platformEl.value = kit.platform || "";
+    if (notesEl) notesEl.value = `来自快速创作草稿 #${draft.id}${kit.summary ? "：" + String(kit.summary).slice(0, 120) : ""}`;
+    if (whenEl && !whenEl.value) {
+      const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(20, 0, 0, 0);
+      const pad = n => String(n).padStart(2, "0");
+      whenEl.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    mfActivateView("calendar");
+    setTimeout(() => whenEl?.focus(), 180);
+    mfToast("已带入日历表单，确认时间后点「加入内容日历」");
+  });
+  $("#quick-copy-draft")?.addEventListener("click", () => mfCopy(mfQuickState?.kit?.draft_markdown || "", "正文已复制"));
+  $("#quick-copy-cover")?.addEventListener("click", () => mfCopy(mfQuickState?.kit?.cover_title || "", "封面标题已复制"));
+  $("#quick-copy-summary")?.addEventListener("click", () => mfCopy(mfQuickState?.kit?.summary || "", "摘要已复制"));
+  $("#quick-copy-comment")?.addEventListener("click", () => mfCopy(mfQuickState?.kit?.first_comment || "", "首评已复制"));
+}
+
+mfBindQuickCreate();
 
 (function mfInit() {
   // 健康状态文案（去掉重复圆点，由 CSS 渲染状态点）

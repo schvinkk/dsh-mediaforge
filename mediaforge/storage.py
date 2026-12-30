@@ -1,9 +1,12 @@
 """SQLite persistence for MediaForge's local-first MVP."""
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 import json
 import threading
+import re
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -238,9 +241,12 @@ class Database:
             row = conn.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
             return dict(row)
 
-    def list_sources(self) -> list[dict]:
+    def list_sources(self, include_internal: bool = False) -> list[dict]:
+        where = "" if include_internal else " WHERE kind <> 'manual'"
         with self.connection() as conn:
-            return [dict(r) for r in conn.execute("SELECT * FROM sources ORDER BY id DESC")]
+            return [dict(r) for r in conn.execute(
+                "SELECT * FROM sources" + where + " ORDER BY id DESC"
+            )]
 
     def get_source(self, source_id: int) -> dict | None:
         with self.connection() as conn:
@@ -502,6 +508,72 @@ class Database:
                 (limit,),
             )
             return [dict(row) for row in rows]
+
+    def create_manual_topic(self, title: str, notes: str = "",
+                            suggested_angle: str = "") -> dict:
+        """Create a user-authored topic from the Quick Create form.
+
+        Manual ideas reuse the regular topic/evidence tables so every existing
+        writer, brief, draft and calendar flow works unchanged.  They live on a
+        disabled internal source (kind=manual) which feed sync always skips.
+        """
+        clean_title = re.sub(r"\s+", " ", str(title or "")).strip()[:180]
+        if len(clean_title) < 2:
+            raise ValueError("Topic title is required")
+        clean_notes = str(notes or "").strip()[:6000]
+        clean_angle = str(suggested_angle or "").strip()[:1000] or "来自「快速创作」：把想法和素材整理成可发布的完整内容包。"
+        now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        manual_url = f"manual://idea/{uuid.uuid4().hex[:12]}"
+        content_hash = hashlib.sha256((clean_title + "\n" + clean_notes).encode("utf-8")).hexdigest()
+        with self.connection() as conn:
+            source = conn.execute(
+                "SELECT id FROM sources WHERE url=?", ("manual://ideas",),
+            ).fetchone()
+            if source is None:
+                cur = conn.execute(
+                    """INSERT INTO sources(name,url,kind,enabled) VALUES(?,?,?,0)""",
+                    ("我的灵感（手动输入）", "manual://ideas", "manual"),
+                )
+                source_id = cur.lastrowid
+            else:
+                source_id = int(source["id"])
+            item = conn.execute(
+                """INSERT INTO content_items
+                   (source_id,title,url,canonical_url,summary,author,published_at,fetched_at,content_hash)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                (source_id, clean_title, manual_url, manual_url, clean_notes,
+                 "我的灵感", now, now, content_hash),
+            )
+            item_id = item.lastrowid
+            conn.execute(
+                """INSERT INTO content_item_sources
+                   (content_item_id,source_id,title,url,summary,author,published_at,fetched_at,content_hash)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                (item_id, source_id, clean_title, manual_url, clean_notes,
+                 "我的灵感", now, now, content_hash),
+            )
+            breakdown = {
+                "relevance": 0, "freshness": 0, "source_evidence": 60,
+                "source_count": 1, "evidence_count": 1,
+                "matched_keywords": [], "manual": True,
+            }
+            topic = conn.execute(
+                """INSERT INTO topic_candidates
+                   (content_item_id,title,suggested_angle,score,score_breakdown_json,rationale,status)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (item_id, clean_title, clean_angle, 60,
+                 json.dumps(breakdown, ensure_ascii=False),
+                 "来自「快速创作」手动输入，不是热点抓取结果。", "in_progress"),
+            )
+            topic_id = topic.lastrowid
+            conn.execute(
+                "INSERT INTO topic_evidence(topic_candidate_id,content_item_id) VALUES(?,?)",
+                (topic_id, item_id),
+            )
+        detail = self.get_topic_detail(int(topic_id))
+        if detail is None:  # pragma: no cover - defensive, row was just inserted
+            raise RuntimeError("Manual topic could not be loaded")
+        return detail
 
     def get_topic_detail(self, topic_id: int) -> dict | None:
         with self.connection() as conn:

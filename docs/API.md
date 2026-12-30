@@ -146,6 +146,10 @@ The endpoint returns issue codes, severity, evidence snippets, recommendations a
 | POST | /api/drafts/{id}/variants | Generate a platform-specific Markdown variant |
 | GET | /api/drafts/{id}/variants | List variants |
 | GET | /api/draft-variants/{id}/export | Export a variant as Markdown; format=html is available for WeChat variants |
+| POST | /api/quick-create | ContentKit: turn an idea (or existing topic) + notes into a structured local/AI content kit, topic, draft and platform variant |
+| GET | /api/drafts/{id}/visuals?platform=&theme=&limit= | Build local SVG cover and card previews (4 warm editorial themes); no AI call |
+| GET | /api/drafts/{id}/asset-pack?platform=&theme= | Download a ZIP publishing pack with copy (MD/TXT), checklist, SVG cover/cards and metadata |
+| POST | /api/drafts/{id}/variants/bulk | Generate local variants for all 7 platforms at once (`mode` only `local`; no AI call) |
 
 Draft generation body:
 
@@ -336,6 +340,36 @@ Creates a saved draft directly from the topic's evidence and the creator profile
 
 The draft includes source URLs, `[待补充]` / `[待核实]` placeholders and profile fields (audience, tone, platform). The topic status becomes `in_progress`. Zero AI requests.
 
+### ContentKit quick create (v0.6.0)
+
+```text
+POST /api/quick-create
+{
+  "idea": "为什么孩子背单词总记不住？",
+  "notes": "每天背20个，第二天只剩3个\n问题不在记忆力，而是没有复习节奏",
+  "platform": "xiaohongshu",
+  "goal": "tutorial",
+  "tone": "温和但直接",
+  "mode": "local",
+  "topic_id": null
+}
+```
+
+- `idea` is required unless `topic_id` refers to an existing topic; if `notes` is omitted with `topic_id`, the first evidence summaries are used as material.
+- `platform` accepts the 7 platform ids; `goal` accepts `tutorial` / `opinion` / `story` / `checklist` (Chinese labels are also accepted); `mode` is `local` (default, aliases `offline` / `rule`) or `ai` (aliases `llm`).
+- `mode: "local"` makes zero AI requests and stores the draft as `model: "local-content-kit-v1"` plus the target-platform variant as `model: "local-adapter-v1"`.
+- `mode: "ai"` requires configured AI (HTTP 503 `AI provider is not configured` otherwise) and stores the model name as the draft/variant model.
+- A new idea creates a manual topic in the internal disabled source `manual://ideas` (`kind=manual`); manual sources are excluded from `GET /api/sources`, OPML and feed sync. Its score breakdown carries `manual: true`, `source_evidence: 60`, `score: 60`.
+- Response `201`: `{kit, draft, variant, topic, notice}` where `kit` contains `idea, platform, platform_label, goal, goal_label, tone, mode, material, titles (5), cover_title, hooks (3), outline [{heading, points}], draft_title, draft_markdown, summary, card_points, hashtags, closing, first_comment, publish_tips, used_ai`.
+
+Visual assets and publishing pack:
+
+- `GET /api/drafts/{id}/visuals?platform=xiaohongshu&theme=forest&limit=6` returns `{draft_id, visuals}`; `visuals` includes `theme`, `theme_name`, `themes` (4 options), `cover` (`width`, `height`, `svg`), `cards` (`index`, `total`, `heading`, `text`, `width`, `height`, `svg`), `svg_count` and a `notice`.
+- Cover sizes: Xiaohongshu/Douyin `1080×1440`, WeChat `1080×460`, other platforms `1080×1080`. Card sizes: Xiaohongshu/Douyin `1080×1440`, others `1080×1080`.
+- Themes: `forest` (default), `ocean`, `sunset`, `ink`; an unknown value safely falls back to `forest`.
+- `GET /api/drafts/{id}/asset-pack?platform=&theme=` returns `application/zip` (`mediaforge-{platform}-{draft_id}-pack.zip`) containing `README.txt`, `01-文案-{platform}.md`, `01-文案-{platform}.txt`, `02-发布检查清单.md`, `03-视觉图卡/封面.svg`, `03-视觉图卡/图卡-NN.svg`, `03-视觉图卡/说明.txt` and `metadata.json`. If a saved variant for the platform exists, its Markdown is used; otherwise a local variant is generated.
+- `POST /api/drafts/{id}/variants/bulk` with optional `{"mode": "local"}` returns `201 {variants, notice}` with 7 saved local variants; AI mode is rejected for bulk generation.
+
 ### Platform variant modes
 
 ```text
@@ -372,4 +406,5 @@ Omit `format` or use `format=markdown` for the original Markdown response.
 - `POST /api/topics/{id}/outline` powers 「先写本地提纲（免 AI）」.
 - `POST /api/drafts/{id}/variants` with `mode: "local"` powers 「本地规则适配」.
 - `GET /api/publishing/checklist?format=json` powers the 发布助手 panel.
-- Health version reports `0.5.1` on both local service and hosted Edge Function.
+- `POST /api/quick-create`, `GET /api/drafts/{id}/visuals`, `GET /api/drafts/{id}/asset-pack` and `POST /api/drafts/{id}/variants/bulk` power the v0.6.0 「快速创作」/「多平台排版」 workflow. Quick Create and the visual asset pack are implemented in the local Python service; the hosted Supabase Edge Function keeps the v0.5.x API surface and does not expose these local-only v0.6.0 routes yet.
+- Health version reports `0.6.0` on both local service and hosted Edge Function.

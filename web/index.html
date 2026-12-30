@@ -28,6 +28,7 @@
     <nav class="side-nav" aria-label="主导航">
         <div class="nav-label">工作台</div>
         <a class="nav" href="#overview" data-view-link="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span>总览</span></a>
+        <a class="nav" href="#quick" data-view-link="quick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13.5H11l-1 8.5L18.5 10H12z"/></svg><span>快速创作</span></a>
         <a class="nav" href="#radar" data-view-link="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>热点雷达</span></a>
         <a class="nav" href="#profile" data-view-link="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span>我的赛道</span></a>
         <a class="nav" href="#topics" data-view-link="topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>选题库</span></a>
@@ -39,7 +40,7 @@
         <a class="nav" href="#publish" data-view-link="publish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span>发布与复盘</span></a>
         <a class="nav" href="#settings" data-view-link="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span>设置</span></a>
     </nav>
-    <div class="sidebar-bottom"><span class="dot"></span><span>v0.5 · 本地优先</span>
+    <div class="sidebar-bottom"><span class="dot"></span><span>v0.6 · 本地优先</span>
       <button id="lock-workspace" class="lock-button" type="button" hidden>锁定工作台</button>
     </div>
   </aside>
@@ -57,6 +58,7 @@
       </div>
     </header>
     <nav class="embed-nav" aria-label="视图切换"><a class="embed-nav-item" href="#overview" data-view-link="overview">总览</a>
+      <a class="embed-nav-item" href="#quick" data-view-link="quick">快速创作</a>
       <a class="embed-nav-item" href="#radar" data-view-link="radar">热点雷达</a>
       <a class="embed-nav-item" href="#profile" data-view-link="profile">我的赛道</a>
       <a class="embed-nav-item" href="#topics" data-view-link="topics">选题库</a>
@@ -79,8 +81,9 @@
           <h2>今天，写点<br><em>有人愿意读完</em>的。</h2>
           <p>不用懂技术，也不用在十个工具之间来回切换：先选你想做的方向，我们陪你把热点变成选题、初稿、平台版本和发布排期。</p>
           <div class="hero-actions">
-            <button type="button" class="primary-btn" data-goto="radar">去看看今天的热点</button>
-            <button type="button" class="ghost-btn ghost-light" data-goto="editor">开始写一篇</button>
+            <button type="button" class="primary-btn" data-goto="quick">快速创作：一句话生成内容包</button>
+            <button type="button" class="ghost-btn ghost-light" data-goto="radar">看看今天的热点</button>
+            <button type="button" class="ghost-btn ghost-light" data-goto="editor">打开写稿台</button>
             <button type="button" class="ghost-btn ghost-light" data-goto="profile">设定我的赛道</button>
           </div>
           <div id="ov-track-chips" class="hero-chips" aria-label="我的赛道与主阵地"></div>
@@ -152,6 +155,145 @@
     </section>
 
     <!-- ============================ PROFILE ============================ -->
+
+    <!-- ============================ QUICK CREATE ============================ -->
+    <section class="view" data-view="quick" id="view-quick">
+      <div class="quick-hero">
+        <div>
+          <span class="pill quick-pill">CONTENT KIT · 一句话到整套内容包</span>
+          <h2>有个想法？<br><em>先把它变成能发的。</em></h2>
+          <p>不用懂提示词，也不用先研究平台。写一句你想说的，再贴几行手头素材，就能得到：5 个标题、封面标题、开头钩子、提纲、完整初稿、摘要、图卡要点、话题标签、首评和发布提醒——全部保存在本机。</p>
+          <div class="quick-sample-row" aria-label="试试示例">
+            <span>不知道写什么？点一个示例：</span>
+            <button type="button" class="quick-sample" data-quick-sample="idea:为什么孩子背单词总记不住？|notes:每天背20个，第二天只剩3个|问题不在记忆力，而是没有复习节奏|按 1/3/7 天回滚复习|先测再背，只背不会的|goal:checklist|platform:xiaohongshu">背单词总记不住</button>
+            <button type="button" class="quick-sample" data-quick-sample="idea:刚工作的人怎么存下第一个 1 万块？|notes:工资到账先存 20%，再安排开销|单独开一张不绑支付软件的储蓄卡|记账只记大额支出，不纠结几块钱|每季度复盘一次自动扣款和利率|goal:tutorial|platform:xiaohongshu">第一笔存款</button>
+            <button type="button" class="quick-sample" data-quick-sample="idea:为什么你收藏了很多干货却从来没用上？|notes:收藏只是缓解焦虑，没有变成行动|看到有用的内容只记一个马上能做的动作|24 小时内做一次，比收藏十篇更有用|每周清理一次收藏夹，没用的就删|goal:opinion|platform:wechat">收藏了却没用</button>
+          </div>
+        </div>
+        <aside class="quick-steps" aria-label="三步开始">
+          <div><b>01</b><span><strong>写一句想法</strong><small>越具体越好，或者直接从选题库挑一个</small></span></div>
+          <div><b>02</b><span><strong>贴几行素材</strong><small>笔记、经历、踩过的坑，一行一条；不填也能出框架</small></span></div>
+          <div><b>03</b><span><strong>拿走整套内容包</strong><small>可继续改写、打包下载图卡和文案、去排版和发布</small></span></div>
+        </aside>
+      </div>
+
+      <form class="quick-form panel" id="quick-create-form" novalidate>
+        <div class="quick-step">
+          <div class="quick-step-head"><span class="quick-badge">1</span><div><h3>今天想写什么？</h3><p>一句话就行，比如“为什么孩子背单词总记不住？”</p></div></div>
+          <label class="field-label" for="quick-idea">内容想法</label>
+          <input id="quick-idea" name="idea" type="text" maxlength="80" autocomplete="off" placeholder="例：为什么孩子背单词总记不住？">
+          <div class="quick-topic-pick">
+            <label class="field-label" for="quick-topic-pick">或者从选题库挑一个已有选题（可选）</label>
+            <select id="quick-topic-pick" name="topic_id"><option value="">— 不用已有选题，按上面的想法新建 —</option></select>
+          </div>
+          <label class="field-label" for="quick-notes">手头素材 / 观点 / 经历 <span class="quick-hint-inline">推荐填 3–5 行，一行一个要点；会直接变成正文段落和图卡</span></label>
+          <textarea id="quick-notes" name="notes" rows="5" maxlength="3000" placeholder="例：&#10;每天背 20 个词，第二天只剩 3 个&#10;问题不在记忆力，而是没有复习节奏&#10;按 1 / 3 / 7 天回滚复习，每次 5 分钟&#10;先测再背，只背不会的"></textarea>
+          <small class="quick-privacy">素材只在本机整理，不上传到云端；如果选择 AI 写稿，内容才会发送到你配置的模型接口。</small>
+        </div>
+
+        <div class="quick-step">
+          <div class="quick-step-head"><span class="quick-badge">2</span><div><h3>发给谁看？想怎么写？</h3><p>选平台和目标，标题、正文和图卡才会按对应风格生成。</p></div></div>
+          <div class="quick-grid-2">
+            <div>
+              <label class="field-label" for="quick-platform">目标平台</label>
+              <select id="quick-platform" name="platform">
+                <option value="xiaohongshu">小红书（图文笔记 + 图卡）</option>
+                <option value="wechat">微信公众号（长文 + 2.35:1 封面）</option>
+                <option value="douyin">抖音（图文 / 短视频脚本）</option>
+                <option value="zhihu">知乎（问答式深度内容）</option>
+                <option value="baijiahao">百度百家号（资讯 / 观点）</option>
+                <option value="toutiao">今日头条（资讯 / 解读）</option>
+                <option value="weibo">微博（短内容 + 话题）</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="quick-tone">语气风格（可选）</label>
+              <input id="quick-tone" name="tone" type="text" maxlength="30" placeholder="例：温和但直接、像老师傅聊天">
+            </div>
+          </div>
+          <span class="field-label quick-goal-label">内容目标</span>
+          <div class="quick-choice-row" role="radiogroup" aria-label="内容目标">
+            <label class="choice-chip"><input type="radio" name="quick-goal" value="tutorial" checked><span><b>干货教程</b><small>教读者一步一步做成</small></span></label>
+            <label class="choice-chip"><input type="radio" name="quick-goal" value="opinion"><span><b>观点评论</b><small>说清判断、理由和边界</small></span></label>
+            <label class="choice-chip"><input type="radio" name="quick-goal" value="story"><span><b>经验复盘</b><small>讲清起因、过程和教训</small></span></label>
+            <label class="choice-chip"><input type="radio" name="quick-goal" value="checklist"><span><b>清单盘点</b><small>能收藏、能照着做</small></span></label>
+          </div>
+        </div>
+
+        <div class="quick-step">
+          <div class="quick-step-head"><span class="quick-badge">3</span><div><h3>用哪种方式生成？</h3><p>本地模式完全离线；配置过模型后可用 AI 写得更完整。</p></div></div>
+          <div class="quick-choice-row quick-mode-row" role="radiogroup" aria-label="生成方式">
+            <label class="choice-chip"><input type="radio" name="quick-mode" value="local" checked><span><b>本地模式（免 AI，推荐先用）</b><small>按你的素材整理成结构清晰的初稿和平台版本，不调用模型、不花钱</small></span></label>
+            <label class="choice-chip" id="quick-ai-choice"><input type="radio" name="quick-mode" value="ai" id="quick-mode-ai"><span><b>AI 深度成稿 <em id="quick-ai-status" class="quick-ai-status">检查中…</em></b><small>用你配置的模型扩写成稿；未配置时请保持本地模式</small></span></label>
+          </div>
+          <div class="quick-submit-row">
+            <button type="submit" class="primary-btn quick-submit" id="quick-generate">生成整套内容包</button>
+            <span class="quick-message" id="quick-message" role="status"></span>
+          </div>
+        </div>
+      </form>
+
+      <div class="quick-result" id="quick-result" hidden>
+        <div class="quick-result-head panel">
+          <div>
+            <span class="eyebrow">YOUR CONTENT KIT</span>
+            <h3 id="quick-result-title">你的内容包</h3>
+            <div class="quick-result-meta" id="quick-result-meta"></div>
+          </div>
+          <div class="quick-result-actions">
+            <button type="button" class="primary-btn" id="quick-open-editor">在写稿台打开</button>
+            <button type="button" class="ghost-btn" id="quick-goto-format" data-goto="format">去多平台排版</button>
+            <button type="button" class="ghost-btn" id="quick-schedule">加入内容日历</button>
+            <button type="button" class="ghost-btn" id="quick-goto-publish" data-goto="publish">去发布助手</button>
+          </div>
+        </div>
+        <div class="quick-result-grid">
+          <div class="panel quick-block">
+            <div class="panel-head"><div><span class="eyebrow">TITLES</span><h3>标题候选</h3></div><span class="tag">点右侧复制</span></div>
+            <div id="quick-titles" class="quick-titles"></div>
+          </div>
+          <div class="panel quick-block">
+            <div class="panel-head"><div><span class="eyebrow">COVER &amp; HOOKS</span><h3>封面标题与开头钩子</h3></div></div>
+            <div class="quick-cover-title"><small>封面标题</small><b id="quick-cover-title"></b><button type="button" class="ghost-btn tiny-btn" id="quick-copy-cover">复制</button></div>
+            <ul class="quick-list" id="quick-hooks"></ul>
+          </div>
+        </div>
+        <div class="panel quick-block">
+          <div class="panel-head"><div><span class="eyebrow">DRAFT</span><h3>完整初稿</h3></div><div class="quick-inline-actions"><button type="button" class="ghost-btn tiny-btn" id="quick-copy-draft">复制正文</button><span class="tag" id="quick-draft-meta"></span></div></div>
+          <pre id="quick-draft-preview" class="quick-draft-preview"></pre>
+        </div>
+        <div class="quick-result-grid">
+          <div class="panel quick-block">
+            <div class="panel-head"><div><span class="eyebrow">SUMMARY &amp; CARDS</span><h3>摘要与图卡要点</h3></div></div>
+            <div class="quick-summary-box"><small>摘要</small><p id="quick-summary"></p><button type="button" class="ghost-btn tiny-btn" id="quick-copy-summary">复制摘要</button></div>
+            <ol class="quick-card-points" id="quick-card-points"></ol>
+          </div>
+          <div class="panel quick-block">
+            <div class="panel-head"><div><span class="eyebrow">TAGS &amp; TIPS</span><h3>话题标签、首评与发布提醒</h3></div></div>
+            <div class="quick-tags" id="quick-hashtags"></div>
+            <div class="quick-summary-box"><small>首评 / 补充说明</small><p id="quick-first-comment"></p><button type="button" class="ghost-btn tiny-btn" id="quick-copy-comment">复制首评</button></div>
+            <ul class="quick-list" id="quick-publish-tips"></ul>
+          </div>
+        </div>
+        <div class="panel quick-block" id="quick-visual-panel">
+          <div class="panel-head">
+            <div><span class="eyebrow">VISUAL KIT</span><h3>封面与图卡预览</h3><p class="quick-inline-note">本地生成 SVG 矢量图，不调用 AI；换主题只改配色，不会改文字。</p></div>
+            <div class="quick-visual-controls">
+              <label class="field-label" for="quick-theme">视觉主题</label>
+              <select id="quick-theme">
+                <option value="forest">森林纸感（米白 / 墨绿 / 番茄红）</option>
+                <option value="ocean">海盐清爽（雾白 / 深青 / 珊瑚）</option>
+                <option value="sunset">落日暖橘（奶油橘 / 莓果红）</option>
+                <option value="ink">墨纸极简（灰白 / 炭黑 / 松石绿）</option>
+              </select>
+              <a class="primary-btn" id="quick-pack-download" href="#" download>下载整套素材包（ZIP）</a>
+            </div>
+          </div>
+          <div class="quick-visual-grid" id="quick-visuals"><span class="muted">生成内容包后，这里会出现封面和图卡预览。</span></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" data-view="profile" id="view-profile">
       <article class="panel" id="profile">
         <div class="panel-head"><div><span class="eyebrow">STEP 01 / 定赛道</span><h3>先告诉我们：你想为谁写什么？</h3></div><span class="tag">选一个方向 · 30 秒填好</span></div>
@@ -243,8 +385,13 @@
             <label>目标平台<select id="format-platform-select"></select></label>
             <div class="account-connect-actions">
               <button id="format-generate-local" type="button" data-mode="local">本地适配（免 AI）</button>
+              <button id="format-generate-all" type="button" class="ghost-btn">一键生成 7 平台本地版</button>
               <button id="format-generate" type="button" class="ghost-btn" data-mode="ai">AI 生成平台版本</button>
               <button id="format-use-current" type="button" class="ghost-btn">使用当前打开的草稿</button>
+            </div>
+            <div class="format-pack-row">
+              <label>素材包主题<select id="format-pack-theme"><option value="forest">森林纸感</option><option value="ocean">海盐清爽</option><option value="sunset">落日暖橘</option><option value="ink">墨纸极简</option></select></label>
+              <a id="format-pack-download" class="ghost-btn" href="#" download>下载当前平台素材包（ZIP）</a>
             </div>
             <a id="format-checklist" class="ghost-btn" href="/api/publishing/checklist?platform=wechat" download="mediaforge-wechat-checklist.md">下载发布前检查清单</a>
             <p id="format-message" class="message" role="status"></p>

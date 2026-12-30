@@ -3,18 +3,20 @@
 > **把「今天写什么、怎么写、发到哪」变成一条普通人也能走通的创作流水线。**  
 > **Editorial Studio for independent creators — trend radar, topic desk, draft room, platform formatter and publishing checklist. Local-first, AI optional, open source (MIT).**
 
-[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [快速创作指南](docs/CONTENT_KIT.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
-**当前版本：`v0.5.1` · 创作者编辑部（Editorial Studio）**  
+**当前版本：`v0.6.0` · 创作者编辑部 + 快速创作 ContentKit**  
 一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
 
-### 界面实拍（v0.5.1 · 演示数据）
+### 界面实拍（v0.6.0 · 演示数据）
 
 | 总览 · 今天该做什么一目了然 | 第一次打开 · 四步上手清单 |
 | --- | --- |
 | ![总览](docs/assets/overview.png) | ![新手起步](docs/assets/fresh.png) |
+| **快速创作 · 一句话 + 几行素材，生成整套内容包** | **封面与图卡 · 4 套暖色主题，本地 SVG 矢量图** |
+| ![快速创作](docs/assets/quick.png) | ![图卡预览](docs/assets/visual-kit.png) |
 | **账号画像 · 12 个赛道卡片点一下自动预填** | **热点雷达 · 51 个公开 RSS/Atom 源模板 / 9 大分类** |
 | ![账号画像](docs/assets/profile.png) | ![热点雷达](docs/assets/radar.png) |
 | **选题库 · 每条只留 4 个主操作，其余收进「更多操作」** | **AI 创作 · 本地免 AI 提纲与 AI 写稿并存** |
@@ -24,7 +26,7 @@
 | **设置 · 8 个 AI 预设 / 自定义中转站，测试连接后再保存** | **本地优先 · 数据备份与导出** |
 | ![AI 设置](docs/assets/settings.png) | 完整 JSON 备份 / OPML 订阅源 / ICS 内容日历，三份文件各管一件事 |
 
-<sub>截图来自真实运行界面（v0.5.1 延续 v0.5.0 视觉，使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
+<sub>截图来自真实运行界面（v0.6.0 延续暖纸编辑部视觉，使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
 
 ## 中文
 
@@ -33,6 +35,7 @@
 很多自媒体新手不是没有想法，而是被工具劝退：先装一堆插件、再理解一堆术语、还要来回切换热点网站、笔记软件、排版工具和平台后台。DSH MediaForge 想解决的是这个问题：
 
 - **打开就知道今天做什么**：总览页的「今日工作台 + 新手四步清单」告诉你下一步点哪里。
+- **把想法一步变成内容包**：全新「快速创作」只要一句想法 + 几行素材，就生成 5 个标题、封面标题、开头钩子、提纲、完整初稿、摘要、图卡要点、话题标签、首评、发布提醒，外加封面/图卡 SVG 和 ZIP 发布素材包；本地模式不调用 AI、不上传素材。
 - **按你的账号和赛道来找内容**：12 个赛道画像（AI 工具、科技商业、教育学习、健康心理、生活方式、亲子、影视体育、设计数码、汽车出行等）点一下自动填好受众、关键词、语气和主阵地。
 - **不接 AI 也能用**：本地提纲、本地 7 平台规则适配、发布检查清单、内容日历全部离线可用，不拿「先配 API Key」卡住新手。
 - **想用 AI 时门槛足够低**：设置页内置 DeepSeek、通义千问、智谱、Kimi、硅基流动、OpenAI、OpenRouter 7 个预设 + 自定义/中转站，支持「测试连接」后再保存。
@@ -40,18 +43,32 @@
 
 ### 一条完整的创作流程
 
-1. **选赛道 / 填账号画像**（`画像`）：不知道怎么填就点一张赛道卡片，自动预填赛道、受众、语气、关键词、排除词、内容目标、主发平台；之后可以自由改。
-2. **收热点**（`热点雷达`）：按 9 大分类浏览 51 个公开 RSS/Atom 源模板，搜索过滤后「一键批量订阅」；也可以自己粘贴任意公开 RSS/Atom 地址。同步后在「采集条目」里按来源筛选、搜索、分页浏览，感兴趣的直接「转为选题」。
-3. **看选题**（`选题库`）：系统按时效、跨来源、画像关键词匹配、证据数量给出可解释的规则分。每条选题默认只显示 4 个主操作：
+1. **快速创作（最快入口）**（`快速创作`）：写一句想法（或从选题库选已有选题）+ 3–5 行手头素材，选平台、内容目标（干货教程 / 观点评论 / 经验复盘 / 清单盘点）与本地/AI 模式，一键得到整套内容包并保存为草稿；可继续在写稿台编辑、加入内容日历、生成 7 平台版本、下载封面图卡 ZIP 素材包，或直接去发布助手。
+2. **选赛道 / 填账号画像**（`我的赛道`）：不知道怎么填就点一张赛道卡片，自动预填赛道、受众、语气、关键词、排除词、内容目标、主发平台；之后可以自由改。
+3. **收热点**（`热点雷达`）：按 9 大分类浏览 51 个公开 RSS/Atom 源模板，搜索过滤后「一键批量订阅」；也可以自己粘贴任意公开 RSS/Atom 地址。同步后在「采集条目」里按来源筛选、搜索、分页浏览，感兴趣的直接「转为选题」。
+4. **看选题**（`选题库`）：系统按时效、跨来源、画像关键词匹配、证据数量给出可解释的规则分。每条选题默认只显示 4 个主操作：
    - **先写本地提纲（免 AI）**：立刻生成带来源链接、待补充占位、可编辑提纲的草稿；
    - **AI 写稿**：未配置 AI 时给出中文引导；
    - **查看详情**：展开评分拆解与来源证据；
    - **更多操作 ▾**：查看来源、导出研究简报、根据证据分析生成草稿、AI 证据分析、加入内容日历、收藏/开始创作/完成/忽略等收进折叠区，不把界面堆成按钮墙。
-4. **写稿**（`AI 创作`）：左侧草稿库 + 右侧 Markdown 编辑器；保存、修订历史、导出 Markdown；顶部写作助手（标题建议、开头钩子、列大纲、润色、精简、扩写）按需调用 AI，也支持不调用 AI 的本地提纲入口。
-5. **适配平台**（`多平台排版`）：选草稿 × 平台，可先点「本地规则适配」（微信公众号 / 小红书 / 抖音 / 微博 / 百家号 / 知乎 / 今日头条），不消耗 token；想要更贴合再点 AI 生成。每个版本有字数统计、复制、Markdown 下载，公众号支持 HTML 导出。
-6. **排期**（`内容日历`）：月视图点日期回填，记录平台、状态与关联选题，支持 `.ics` 导出。
-7. **发布前检查**（`发布助手`）：选好草稿和平台，一键拉取该平台的发布检查清单（界面渲染 + 可复制 + 可下载 JSON/Markdown）；附带 7 个平台创作中心直达链接，复制正文后去平台发布，回来后手动标记「已发布」。**不做绕过官方能力的自动群发。**
-8. **复盘**（`内容诊断` / `发布与复盘`）：粘贴标题正文做编辑质量检查；导入创作者中心导出的表现数据，按同口径查看。
+5. **写稿**（`写稿台`）：左侧草稿库 + 右侧 Markdown 编辑器；保存、修订历史、导出 Markdown；顶部写作助手（标题建议、开头钩子、列大纲、润色、精简、扩写）按需调用 AI，也支持不调用 AI 的本地提纲入口。
+6. **适配平台**（`多平台排版`）：选草稿 × 平台，可先点「本地规则适配」（微信公众号 / 小红书 / 抖音 / 微博 / 百家号 / 知乎 / 今日头条），不消耗 token；想要更贴合再点 AI 生成。每个版本有字数统计、复制、Markdown 下载，公众号支持 HTML 导出；新增「一键生成 7 平台本地版」与「下载当前平台素材包（ZIP）」（含封面图卡 SVG 与发布检查清单）。
+7. **排期**（`内容日历`）：月视图点日期回填，记录平台、状态与关联选题，支持 `.ics` 导出。
+8. **发布前检查**（`发布与复盘`）：选好草稿和平台，一键拉取该平台的发布检查清单（界面渲染 + 可复制 + 可下载 JSON/Markdown）；附带 7 个平台创作中心直达链接，复制正文后去平台发布，回来后手动标记「已发布」。**不做绕过官方能力的自动群发。**
+9. **复盘**（`内容诊断` / `发布与复盘`）：粘贴标题正文做编辑质量检查；导入创作者中心导出的表现数据，按同口径查看。
+
+### v0.6.0「快速创作 ContentKit + 视觉素材包」主要更新
+
+- **快速创作视图**：侧栏第 2 项、总览首屏主按钮、移动端文字导航同步加入。3 步表单：写一句想法或选已有选题 → 填 3–5 行素材（不填也能出框架）→ 选平台、内容目标（干货教程 / 观点评论 / 经验复盘 / 清单盘点）、语气和本地/AI 模式；内置三个示例一键填入。
+- **`POST /api/quick-create`**：
+  - **本地模式**不调用 AI、不上传素材：清洗素材行（去列表符号、长段拆句、最多 8 条），按目标分配章节并去重导语，生成 5 个标题候选（自动去掉「为什么…？」疑问外壳）、封面标题、3 个开头钩子、结构化提纲、完整可编辑初稿（`local-content-kit-v1`）、摘要、图卡要点、话题标签、结尾互动、首评、平台发布提醒，并保存主要平台版本（`local-adapter-v1`）。
+  - **AI 模式**复用任意 OpenAI 兼容接口 / 中转站，生成完整初稿与平台版本；未配置时返回 503 中文引导，前端默认锁定本地模式。
+  - **手动灵感选题**：直接创建会新建内部停用来源（`manual://ideas`、`kind=manual`）下的选题，不出现在订阅源列表、不参与 RSS 抓取、不污染热点雷达；选择已有选题则复用其证据摘要。
+- **封面与图卡（本地 SVG）**：`GET /api/drafts/{id}/visuals` 生成封面（小红书/抖音 1080×1440、微信 1080×460、其余 1080×1080）和 3–6 张图卡；4 套暖色编辑部主题（森林纸感 / 海盐清爽 / 落日暖橘 / 墨纸极简）可即时切换，不使用紫蓝 AI 渐变。
+- **ZIP 发布素材包**：`GET /api/drafts/{id}/asset-pack` 打包 `README.txt`、可编辑文案 `.md` 与纯文本 `.txt`、发布检查清单 `.md`、封面与图卡 SVG、`metadata.json`；快速创作结果页与多平台排版均可下载。
+- **一键 7 平台本地版**：`POST /api/drafts/{id}/variants/bulk` 一次生成微信公众号 / 小红书 / 抖音 / 微博 / 百家号 / 知乎 / 今日头条本地版本，在多平台排版逐平台折叠查看、复制与下载 Markdown。
+- **串起全流程**：结果页支持「在写稿台打开」「加入内容日历」（自动填标题/草稿/选题/平台与明天 20:00 建议时间）「去多平台排版」（自动选中草稿与平台）「去发布助手」（自动带入草稿与平台）；标题/正文/封面标题/摘要/首评均可一键复制。
+- **文档与测试**：新增 [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md)；`docs/API.md`、`docs/ROADMAP.md`、`CHANGELOG.md` 同步更新；新增 `tests/test_v060.py` 12 项测试，Python 全量 195 passed / 1 skipped / 37 subtests passed，hosted Edge harness 49 checks；真实 Chromium 走查快速创作 → 写稿台 → 多平台 7 平台版 → ZIP 下载 → 日历/发布衔接，390px 与 768px 无横向溢出、0 console/page/API 错误。
 
 ### v0.5.1 补丁打磨
 
@@ -80,12 +97,13 @@
 - AI 写作助手：标题建议、开头钩子、大纲、润色、精简、扩写；草稿保存、修订历史、Markdown 导出、微信 HTML 导出。
 - 多平台版本：7 平台输出契约，本地规则适配 + AI 适配双模式。
 - 内容日历：时区感知排期、月视图、平台/状态筛选、`.ics` 导出；内容诊断；表现数据导入与同口径分析。
-- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.5.1）与本地能力对齐，支持主站账号隔离。
+- 快速创作 ContentKit：一句话 + 素材 → 5 标题 / 封面标题 / 钩子 / 提纲 / 初稿 / 摘要 / 图卡要点 / 标签 / 首评 / 发布提醒；本地免 AI 与 AI 双模式；手动灵感选题；封面与图卡 SVG（4 主题）；ZIP 素材包（MD/TXT/清单/SVG/metadata）；一键 7 平台本地版本（见 [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md)）。
+- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.6.0）与本地 v0.5.x 能力对齐，支持主站账号隔离（v0.6.0 快速创作 / 图卡 / 素材包 / 批量版本为本地 Python 服务独有，托管 Edge 暂未提供）。
 - 托管版已实现的平台直连：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）。其余平台仍需人工发布，不伪造自动发布能力。
 - 安全：AES-256-GCM 令牌加密、OAuth state 短时单次哈希保存、RSS 抓取 SSRF 防护（公网 IP 固定、禁代理、重定向复检、响应大小/超时/限速）、本地 API Host/Origin 校验、非 loopback 绑定强制 Bearer Token。
-- **测试**：Python 全量 **183 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路，无 JS 异常、无 ≥400 的 `/api` 响应。
+- **测试**：Python 全量 **195 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路；v0.6.0 另走查快速创作（示例填入 → 生成内容包 → 切换图卡主题 → ZIP 素材包下载 → 日历预填并保存 → 发布助手预选草稿与平台 → 写稿台 → 7 平台本地版 → ZIP 下载 → 移动端/平板布局），无 JS 异常、无 ≥400 的 `/api` 响应。
 
-**尚未实现 / 边界说明**：小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
+**尚未实现 / 边界说明**：快速创作、SVG 图卡、素材包和 7 平台批量版本只在本地 Python 服务提供，托管 Edge 仍保持 v0.5.x 接口；图卡为本地 SVG 源文件（不内置在线设计器或 `.docx` 导出，可用浏览器/Figma/Inkscape 编辑后导出 PNG，文案可下载 Markdown/TXT/HTML 再转 Word/PDF）；小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
 
 ### 快速开始
 
@@ -179,13 +197,13 @@ dsh-mediaforge/
 
 ## English
 
-**DSH MediaForge** is an open-source, local-first editorial workspace for independent creators: pick a creator track, collect public RSS/Atom signals, turn them into explainable topic candidates, generate a draft (with a **no-AI local outline** option), adapt it for 7 Chinese publishing platforms (with a **no-AI deterministic adapter** option), review a publishing checklist, and keep your own schedule and performance notes.
+**DSH MediaForge** is an open-source, local-first editorial workspace for independent creators: start from a single idea with **ContentKit Quick Create** (idea + a few notes → 5 titles, cover title, hooks, outline, full draft, summary, card points, hashtags, first comment, publishing tips, SVG cover/cards and a ZIP publishing pack; local by default, AI optional), pick a creator track, collect public RSS/Atom signals, turn them into explainable topic candidates, generate a draft (with a **no-AI local outline** option), adapt it for 7 Chinese publishing platforms (with a **no-AI deterministic adapter** option), review a publishing checklist, and keep your own schedule and performance notes.
 
-**Version 0.5.1 — Editorial Studio** brings a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first". The 0.5.1 patch cleans local no-AI copy (no outline blockquotes, placeholders or Markdown scaffolding in Xiaohongshu output), replaces the icon-only rail with a labeled swipeable navigation on phones/tablets, and aligns the AI settings docs with the real API contract.
+**Version 0.6.0 — ContentKit Quick Create + visual asset pack** adds a 3-step Quick Create view and `POST /api/quick-create` (manual topics, local deterministic content kit or AI-assisted draft + platform variant), local SVG cover/card previews in 4 warm editorial themes (`GET /api/drafts/{id}/visuals`), a ZIP publishing pack with editable Markdown/TXT copy, checklist, SVG visuals and metadata (`GET /api/drafts/{id}/asset-pack`), and one-click local variants for all 7 platforms (`POST /api/drafts/{id}/variants/bulk`). Quick Create links into the editor, calendar, platform formatter and publishing assistant. **Version 0.5.1 — Editorial Studio** brought a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first".
 
 AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
 
-**Status**: `v0.5.1`, actively developed. Python suite: 183 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status**: `v0.6.0`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

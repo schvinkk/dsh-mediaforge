@@ -31,6 +31,8 @@ from .ai import (
     validate_ai_base_url, AI_PROVIDER_PRESETS,
 )
 from .local_writer import build_local_outline, build_local_platform_variant
+from .creator_kit import build_local_content_kit, enrich_kit_with_ai_draft, normalize_goal, GOAL_OPTIONS
+from .visual_assets import build_visual_assets, export_asset_pack, list_themes
 from .catalog import list_source_templates
 from .platforms import get_platform_profile, list_platform_profiles
 from .publishing import build_manual_checklist, checklist_to_markdown
@@ -280,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.5.1"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.6.0"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -290,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.5.1",
+                "ok": True, "name": "DSH MediaForge", "version": "0.6.0",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             })
@@ -645,6 +647,49 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except ValueError:
                 return self._json(400, {"error": "Draft id must be an integer"})
+        match_visuals = re.fullmatch(r"/api/drafts/(\d+)/visuals", path)
+        if match_visuals:
+            try:
+                draft_id = int(match_visuals.group(1))
+                draft = self.server.service.db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                query = parse_qs(parsed.query)
+                platform = get_platform_profile(query.get("platform", ["xiaohongshu"])[0])["id"]
+                theme = query.get("theme", ["forest"])[0]
+                try:
+                    limit = int(query.get("limit", ["6"])[0])
+                except ValueError:
+                    limit = 6
+                visuals = build_visual_assets(
+                    draft, platform, theme, self.server.service.db.get_profile(), limit=limit,
+                )
+                return self._json(200, {"draft_id": draft_id, "visuals": visuals})
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
+        match_asset_pack = re.fullmatch(r"/api/drafts/(\d+)/asset-pack", path)
+        if match_asset_pack:
+            try:
+                draft_id = int(match_asset_pack.group(1))
+                db = self.server.service.db
+                draft = db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                query = parse_qs(parsed.query)
+                platform = get_platform_profile(query.get("platform", ["xiaohongshu"])[0])["id"]
+                theme = query.get("theme", ["forest"])[0]
+                variant = next((item for item in db.list_draft_variants(draft_id)
+                                if item["platform"] == platform), None)
+                filename, payload = export_asset_pack(
+                    draft, platform, theme, db.get_profile(),
+                    variant_body=variant["body_markdown"] if variant else None,
+                    variant_model=variant["model"] if variant else None,
+                )
+                return self._send(200, payload, "application/zip", {
+                    "Content-Disposition": f'attachment; filename="mediaforge-{platform}-{draft_id}-pack.zip"',
+                })
+            except ValueError as exc:
+                return self._json(400, {"error": str(exc)})
         if path.startswith("/api/drafts/") and path.endswith("/revisions"):
             try:
                 draft_id = int(path[len("/api/drafts/"):-len("/revisions")])
@@ -1240,6 +1285,105 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
                 result = ArticleLibrary(self.server.service.db).import_articles(body.get("articles"))
                 return self._json(201, result)
+            if path == "/api/quick-create":
+                body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
+                db = self.server.service.db
+                profile = db.get_profile()
+                mode = str(body.get("mode") or "local").strip().lower()
+                if mode in {"offline", "rule"}:
+                    mode = "local"
+                if mode not in {"local", "ai", "llm"}:
+                    raise ValueError("mode must be local or ai")
+                topic = None
+                if body.get("topic_id") not in (None, ""):
+                    try:
+                        topic_id = int(body["topic_id"])
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("topic_id 必须是数字") from exc
+                    topic = db.get_topic_detail(topic_id)
+                    if topic is None:
+                        raise ValueError("你选择的选题不存在，可能已被删除。")
+                idea = str(body.get("idea") or "").strip()
+                notes = str(body.get("notes") or "").strip()
+                if topic is not None:
+                    idea = idea or str(topic.get("title") or "").strip()
+                    if not notes:
+                        notes = "\n".join(
+                            str(item.get("summary") or "").strip()
+                            for item in (topic.get("evidence") or [])
+                            if str(item.get("summary") or "").strip()
+                        )[:1500]
+                if not idea:
+                    raise ValueError("请先写一句你的内容想法，或从选题库里选一个已有选题。")
+                platform_id = get_platform_profile(str(body.get("platform") or "xiaohongshu"))["id"]
+                goal = normalize_goal(body.get("goal"))
+                tone = str(body.get("tone") or "").strip()[:100]
+                kit = build_local_content_kit(idea, notes, platform_id, goal, tone, profile)
+                kit["tone"] = kit["tone"] or "清楚、真诚"
+                client = None
+                if mode in {"ai", "llm"}:
+                    # Resolve config before creating any topic/draft rows so an
+                    # unconfigured AI request has no side effects.
+                    client = OpenAICompatibleClient(resolve_ai_config())
+                if topic is None:
+                    topic = db.create_manual_topic(
+                        kit["draft_title"], notes,
+                        f"{kit['goal_label']} · {kit['platform_label']} · 来自快速创作",
+                    )
+                if mode in {"ai", "llm"}:
+                    brief = attach_creator_context(db, ResearchBriefBuilder(db).build(topic["id"]))
+                    brief["quick_create"] = {
+                        "idea": kit["idea"], "notes": kit["material"], "goal": kit["goal_label"],
+                        "tone": kit["tone"], "platform": kit["platform_label"],
+                    }
+                    instruction = (
+                        f"请用中文写一篇面向普通读者的{kit['goal_label']}，目标平台是{kit['platform_label']}，"
+                        f"语气：{kit['tone']}。\n内容想法：{kit['idea']}\n"
+                        "用户提供的素材笔记（只能据此扩写；没有写的数字、个人经历、案例不要编造）：\n"
+                        + ("\n".join(f"- {item}" for item in kit["material"]) if kit["material"] else "（用户暂未填写素材，请给出诚实、可执行的实用框架，并明确哪些地方需要读者替换成自己的例子）")
+                        + "\n请直接输出 Markdown，第一行用「# 标题」作为文章标题，正文使用清晰的二级小标题。"
+                    )
+                    draft_text = generate_article_draft(client, brief, instruction)
+                    parsed_text = draft_text.strip()
+                    title = kit["draft_title"]
+                    first_line = next((line.strip() for line in parsed_text.splitlines() if line.strip()), "")
+                    if first_line.startswith("# ") and not first_line.startswith("## "):
+                        title = first_line[2:].strip().strip("#").strip() or title
+                    else:
+                        parsed_text = f"# {title}\n\n{parsed_text}"
+                    kit = enrich_kit_with_ai_draft(kit, title, parsed_text)
+                    draft = db.save_draft(topic["id"], kit["draft_title"], kit["draft_markdown"], client.config.model)
+                    variant_text = generate_platform_variant(client, draft, brief, get_platform_profile(platform_id))
+                    variant = db.save_draft_variant(draft["id"], platform_id, variant_text, client.config.model)
+                    notice = "AI 已生成完整内容包和平台版本并保存为草稿。请逐条核对事实、数字与来源；AI 可能出错，发布前必须人工确认。"
+                else:
+                    draft = db.save_draft(topic["id"], kit["draft_title"], kit["draft_markdown"], "local-content-kit-v1")
+                    variant_text = build_local_platform_variant(draft, platform_id, profile)
+                    variant = db.save_draft_variant(draft["id"], platform_id, variant_text, "local-adapter-v1")
+                    notice = "已用本地内容包生成完整初稿和平台版本并保存为草稿（未调用 AI、未上传任何素材）；请核对后修改。"
+                return self._json(201, {
+                    "kit": kit, "draft": draft, "variant": variant, "topic": topic,
+                    "notice": notice,
+                })
+            match_bulk = re.fullmatch(r"/api/drafts/(\d+)/variants/bulk", path)
+            if match_bulk:
+                draft_id = int(match_bulk.group(1))
+                draft = self.server.service.db.get_draft(draft_id)
+                if draft is None:
+                    return self._json(404, {"error": "Draft not found"})
+                body = self._read_json() if int(self.headers.get("Content-Length", "0") or "0") else {}
+                if str(body.get("mode") or "local").strip().lower() not in {"local", "offline", "rule", ""}:
+                    raise ValueError("批量平台版本目前仅支持本地适配（免 AI）")
+                profile = self.server.service.db.get_profile()
+                created = []
+                for platform in list_platform_profiles():
+                    text = build_local_platform_variant(draft, platform["id"], profile)
+                    created.append(self.server.service.db.save_draft_variant(
+                        draft_id, platform["id"], text, "local-adapter-v1"))
+                return self._json(201, {
+                    "variants": created,
+                    "notice": "已生成全部 7 个平台的本地适配版本（免 AI），每个版本都会保留在草稿版本记录中。",
+                })
             if path.startswith("/api/drafts/") and path.endswith("/variants"):
                 draft_id = int(path[len("/api/drafts/"):-len("/variants")])
                 draft = self.server.service.db.get_draft(draft_id)
