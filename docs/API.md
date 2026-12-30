@@ -297,18 +297,17 @@ All endpoints are local-service only; the hosted Edge Function exposes status bu
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/ai/status` | `configured`, `source` (`environment`/`local_file`/`none`), `env_locked`, `presets` (8), `credential_storage` (`environment_only`/`local_file_0600`) |
-| GET | `/api/ai/settings` | Public settings `{base_url, model, preset_id, has_api_key, allow_local_http, path}` — never returns the key |
-| PUT | `/api/ai/settings` | Save `{base_url, model, api_key?, preset_id?, allow_local_http?}`. Omitting `api_key` keeps the existing saved key; `clear_api_key: true` removes it. Returns 409 when environment variables lock the configuration. |
-| DELETE | `/api/ai/settings` | Delete `ai_settings.json` (clears local key and settings) |
-| POST | `/api/ai/settings/test` | Test connection. Empty body tests the saved/environment config; otherwise accepts an unsaved `{base_url, model, api_key?, allow_local_http?}`. Returns latency and Chinese message; 400 for empty config or non-loopback HTTP; 401 hint mentions API Key. |
+| GET | `/api/ai/status` | `configured`, `source` (`environment`/`local_settings`/`none`), `env_locked`, `presets` (8), `credential_storage` (`environment_only`/`local_file_0600`/`none`) plus provider status fields when configured (`model`, `provider_host`, `api_key_configured`, …) |
+| GET | `/api/ai/settings` | Returns `{"settings": {configured, source, env_locked, base_url, model, timeout, allow_local_http, api_key_configured, credential_present, credential_storage, presets, updated_at?}}` — never returns the key |
+| PUT | `/api/ai/settings` | Save `{base_url, model, api_key?, allow_local_http?, timeout?}`. Omitting `api_key` keeps the existing saved key; `clear_api_key: true` removes only the key. Returns `{"settings": ..., "notice": ...}`; 409 when environment variables lock the configuration. Presets are a UI shortcut and are not stored. |
+| DELETE | `/api/ai/settings` | Delete `ai_settings.json` (clears local key and settings); returns `{"settings": ..., "notice": ...}`; 409 when env-locked |
+| POST | `/api/ai/settings/test` | Test connection. Empty body tests the saved/environment config; otherwise accepts an unsaved `{base_url, model, api_key?, allow_local_http?}`. Returns `{ok, model, provider_host, latency_ms, reply}`; 400 for empty config or non-loopback HTTP; 401/403 hint mentions API Key. |
 
 Request example:
 
 ```json
 PUT /api/ai/settings
 {
-  "preset_id": "deepseek",
   "base_url": "https://api.deepseek.com/v1",
   "model": "deepseek-chat",
   "api_key": "sk-...",
@@ -373,4 +372,4 @@ Omit `format` or use `format=markdown` for the original Markdown response.
 - `POST /api/topics/{id}/outline` powers 「先写本地提纲（免 AI）」.
 - `POST /api/drafts/{id}/variants` with `mode: "local"` powers 「本地规则适配」.
 - `GET /api/publishing/checklist?format=json` powers the 发布助手 panel.
-- Health version reports `0.5.0` on both local service and hosted Edge Function.
+- Health version reports `0.5.1` on both local service and hosted Edge Function.

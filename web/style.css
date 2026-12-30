@@ -774,6 +774,25 @@ button.primary-btn:hover { filter: brightness(1.06); background: linear-gradient
   .calendar-weekdays span { font-size: 10.5px; }
 }
 
+/* ---------- standalone phone / tablet: labeled swipe nav instead of icon rail ---------- */
+@media (max-width: 820px) {
+  html:not(.mf-embed) .sidebar { display: none; }
+  html:not(.mf-embed) .workspace-main { margin-left: 0; padding: 0 12px 28px; }
+  html:not(.mf-embed) .embed-nav {
+    display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 10px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  html:not(.mf-embed) .embed-nav::-webkit-scrollbar { display: none; }
+  html:not(.mf-embed) .embed-nav-item {
+    flex: none; font-size: 12.5px; font-weight: 600; color: var(--text-2);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 13px; white-space: nowrap; text-decoration: none;
+  }
+  html:not(.mf-embed) .embed-nav-item:hover { border-color: var(--accent-line); color: var(--accent); }
+  html:not(.mf-embed) .embed-nav-item.active { background: var(--accent); border-color: transparent; color: #fffaf0; }
+  html:not(.mf-embed) .studio-hero .hero-copy h2 { font-size: clamp(28px, 8.8vw, 36px); }
+}
+
 /* ---------- embedded mode (host: 小K的小匣子) ---------- */
 html.mf-embed {
   --bg: #f7f8f5;

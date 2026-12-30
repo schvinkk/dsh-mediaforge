@@ -10,9 +10,9 @@ Open **设置 → AI 模型** in the workspace:
 
 1. Pick one of the 8 presets: DeepSeek, 通义千问 DashScope, 智谱 BigModel, Moonshot Kimi, 硅基流动, OpenAI, OpenRouter, or **自定义 / 中转站**.
 2. Adjust Base URL / Model / API Key if needed (a custom relay is just an OpenAI-compatible Base URL + model + key).
-3. Click **测试连接** — MediaForge sends a small real request (`max_tokens=256`) to verify the address, key and model before you save. You can test an unsaved form directly.
+3. Click **测试连接** — MediaForge sends a small real request (`max_tokens=16`) to verify the address, key and model before you save. You can test an unsaved form directly.
 4. Save. The key is stored atomically in `ai_settings.json` in the MediaForge data directory with file mode `0600` (owner-only). The API **never returns the key**; the UI shows only whether a key is saved and clears the input field.
-5. To remove the saved key without touching other fields, use **清除 Key**; to remove the whole local file, `DELETE /api/ai/settings`.
+5. **清除本机配置** deletes the entire local `ai_settings.json` (address, model and key). If you only want to drop the key while keeping address/model, call `PUT /api/ai/settings` with `{"clear_api_key": true}`.
 
 Presets:
 
@@ -45,11 +45,11 @@ See [config/ai.example.env](../config/ai.example.env). Do not put real keys in G
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/ai/status` | `configured`, `source` (`environment` / `local_file` / `none`), `env_locked`, `presets`, `credential_storage` (`environment_only` / `local_file_0600`) |
-| `GET` | `/api/ai/settings` | Public local settings (base_url, model, has_api_key, preset, allow_local_http, path). Never returns the key. |
-| `PUT` | `/api/ai/settings` | Save base URL, model, optional new API key, `allow_local_http`, `preset_id`. Omit `api_key` to keep the saved key; send `clear_api_key: true` to remove it. |
-| `DELETE` | `/api/ai/settings` | Remove the local settings file and saved key |
-| `POST` | `/api/ai/settings/test` | Test an unsaved form payload, or the saved/environment config when the body is empty |
+| `GET` | `/api/ai/status` | `configured`, `source` (`environment` / `local_settings` / `none`), `env_locked`, `presets`, `credential_storage` (`environment_only` / `local_file_0600` / `none`). When configured it also returns provider status fields such as `model`, `provider_host` and `api_key_configured`. |
+| `GET` | `/api/ai/settings` | Returns `{"settings": {...}}` where settings contains `configured`, `source`, `env_locked`, `base_url`, `model`, `timeout`, `allow_local_http`, `api_key_configured`, `credential_present`, `credential_storage`, `presets`, and (for local file) `updated_at`. Never returns the key. |
+| `PUT` | `/api/ai/settings` | Save `{base_url, model, api_key?, allow_local_http?, timeout?}`. Omitting `api_key` keeps the saved key; `clear_api_key: true` removes it. Returns `{"settings": ..., "notice": ...}`; 409 when environment variables lock the configuration. Presets are UI shortcuts only and are not stored as a `preset_id`. |
+| `DELETE` | `/api/ai/settings` | Delete `ai_settings.json` and return `{"settings": ..., "notice": ...}` (409 when env-locked) |
+| `POST` | `/api/ai/settings/test` | Test an unsaved `{base_url, model, api_key?, allow_local_http?}` payload, or the saved/environment config when the body is empty. Returns `{ok, model, provider_host, latency_ms, reply}`. |
 
 ## Security behavior
 

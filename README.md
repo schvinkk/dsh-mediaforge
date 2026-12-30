@@ -7,10 +7,10 @@
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
-**当前版本：`v0.5.0` · 创作者编辑部（Editorial Studio）**  
+**当前版本：`v0.5.1` · 创作者编辑部（Editorial Studio）**  
 一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
 
-### 界面实拍（v0.5.0 · 演示数据）
+### 界面实拍（v0.5.1 · 演示数据）
 
 | 总览 · 今天该做什么一目了然 | 第一次打开 · 四步上手清单 |
 | --- | --- |
@@ -24,7 +24,7 @@
 | **设置 · 8 个 AI 预设 / 自定义中转站，测试连接后再保存** | **本地优先 · 数据备份与导出** |
 | ![AI 设置](docs/assets/settings.png) | 完整 JSON 备份 / OPML 订阅源 / ICS 内容日历，三份文件各管一件事 |
 
-<sub>截图来自 v0.5.0 真实运行界面（使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
+<sub>截图来自真实运行界面（v0.5.1 延续 v0.5.0 视觉，使用演示数据填充，避免展示个人草稿）；所有按钮、表单和流程均可在本地服务中真实操作。</sub>
 
 ## 中文
 
@@ -53,6 +53,12 @@
 7. **发布前检查**（`发布助手`）：选好草稿和平台，一键拉取该平台的发布检查清单（界面渲染 + 可复制 + 可下载 JSON/Markdown）；附带 7 个平台创作中心直达链接，复制正文后去平台发布，回来后手动标记「已发布」。**不做绕过官方能力的自动群发。**
 8. **复盘**（`内容诊断` / `发布与复盘`）：粘贴标题正文做编辑质量检查；导入创作者中心导出的表现数据，按同口径查看。
 
+### v0.5.1 补丁打磨
+
+- **本地稿直接可复制**：本地提纲改为「开头 / 正文素材 / 结尾」三段可直接改写的草稿，RSS 摘要自动去 HTML、去推广尾句并校验与标题是否相关；写作提示、核对清单与原文证据单独放置，适配时自动跳过。小红书本地适配输出纯文本友好版（去掉 `#` / `**` / `##` / `[待核实]` / `[数字/日期` 等脚手架，标题按词边界截断、图卡页码连续），保留封面标题、开头钩子、正文短段落、图卡脚本、话题标签与参考来源；公众号/知乎/百家号/头条本地适配也去掉了占位提示。
+- **手机 / 平板导航真正可用**：独立模式 ≤820px 隐藏 72px 图标侧栏，顶栏下方换成可横向滑动的文字标签导航，主内容全宽显示，标题不再出现「的。」孤字换行。
+- **文档与真实接口对齐**：修正 `source=local_settings`、`{settings, notice}` 返回结构、`clear_api_key` 与预设仅作表单快捷方式等说明；测试连接实际发送 `max_tokens=16`。
+
 ### v0.5.0「创作者编辑部」主要更新
 
 - **全新视觉与信息架构**：暖纸底 `#f7f0e1` + 墨绿 `#1f5c46` + 番茄红 + 向日葵黄的编辑部风格，去除浓重「AI 科技蓝紫」；10 个视图统一侧栏/顶栏、响应式三档断点、修正 hash 锚点滚动与吸顶遮挡问题。
@@ -74,10 +80,10 @@
 - AI 写作助手：标题建议、开头钩子、大纲、润色、精简、扩写；草稿保存、修订历史、Markdown 导出、微信 HTML 导出。
 - 多平台版本：7 平台输出契约，本地规则适配 + AI 适配双模式。
 - 内容日历：时区感知排期、月视图、平台/状态筛选、`.ics` 导出；内容诊断；表现数据导入与同口径分析。
-- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.5.0）与本地能力对齐，支持主站账号隔离。
+- 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、DSH 插件入口；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.5.1）与本地能力对齐，支持主站账号隔离。
 - 托管版已实现的平台直连：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）。其余平台仍需人工发布，不伪造自动发布能力。
 - 安全：AES-256-GCM 令牌加密、OAuth state 短时单次哈希保存、RSS 抓取 SSRF 防护（公网 IP 固定、禁代理、重定向复检、响应大小/超时/限速）、本地 API Host/Origin 校验、非 loopback 绑定强制 Bearer Token。
-- **测试**：Python 全量 **181 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器（Edge CDP）走查总览、四步引导、画像预填、分类批量订阅、本地提纲、本地适配、发布助手、AI 设置测试/保存/清除、诊断与移动端布局，无 JS 异常。
+- **测试**：Python 全量 **183 passed, 1 skipped, 37 subtests passed**；托管 Edge 契约 harness **49 checks passed**；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路，无 JS 异常、无 ≥400 的 `/api` 响应。
 
 **尚未实现 / 边界说明**：小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布仍需配置 Trusted Publisher，GitHub Release 独立可用。
 
@@ -175,11 +181,11 @@ dsh-mediaforge/
 
 **DSH MediaForge** is an open-source, local-first editorial workspace for independent creators: pick a creator track, collect public RSS/Atom signals, turn them into explainable topic candidates, generate a draft (with a **no-AI local outline** option), adapt it for 7 Chinese publishing platforms (with a **no-AI deterministic adapter** option), review a publishing checklist, and keep your own schedule and performance notes.
 
-**Version 0.5.0 — Editorial Studio** brings a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first".
+**Version 0.5.1 — Editorial Studio** brings a warm paper-and-ink visual redesign, 12 creator-track presets, 51 curated public feeds across 9 categories, an in-app AI settings panel (8 presets including any OpenAI-compatible relay, connection test, key stored locally with `0600` permissions and never echoed back), a streamlined topic desk with 4 primary actions, a publishing assistant with platform links and JSON/Markdown checklists, and grounded local fallbacks so beginners are never blocked by "configure an API key first". The 0.5.1 patch cleans local no-AI copy (no outline blockquotes, placeholders or Markdown scaffolding in Xiaohongshu output), replaces the icon-only rail with a labeled swipeable navigation on phones/tablets, and aligns the AI settings docs with the real API contract.
 
 AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
 
-**Status**: `v0.5.0`, actively developed. Python suite: 181 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status**: `v0.5.1`, actively developed. Python suite: 183 passed / 1 skipped / 37 subtests; hosted Edge contract harness: 49 checks. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

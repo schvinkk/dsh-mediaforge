@@ -6,6 +6,7 @@ placeholder is explicit so the creator can verify and fill it in.
 """
 from __future__ import annotations
 
+import html
 import re
 
 
@@ -36,6 +37,122 @@ def _strip_inline_markdown(text: str) -> str:
     return text.strip()
 
 
+_LOW_SIGNAL_SECTION_HINTS = (
+    "写给谁", "发布前核对", "核对清单", "参考来源", "写作提示",
+    "已采集来源", "已采集到的信息", "补充写作要求",
+)
+_PLACEHOLDER_TAG_RE = re.compile(r"^\[(?:场景|问题|路标|一句话结论|建议一|建议二|边界|待补充|待核实)\]\s*")
+
+
+def _clean_source_summary(value: object, limit: int = 220) -> str:
+    """Strip HTML, tracking/promo tails and truncation noise from an RSS summary."""
+    text = html.unescape(str(value or ""))
+    text = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]*>?", " ", text)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"&nbsp;|&#160;", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    for marker in ("立刻前往", "前往购买", "点击下载", "扫码关注", "关注我们"):
+        index = text.find(marker)
+        if index == 0:
+            text = ""
+            break
+        if index > 8:
+            text = text[:index].rstrip(" ，。；;")
+    text = re.sub(r"(?:…|\.\.\.)+$", "", text).strip()
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip(" ，。；;") + "…"
+    return text
+
+
+def _summary_matches_title(title: str, summary: str) -> bool:
+    """Cheap overlap check so an unrelated feed blurb is not presented as article facts."""
+    if not title or not summary:
+        return False
+    tokens = [w for w in re.findall(r"[0-9A-Za-z]{3,}", title.lower())]
+    for run in re.findall(r"[一-龥]{2,}", title):
+        tokens.extend(run[i:i + 2] for i in range(max(0, len(run) - 1)))
+    haystack = summary.lower()
+    return any(token in haystack for token in tokens)
+
+
+def _short_date(value: object) -> str:
+    text = str(value or "").strip()
+    match = re.match(r"(\d{4}-\d{2}-\d{2})", text)
+    return match.group(1) if match else (text or "发布时间未知")
+
+
+def _cjk_spaced(name: str) -> str:
+    return name if re.search(r"[一-龥]$", name) else f"{name} "
+
+
+def _clip_at_boundary(text: str, limit: int) -> str:
+    """Clip at a punctuation/space boundary instead of cutting a word in half."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(text) <= limit:
+        return text
+    head = text[: max(1, limit - 1)].rstrip()
+    floor = max(4, int(len(head) * 0.55))
+    for sep in ("。", "！", "？", "；", "，", "：", "、", "｜", "|", " "):
+        index = head.rfind(sep)
+        if index >= floor:
+            head = head[:index].rstrip("，、；： ")
+            break
+    return head.rstrip("，、；： ") + "…"
+
+
+def _first_sentence(text: object, limit: int = 80) -> str:
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not clean:
+        return ""
+    match = re.match(r"(.+?[。！？!?])", clean)
+    first = match.group(1) if match else clean
+    return first if len(first) <= limit else _clip_at_boundary(first, limit)
+
+
+def _clean_draft_line(raw: str) -> str:
+    """Turn one Markdown line into plain editable copy, skipping scaffolding noise."""
+    line = (raw or "").strip()
+    if not line or line.startswith(">") or line.startswith("|"):
+        return ""
+    if re.fullmatch(r"[-*_=:\s]{3,}", line):
+        return ""
+    if re.match(r"^[-*+]\s*\[[ xX]\]", line):
+        return ""
+    line = re.sub(r"^(?:[-*+]|\d+[.)、])\s*", "", line)
+    if line.startswith(">"):
+        return ""
+    if any(token in line for token in ("[待补充]", "[待核实]", "______", "____", "[场景]", "[路标]", "[数字/日期")):
+        return ""
+    if re.match(r"^待(?:补充|核实)[：:]", line):
+        return ""
+    line = _PLACEHOLDER_TAG_RE.sub("", line)
+    line = _strip_inline_markdown(line)
+    line = re.sub(r"\s+", " ", line).strip()
+    if len(line) < 6 or re.fullmatch(r"https?://\S+", line):
+        return ""
+    if re.fullmatch(r"(?:原文|来源|链接|参考)[：:]\s*https?://\S+", line):
+        return ""
+    return line
+
+
+def _content_lines_from_sections(sections: list[dict]) -> list[dict]:
+    lines: list[dict] = []
+    seen: set[str] = set()
+    for section in sections:
+        heading = section.get("heading") or ""
+        if heading and any(hint in heading for hint in _LOW_SIGNAL_SECTION_HINTS):
+            continue
+        for paragraph in section.get("paragraphs") or []:
+            for raw_line in re.split(r"\n+", paragraph):
+                clean = _clean_draft_line(raw_line)
+                if not clean or clean in seen:
+                    continue
+                seen.add(clean)
+                lines.append({"heading": heading, "text": clean})
+    return lines
+
+
 def _parse_markdown(markdown: str, fallback_title: str) -> dict:
     lines = (markdown or "").splitlines()
     title = _one_line(fallback_title, 120) or "未命名草稿"
@@ -63,91 +180,113 @@ def _parse_markdown(markdown: str, fallback_title: str) -> dict:
     plain_paragraphs = [_strip_inline_markdown(p) for p in paragraphs if _strip_inline_markdown(p)]
     # Drop markdown table separator noise and pure horizontal rules from plain text.
     plain_paragraphs = [p for p in plain_paragraphs if not re.fullmatch(r"[-| :]+", p)]
-    summary = ""
-    for para in plain_paragraphs:
-        candidate = _one_line(para, 150)
-        if candidate and not candidate.startswith("#"):
-            summary = candidate
-            break
+    content_lines = _content_lines_from_sections(cleaned)
+    summary = _one_line(content_lines[0]["text"], 150) if content_lines else ""
     return {"title": title, "sections": cleaned, "paragraphs": plain_paragraphs,
-            "summary": summary or title, "urls": _extract_urls(markdown)}
+            "content_lines": content_lines, "summary": summary or title,
+            "urls": _extract_urls(markdown)}
 
 
 def build_local_outline(topic: dict, brief: dict, profile: dict | None = None) -> dict:
-    """Create a source-grounded outline draft without calling an AI model."""
+    """Create a source-grounded outline draft without calling an AI model.
+
+    The copy sections read like a short editable draft; evidence, checklist and
+    writing hints live in separate sections that local platform adapters skip.
+    """
     profile = profile or {}
     raw_title = _one_line(topic.get("title") or "未命名选题", 70)
-    angle = _one_line(topic.get("suggested_angle") or "从已采集来源出发，补充你的观察与判断。", 200)
+    angle = _one_line(topic.get("suggested_angle") or "从已采集来源出发，补充你的观察与判断。", 180)
     audience = _one_line(profile.get("audience") or "你的目标读者", 60)
     niche = _one_line(profile.get("niche") or "你的赛道", 60)
     tone = _one_line(profile.get("tone") or "清晰、具体、有判断", 60)
     keywords = [str(k).strip() for k in (profile.get("keywords") or []) if str(k).strip()][:5]
     sources = list((brief or {}).get("sources") or [])
     source_count = int((brief or {}).get("source_count") or len(sources) or 0)
+    short = _short_title(raw_title, 18)
+
+    opening: list[str] = []
+    body_points: list[str] = []
+    if sources:
+        first = sources[0]
+        name = _one_line(first.get("source_name") or "来源", 30)
+        spaced = _cjk_spaced(name)
+        stitle = _one_line(first.get("title") or raw_title, 90)
+        date = _short_date(first.get("published_at"))
+        ssum = _clean_source_summary(first.get("summary"))
+        relevant = _summary_matches_title(stitle, ssum)
+        if relevant:
+            opening.append(f"最近，{spaced}发布了《{stitle}》。先别急着下结论，先把原文里的关键事实核清楚。")
+            body_points.append(f"据{spaced}发布的信息，《{stitle}》提到：{_one_line(ssum, 170)}")
+        elif ssum:
+            opening.append(f"最近，{spaced}发布了《{stitle}》。这条 RSS 摘要和标题关联较弱，具体信息还需要打开原文核对。")
+            body_points.append(f"{spaced}在 {date} 发布了《{stitle}》。RSS 摘要写的是「{_one_line(ssum, 90)}」，与标题关联较弱，请以原文为准。")
+        else:
+            opening.append(f"最近，{spaced}发布了《{stitle}》。目前摘要信息较少，具体内容请打开原文查看。")
+            body_points.append(f"{spaced}在 {date} 发布了《{stitle}》，目前没有可用摘要，请打开原文核对。")
+        if len(sources) > 1:
+            second = sources[1]
+            name2 = _one_line(second.get("source_name") or "另一来源", 30)
+            spaced2 = _cjk_spaced(name2)
+            stitle2 = _one_line(second.get("title") or raw_title, 80)
+            ssum2 = _clean_source_summary(second.get("summary"))
+            if ssum2 and _summary_matches_title(stitle2, ssum2):
+                body_points.append(f"{spaced2}也发布了《{stitle2}》，可作为交叉核对来源：{_one_line(ssum2, 100)}")
+            else:
+                body_points.append(f"{spaced2}也发布了《{stitle2}》，可打开原文确认是否报道同一件事、能否互相印证。")
+    else:
+        opening.append(f"关于「{raw_title}」，目前还没有采集到结构化来源。先补齐一手资料，再动笔写具体事实。")
+        body_points.append("先找一手资料：事件原始公告、当事人回应或权威媒体报道，至少找两个独立来源互相核对。")
+
+    opening.append(f"如果你正在关注「{niche}」，可以把它当作一个观察样本：先看事实，再判断它是否值得跟进。")
+    body_points.append(f"和「{niche}」的关系：对{audience}来说，可以先想清楚这件事会不会影响你的日常选择，以及还需要补哪一块信息才能判断。")
+    body_points.append("动手之前，先打开原文核对时间、数字和适用条件；如果只有单一来源，把「来源怎么说」和「我的判断」分开写，不急着下结论。")
+    closing = f"说到底，「{short}」值不值得关注，取决于它能不能经得起原文核对，也取决于它和你的实际场景有没有关系。你怎么看？"
 
     lines: list[str] = [
         f"# {raw_title}",
         "",
-        "> 本地写作提纲 · 未调用 AI，不消耗模型额度。下面的事实只来自已采集来源，请先逐条打开原文核实，再把所有「[待补充]」换成你自己的观察与结论。",
+        "> 本地提纲（免 AI）· 只整理已采集来源，不编造事实。引用前请打开原文核对；「写作提示」一节完成后删除。",
         "",
-        "## 写给谁 · 本文角度",
-        f"- **目标读者：** {audience}",
-        f"- **账号赛道：** {niche}",
-        f"- **表达风格：** {tone}",
-        f"- **建议角度：** {angle}",
+        "## 01 开头（可直接改写）",
+        opening[0],
+        "",
+        opening[1],
+        "",
+        "## 02 正文素材（可直接改写）",
+        *[f"- {point}" for point in body_points],
+        "",
+        "## 03 结尾（可直接改写）",
+        closing,
+        "",
+        "## 写作提示（完成后删除）",
+        "- [待核实] 每个数字、日期、版本和因果判断都能在一手来源找到依据，确认不是转载。",
+        "- [待补充] 补一个你或身边人的真实场景，让开头更有代入感。",
+        "- [待补充] 把「来源说」「合理推断」「我的观点」分开写，避免把推测写成事实。",
+        f"- 本文的语气建议：{tone}；建议角度：{angle}",
     ]
     if keywords:
-        lines.append(f"- **关键词：** {'、'.join(keywords)}")
+        lines.append(f"- 可自然带入的关键词：{'、'.join(keywords)}")
     lines.extend([
-        f"- **证据状态：** 共 {len(sources)} 条来源观测 / {source_count} 个独立来源，仍需逐条核对原文。",
         "",
-        "## 01 开头：用具体场景或问题把读者带进来",
-        "- [场景] 描述一个读者熟悉的真实场景或正在纠结的问题：______",
-        f"- [问题] 本文要回答的核心问题：{raw_title}？",
-        "- [路标] 用一句话告诉读者读完能得到什么：[待补充]",
-        "- [一句话结论] 写完正文后回填，保持开头与结尾一致：[待补充]",
-        "",
-        "## 02 已采集到的信息（请核实后再引用）",
+        f"## 已采集来源（核对用，共 {len(sources)} 条观测 / {source_count} 个独立来源）",
     ])
     if sources:
         for index, source in enumerate(sources[:6], 1):
             title = _one_line(source.get("title") or "未命名来源", 90)
             name = _one_line(source.get("source_name") or "未知来源", 40)
-            published = _one_line(source.get("published_at") or "发布时间未知", 30)
-            summary = _one_line(source.get("summary") or "暂无摘要，请打开原文阅读", 150)
+            date = _short_date(source.get("published_at"))
+            summary = _clean_source_summary(source.get("summary")) or "暂无摘要，请打开原文阅读"
             url = source.get("url") or ""
-            lines.append(f"{index}. **{title}** — {name}（{published}）")
+            lines.append(f"{index}. **{title}** — {name}（{date}）")
             lines.append(f"   - 摘要线索（RSS 摘要可能不完整）：{summary}")
             if url:
                 lines.append(f"   - 原文：{url}")
-            lines.append("   - 待核实：[数字/日期/版本/因果是否可靠？是否与其他来源互相转载？]")
+            lines.append("   - 核对提醒：[待核实] 数字、日期、版本与因果判断是否可靠？是否与其他来源互相转载？")
     else:
         lines.append("- 暂无结构化来源证据，请先在「热点雷达」采集内容或补充一手资料链接。")
-    lines.extend([
-        "",
-        "## 03 为什么值得关注：拆成 3 个解释",
-        "1. **直接原因：** [待核实] 根据来源……",
-        "2. **更深一层：** [待补充] 这对目标读者意味着什么？",
-        "3. **反面或限制：** [待补充] 什么情况下这个判断不成立？",
-        "",
-        "## 04 对读者的实际影响 / 可执行建议",
-        "- [建议一] 明天就能做的一件小事：______",
-        "- [建议二] 需要留意的误区或前提：______",
-        "- [边界] 不适合谁 / 什么情况下不要照做：______",
-        "",
-        "## 05 结尾：回扣开头，给一个可讨论的问题",
-        "- 回扣开头的一句话：[待补充]",
-        "- 互动问题：______",
-        "",
-        "## 发布前核对清单",
-        "- [ ] 每个数字、价格、日期和版本都能在官方或一手来源找到",
-        "- [ ] 来源标题/链接与正文引用一一对应",
-        "- [ ] 区分了「来源说」「合理推断」「我的观点」",
-        "- [ ] 没有把转载当成独立交叉验证",
-        "- [ ] 标题与正文一致，没有夸大的保证性表述",
-    ])
-    if profile.get("excluded_keywords"):
-        lines.append(f"- [ ] 未涉及排除关键词：{'、'.join(str(x) for x in profile['excluded_keywords'][:8])}")
+    urls = _extract_urls("\n".join(str(s.get("url") or "") for s in sources))
+    if urls:
+        lines.extend(["", "## 参考来源", *[f"- {url}" for url in urls[:6]]])
     lines.extend(["", "---", "本地提纲由 MediaForge 规则生成；不代替事实核验，不代表流量预测。"])
     return {
         "title": raw_title,
@@ -167,27 +306,18 @@ def _short_title(title: str, limit: int = 20) -> str:
             part = clean.split(mark, 1)[0].strip()
             if 4 <= len(part) <= limit:
                 return part
-    return clean[: limit - 1].rstrip() + "…"
+    return _clip_at_boundary(clean, limit)
+
+
+def _looks_like_local_outline(draft: dict) -> bool:
+    body = draft.get("body_markdown") or ""
+    return draft.get("model") == "local-outline-v1" and (
+        "本地提纲" in body or "本地写作提纲" in body or "## 写作提示" in body
+    )
 
 
 def _bullets_from_sections(sections: list[dict], max_points: int = 5) -> list[dict]:
-    points: list[dict] = []
-    for section in sections:
-        for para in section["paragraphs"]:
-            plain = _strip_inline_markdown(para)
-            if not plain or re.fullmatch(r"[-| :]+", plain):
-                continue
-            for raw_line in re.split(r"\n+", para):
-                clean = _strip_inline_markdown(raw_line.strip(" -*\t0123456789.、"))
-                if len(clean) < 6:
-                    continue
-                if clean not in [p["text"] for p in points]:
-                    points.append({"heading": section["heading"], "text": clean})
-            if not section["heading"]:
-                continue
-        if len(points) >= max_points:
-            break
-    return points[:max_points]
+    return _content_lines_from_sections(sections)[:max_points]
 
 
 def build_local_platform_variant(draft: dict, platform: str, profile: dict | None = None) -> str:
@@ -214,32 +344,36 @@ def build_local_platform_variant(draft: dict, platform: str, profile: dict | Non
         return "\n\n## 参考来源\n" + "\n".join(f"- {url}" for url in urls[:5])
 
     if platform == "wechat":
+        if _looks_like_local_outline(draft):
+            lines = [f"# {title}", "", f"> 摘要：{_clip_at_boundary(summary, 100)}", ""]
+            for point in points[:8]:
+                lines.extend([point["text"], ""])
+            if urls:
+                lines.extend(["## 参考来源", *[f"- {url}" for url in urls[:5]]])
+            return "\n".join(lines).rstrip() + "\n"
         body = draft.get("body_markdown") or ""
         plain_body = body.strip()
         if plain_body.startswith("# "):
             plain_body = "\n".join(plain_body.splitlines()[1:]).lstrip()
-        return f"# {title}\n\n> 摘要：{_one_line(summary, 100)}\n\n{plain_body}{source_block()}\n"
+        return f"# {title}\n\n> 摘要：{_clip_at_boundary(summary, 100)}\n\n{plain_body}{source_block()}\n"
 
     if platform == "xiaohongshu":
-        short = _short_title(title, 20)
-        lines = [f"# {title}", "", f"**封面标题：** {short}", "", f"**开头钩子：** {_one_line(summary, 60)}", "", "## 正文"]
-        for index, point in enumerate(points[:4], 1):
-            prefix = f"{point['heading']}：" if point["heading"] else ""
-            lines.append(f"{index}. {prefix}{_one_line(point['text'], 90)}")
-        lines.extend(["", "## 图卡脚本（5–8 页）", f"- P1 封面：{short}", f"- P2 痛点/场景：{_one_line(summary, 48)}"])
-        for index, point in enumerate(points[:4], 3):
-            lines.append(f"- P{index} 要点：{_one_line(point['text'], 46)}")
-        lines.extend([
-            f"- P{min(8, max(3, len(points) + 3))} 互动：你最想先试哪一点？评论区聊聊。",
-            "",
-            "## 结尾互动",
-            "你在这件事上踩过什么坑，或者有什么不同看法？评论区说说。",
-            "",
-            "## 话题标签",
-            tags,
-        ])
+        short = _short_title(title, 24)
+        hook = _first_sentence(summary, 80)
+        body_points = points[1:5] if len(points) > 1 else points[:1]
+        lines = [f"封面标题：{short}", "", f"开头钩子：{hook}", "", "正文"]
+        for index, point in enumerate(body_points):
+            if index:
+                lines.append("")
+            lines.append(_clip_at_boundary(point["text"], 130))
+        pages = [f"P1 封面｜{short}", f"P2 引入｜{_clip_at_boundary(hook, 46)}"]
+        for point in body_points[:4]:
+            pages.append(f"P{len(pages) + 1} 要点｜{_clip_at_boundary(point['text'], 42)}")
+        pages.append(f"P{len(pages) + 1} 互动｜你最想先试哪一点？")
+        lines.extend(["", "图卡脚本（5–8 页）", *pages, "", "结尾互动",
+                      "你在这件事上踩过什么坑，或者有什么不同看法？评论区聊聊。", "", "话题标签", tags])
         if urls:
-            lines.extend(["", "## 参考来源", *[f"- {url}" for url in urls[:3]]])
+            lines.extend(["", "参考来源", *[f"- {url}" for url in urls[:3]]])
         return "\n".join(lines) + "\n"
 
     if platform == "douyin":
@@ -288,7 +422,7 @@ def build_local_platform_variant(draft: dict, platform: str, profile: dict | Non
             f"# {title}", "",
             f"## 问题\n{title}？", "",
             "## 结论先行",
-            f"{_one_line(summary, 140)} [补充一句你的直接判断]", "",
+            f"{_one_line(summary, 140)}", "",
             "## 为什么这么说",
         ]
         for index, point in enumerate(points[:4], 1):
@@ -296,10 +430,10 @@ def build_local_platform_variant(draft: dict, platform: str, profile: dict | Non
             lines.append(f"{index}. **{heading}：** {_one_line(point['text'], 140)}")
         lines.extend([
             "", "## 限制条件与反例",
-            "- [待补充] 上述结论在什么前提下成立？有没有相反案例？", "",
+            "- 目前只整理到已有来源，涉及数字、日期与因果的判断请以原文为准；只有单一来源时，先不要当成定论。", "",
             "## 参考来源",
         ])
-        lines.extend([f"- {url}" for url in urls[:5]] or ["- [待补充一手来源]"])
+        lines.extend([f"- {url}" for url in urls[:5]] or ["- 暂无来源链接，发布前请补齐一手来源。"])
         return "\n".join(lines) + "\n"
 
     # baijiahao / toutiao (资讯与观点文章)
@@ -318,6 +452,7 @@ def build_local_platform_variant(draft: dict, platform: str, profile: dict | Non
     for index, point in enumerate(points[:5], 1):
         heading = point["heading"] or f"要点 {index}"
         lines.extend([f"### {heading}", _one_line(point["text"], 180), ""])
-    lines.extend(["## 结论", "[结合目标读者写一句结论与行动建议]", "", "## 来源说明"])
-    lines.extend([f"- {url}" for url in urls[:5]] or ["- [待补充来源]"])
+    conclusion = _one_line(points[-1]["text"], 140) if points else "结合原文核对关键事实后，再决定这件事是否值得跟进。"
+    lines.extend(["## 结论", conclusion, "", "## 来源说明"])
+    lines.extend([f"- {url}" for url in urls[:5]] or ["- 暂无来源链接，发布前请补齐一手来源。"])
     return "\n".join(lines) + "\n"

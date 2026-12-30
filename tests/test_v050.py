@@ -199,7 +199,7 @@ class MediaForgeV050Tests(unittest.TestCase):
         topic = self.db.list_topics(limit=5)[0]
         draft = self.db.save_draft(
             topic["id"], "原标题：把重复动作交给 AI",
-            "# 原标题：把重复动作交给 AI\n\n> 摘要：先从每天重复三次的动作开始。\n\n## 01 为什么是现在\n\n每天复制粘贴三次以上的动作，就是最值得交给 Agent 的入口。\n\n## 02 三个步骤\n\n1. 拆清输入、处理、输出\n2. 保留来源链接：https://example.com/agent-office\n3. 先跑一个小流程，记录省下的时间\n\n## 参考来源\n\n- https://example.com/agent-office\n",
+            "# 原标题：把重复动作交给 AI\n\n> 摘要：先从每天重复三次的动作开始。\n\n## 01 为什么是现在\n\n每天复制粘贴三次以上的动作，就是最值得交给 Agent 的入口。\n\n## 02 三个步骤\n\n1. 拆清输入、处理、输出\n2. 保留来源链接：https://example.com/agent-office\n3. 先跑一个小流程，记录省下的时间\n\n## 03 常见误区\n\n- 一次就想全自动，结果连输入都没理清\n\n## 参考来源\n\n- https://example.com/agent-office\n",
             "local-outline-v1",
         )
         return topic, draft
@@ -544,6 +544,10 @@ class MediaForgeV050Tests(unittest.TestCase):
         self.assertEqual(xhs["model"], "local-adapter-v1")
         self.assertIn("话题标签", xhs["body_markdown"])
         self.assertIn("https://example.com/agent-office", xhs["body_markdown"])
+        # Local adaptation must produce copy-ready text, not markdown scaffolding noise.
+        self.assertNotIn("> 摘要", xhs["body_markdown"])
+        self.assertNotIn("**封面标题", xhs["body_markdown"])
+        self.assertNotIn("## 正文", xhs["body_markdown"])
 
         status, data = self.post_json(f"/api/drafts/{draft['id']}/variants", {
             "platform": "douyin", "mode": "rule",
@@ -571,6 +575,65 @@ class MediaForgeV050Tests(unittest.TestCase):
         })
         self.assertEqual(status, 400)
         self.assertIn("mode", data["error"])
+
+    def test_local_outline_then_local_variant_is_copy_ready(self):
+        topic, _ = self.seed_topic_and_draft()
+        status, data = self.post_json(f"/api/topics/{topic['id']}/outline", {})
+        self.assertEqual(status, 201)
+        draft = data["draft"]
+        self.assertEqual(draft["model"], "local-outline-v1")
+
+        status, data = self.post_json(f"/api/drafts/{draft['id']}/variants", {
+            "platform": "xiaohongshu", "mode": "local",
+        })
+        self.assertEqual(status, 201)
+        body = data["variant"]["body_markdown"]
+        self.assertIn("封面标题：", body)
+        self.assertIn("话题标签", body)
+        self.assertIn("参考来源", body)
+        self.assertIn("https://example.com/agent-office", body)
+        # Outline scaffolding must not leak into platform copy as blockquotes/placeholders.
+        self.assertNotIn("> 本地写作提纲", body)
+        self.assertNotIn("[待核实]", body)
+        self.assertNotIn("[数字/日期", body)
+        self.assertNotIn("**", body)
+        self.assertNotIn("## ", body)
+
+    def test_local_outline_cleans_rss_html_and_unrelated_summary(self):
+        from mediaforge.local_writer import build_local_outline, build_local_platform_variant
+
+        topic = {"title": "小纸 Pico 墨水屏上架", "suggested_angle": "从通勤阅读场景切入"}
+        profile = {"audience": "喜欢阅读的上班族", "niche": "数码与效率", "keywords": ["墨水屏", "阅读"]}
+        unrelated = build_local_outline(topic, {"source_count": 1, "sources": [{
+            "title": "小纸 Pico 墨水屏上架少数派",
+            "source_name": "少数派",
+            "published_at": "2026-12-29T00:26:12Z",
+            "summary": "立刻前往购买 <a href=\"https://sspai.com/x\" targe…",
+            "url": "https://sspai.com/post/1",
+        }]}, profile)["body_markdown"]
+        self.assertIn("小纸 Pico 墨水屏上架", unrelated)
+        self.assertNotIn("<a", unrelated)
+        self.assertNotIn("targe…", unrelated)
+        self.assertNotIn("立刻前往", unrelated)
+        self.assertIn("摘要信息较少", unrelated)
+
+        relevant = build_local_outline(topic, {"source_count": 1, "sources": [{
+            "title": "小纸 Pico 墨水屏上架",
+            "source_name": "少数派",
+            "published_at": "2026-12-29T00:26:12Z",
+            "summary": "<p>小纸 <b>Pico</b> 墨水屏正式上架，售价 999 元。</p><script>alert(1)</script>",
+            "url": "https://sspai.com/post/2",
+        }]}, profile)["body_markdown"]
+        self.assertIn("小纸 Pico 墨水屏正式上架，售价 999 元。", relevant)
+        self.assertNotIn("<p>", relevant)
+        self.assertNotIn("<script", relevant)
+        variant = build_local_platform_variant(
+            {"title": "小纸 Pico 墨水屏上架", "body_markdown": unrelated, "model": "local-outline-v1"},
+            "xiaohongshu", profile,
+        )
+        self.assertNotIn("# 小纸", variant)
+        self.assertIn("封面标题：", variant)
+        self.assertNotIn("图卡脚本（5–8 页）\nP8", variant)
 
     # ---- checklist ---------------------------------------------------------
     def test_publishing_checklist_json_and_markdown_contracts(self):

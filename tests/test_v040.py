@@ -115,7 +115,7 @@ class MediaForgeV040Tests(unittest.TestCase):
     def test_health_reports_v040_capabilities(self):
         status, data = self.get_json("/api/health")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "0.5.0")
+        self.assertEqual(data["version"], "0.5.1")
         for capability in ("overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"):
             self.assertIn(capability, data["capabilities"])
 
