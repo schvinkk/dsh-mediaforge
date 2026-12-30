@@ -114,11 +114,15 @@ jobs:
   publish-pypi:
     name: Publish Python distributions to PyPI
     needs: build
+    # PyPI Trusted Publisher 未配置时默认跳过，不再让每次发版都因 PyPI job 失败；
+    # 配置好 Trusted Publisher 后在仓库 Settings → Variables 添加 PYPI_PUBLISH_ENABLED=true 即可启用。
+    if: ${{ vars.PYPI_PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/project/dsh-mediaforge/
     permissions:
+      contents: read
       id-token: write
     steps:
       - uses: actions/download-artifact@v4
