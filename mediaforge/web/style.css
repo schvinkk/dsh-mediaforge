@@ -869,3 +869,38 @@ html.mf-embed .tool-grid button,
 html.mf-embed .cal-cell,
 html.mf-embed .draft-item { background: var(--panel); color: var(--accent); border: 1px solid var(--line); }
 html.mf-embed .cal-cell { color: var(--text); }
+
+/* ---------- onboarding checklist ---------- */
+.onboarding-panel { border-color: var(--accent-line); }
+.onboard-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.onboard-step {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left;
+  padding: 12px 13px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--panel-2, #f8f8fd); color: var(--text); cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+}
+.onboard-step:hover { border-color: var(--accent); transform: translateY(-1px); }
+.onboard-step .ob-num {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+}
+.onboard-step b { font-size: 13.5px; }
+.onboard-step small { color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.onboard-step.is-done { border-color: color-mix(in srgb, #1f9d6b 40%, var(--line)); background: color-mix(in srgb, #1f9d6b 7%, var(--panel)); }
+.onboard-step.is-done .ob-num { background: #1f9d6b; color: #fff; }
+.onboard-step.is-done b { color: #157a52; }
+.setup-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 14px; margin: 10px 0 12px;
+  border: 1px solid color-mix(in srgb, #d98a1f 35%, var(--line));
+  background: color-mix(in srgb, #d98a1f 8%, var(--panel));
+}
+.setup-banner div { display: flex; flex-direction: column; gap: 2px; }
+.setup-banner b { font-size: 13.5px; }
+.setup-banner span { font-size: 12.5px; color: var(--text-2); }
+.settings-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
+@media (max-width: 980px) { .onboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .onboard-grid { grid-template-columns: 1fr; } }
+
+/* 锚点跳转时给吸顶栏留出空间，避免标题被遮挡 */
+.view, .panel[id], section[id] { scroll-margin-top: 96px; }

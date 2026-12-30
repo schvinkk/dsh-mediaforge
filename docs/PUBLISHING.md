@@ -8,8 +8,8 @@ The package version is maintained in both `pyproject.toml` and `mediaforge/__ini
 
 For the current release candidate:
 
-- Python distribution: `dsh-mediaforge==0.4.2`
-- Git tag: `v0.4.2`
+- Python distribution: `dsh-mediaforge==0.4.3`
+- Git tag: `v0.4.3`
 - PyPI project: `dsh-mediaforge`
 - PyPI workflow: `.github/workflows/release.yml`
 - GitHub Actions environment: `pypi`
@@ -42,25 +42,25 @@ This step requires access to the PyPI account that will own the package.
 
 Official references: [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/), [PyPI publisher setup](https://docs.pypi.org/trusted-publishers/adding-a-publisher/), and [PyPA's GitHub Actions publishing guide](https://packaging.python.org/en/latest/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/).
 
-## Creating version 0.4.2
+## Creating version 0.4.3
 
-> `v0.4.0`、`v0.4.1` 与 `v0.4.2` 已创建 GitHub Release；PyPI 尚未发布成功（需要在 PyPI 侧一次性配置 Trusted Publisher）。
+> `v0.4.0`、`v0.4.1` 与 `v0.4.3` 已创建 GitHub Release；PyPI 尚未发布成功（需要在 PyPI 侧一次性配置 Trusted Publisher）。
 
 Do not reuse a version that has already been uploaded to PyPI. First merge all release-ready changes to `main` and confirm the normal CI workflow is green. Then create and push the tag from the exact commit intended for release:
 
 ```bash
 git checkout main
 git pull --ff-only
-git tag -a v0.4.2 -m "DSH MediaForge 0.4.2"
-git push origin v0.4.2
+git tag -a v0.4.3 -m "DSH MediaForge 0.4.3"
+git push origin v0.4.3
 ```
 
-The tag must point to a commit where both package version declarations are `0.4.2`. The workflow will reject a mismatch. The same workflow can also be run manually with an already-existing semantic tag under **Actions → Release Packages → Run workflow**.
+The tag must point to a commit where both package version declarations are `0.4.3`. The workflow will reject a mismatch. The same workflow can also be run manually with an already-existing semantic tag under **Actions → Release Packages → Run workflow**.
 
 After the workflow completes, verify all three outcomes independently:
 
-- PyPI: `https://pypi.org/project/dsh-mediaforge/0.4.2/`
-- GitHub Releases: `https://github.com/schvinkk/dsh-mediaforge/releases/tag/v0.4.2`
+- PyPI: `https://pypi.org/project/dsh-mediaforge/0.4.3/`
+- GitHub Releases: `https://github.com/schvinkk/dsh-mediaforge/releases/tag/v0.4.3`
 - GitHub Actions: the build, PyPI publishing and GitHub Release jobs all completed successfully.
 
 Users can then install the published package with:
@@ -81,8 +81,8 @@ mediaforge-mcp
 
 | Asset | Purpose |
 |---|---|
-| `dsh_mediaforge-0.4.2-py3-none-any.whl` | Installable Python wheel, including bundled Web assets |
-| `dsh_mediaforge-0.4.2.tar.gz` | Source distribution |
+| `dsh_mediaforge-0.4.3-py3-none-any.whl` | Installable Python wheel, including bundled Web assets |
+| `dsh_mediaforge-0.4.3.tar.gz` | Source distribution |
 | `dsh-mediaforge-skill.zip` | Portable Universal Skill, adapters README, credits and license |
 
 The Skill ZIP is a GitHub Release asset only; it is deliberately excluded from the PyPI upload directory.

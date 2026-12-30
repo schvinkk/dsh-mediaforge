@@ -69,7 +69,7 @@
 
     <!-- ============================ OVERVIEW ============================ -->
     <section class="view is-active" data-view="overview" id="view-overview">
-      <div class="hero-panel" id="overview">
+      <div class="hero-panel">
         <div class="hero-copy">
           <span class="pill">CREATOR INTELLIGENCE WORKSPACE</span>
           <h2>先理解你的赛道，<br>再判断什么值得写。</h2>
@@ -82,6 +82,15 @@
         </div>
         <div class="hero-orb" aria-hidden="true"><span>MF</span></div>
       </div>
+
+      <section class="panel onboarding-panel" id="ov-onboarding" hidden>
+        <div class="panel-head">
+          <div><span class="eyebrow">QUICK START</span><h3>新手起步 · 5 步跑通自媒体工作流</h3></div>
+          <span class="tag" id="ov-onboard-progress">0 / 5</span>
+        </div>
+        <p class="hint" id="ov-onboard-hint">跟着勾选清单一步步完成，不需要懂技术也能开始：配置模型 → 采集热点 → 建立画像 → 生成选题 → 写第一篇草稿。</p>
+        <div class="onboard-grid" id="ov-onboard-steps"></div>
+      </section>
 
       <section class="stats">
 <article><small>已连接热点源</small><strong id="source-count">0</strong><span>公开 RSS / Atom 来源</span></article>
@@ -150,6 +159,10 @@
         <article class="panel editor-main" id="editor">
           <div class="panel-head"><div><span class="eyebrow">05 / CREATION</span><h3>AI 创作中心</h3></div><span id="ai-status" class="tag">检查模型配置…</span></div>
           <p class="hint">通过 OpenAI-compatible 接口调用你配置的模型，API Key 只从本地环境变量读取、不写入数据库。研究简报可作为写作依据，生成的草稿不会自动发布。</p>
+          <div class="setup-banner" id="ai-setup-banner" hidden>
+            <div><b>AI 模型还没有配置好</b><span>配置后可一键生成草稿、标题建议、润色扩写与选题分析；不配置也能使用热点采集、选题评分、排版与日历等全部本地功能。</span></div>
+            <button type="button" class="ghost-btn" data-goto="settings">查看配置方法</button>
+          </div>
           <div id="draft-output" class="draft-output muted">在选题卡片中点击「生成 AI 草稿」，或在右侧草稿库打开已有草稿。</div>
         </article>
         <aside class="editor-side">
@@ -351,6 +364,11 @@
         <div class="panel">
           <div class="panel-head"><div><span class="eyebrow">SYSTEM</span><h3>服务与模型状态</h3></div><span id="settings-version" class="tag">—</span></div>
           <div id="settings-status" class="kv-list"><span class="muted">正在检查…</span></div>
+          <div class="settings-actions">
+            <button type="button" class="ghost-btn" id="btn-test-ai">测试 AI 连接</button>
+            <span class="message" id="settings-ai-message" role="status"></span>
+          </div>
+          <p class="hint">本地使用：在启动服务的终端设置环境变量 <code>MEDIAFORGE_AI_BASE_URL</code>、<code>MEDIAFORGE_AI_MODEL</code>、<code>MEDIAFORGE_AI_API_KEY</code> 后重启即可，任何 OpenAI 兼容接口都支持（包括小K中转站、DeepSeek、OpenAI、通义千问等）。</p>
         </div>
         <div class="panel">
           <div class="panel-head"><div><span class="eyebrow">DATA</span><h3>数据备份与导出</h3></div></div>

@@ -647,11 +647,17 @@ function renderDraft(draft, noticeText) {
   }
 }
 async function loadAIStatus() {
-  const data = await api("/api/ai/status"); const el = $("#ai-status");
-  if (!el) return;
-  if (data.configured) el.textContent = "已配置 · " + safeText(data.model);
-  else el.textContent = "未配置模型";
-  if (data.error) el.title = data.error;
+  let data = { configured: false };
+  try { data = await api("/api/ai/status"); } catch (_) {}
+  const el = $("#ai-status");
+  if (el) {
+    if (data.configured) el.textContent = "已配置 · " + safeText(data.model);
+    else el.textContent = "未配置模型";
+    if (data.error) el.title = data.error;
+  }
+  const banner = $("#ai-setup-banner");
+  if (banner) banner.hidden = Boolean(data.configured);
+  return data;
 }
 async function loadProfile() {
   const data = await api("/api/profile"); const p = data.profile;
@@ -2115,9 +2121,37 @@ function renderTrendChart(trend) {
   </svg>`;
 }
 
+function renderOnboarding(data, aiStatus, profileData) {
+  const box = $("#ov-onboard-steps");
+  const panel = $("#ov-onboarding");
+  if (!box || !panel) return;
+  const profile = profileData?.profile || {};
+  const topics = Object.values(data.topics_by_status || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const steps = [
+    { key: "ai", done: Boolean(aiStatus?.configured), title: "配置 AI 模型", note: aiStatus?.configured ? `已连接：${safeText(aiStatus.model || "模型")}` : "可选；配置后可用 AI 写作（点击查看方法）", goto: "settings" },
+    { key: "sources", done: Number(data.sources_total || 0) > 0, title: "添加热点来源", note: Number(data.sources_total || 0) > 0 ? `已添加 ${data.sources_total} 个来源` : "在模板库一键订阅，或添加自己的 RSS", goto: "radar" },
+    { key: "profile", done: Boolean(String(profile.niche || "").trim()), title: "填写账号画像", note: String(profile.niche || "").trim() ? `赛道：${safeText(String(profile.niche).slice(0, 18))}` : "告诉系统你的赛道和目标读者", goto: "profile" },
+    { key: "topics", done: topics > 0, title: "生成第一批选题", note: topics > 0 ? `已有 ${topics} 个选题候选` : "采集内容后一键生成带热度评分的选题", goto: "topics" },
+    { key: "drafts", done: Number(data.drafts_saved || 0) > 0, title: "写出第一篇草稿", note: Number(data.drafts_saved || 0) > 0 ? `已保存 ${data.drafts_saved} 篇草稿` : "从选题一键生成 AI 草稿并打磨", goto: "editor" },
+  ];
+  const doneCount = steps.filter(step => step.done).length;
+  panel.hidden = doneCount === steps.length;
+  const progress = $("#ov-onboard-progress");
+  if (progress) progress.textContent = `${doneCount} / ${steps.length}`;
+  box.replaceChildren(...steps.map((step, index) => {
+    const btn = mfEl("button", "onboard-step" + (step.done ? " is-done" : ""));
+    btn.type = "button"; btn.dataset.goto = step.goto;
+    btn.append(mfEl("span", "ob-num", step.done ? "✓" : String(index + 1)), mfEl("b", "", step.title), mfEl("small", "", step.note));
+    return btn;
+  }));
+}
+
 async function loadOverview() {
   let data;
   try { data = await api("/api/overview"); } catch (error) { return; }
+  let aiStatus = null, profileData = null;
+  try { [aiStatus, profileData] = await Promise.all([api("/api/ai/status"), api("/api/profile")]); } catch (_) {}
+  renderOnboarding(data, aiStatus, profileData);
   const byStatus = data.topics_by_status || {};
   const topicTotal = Object.values(byStatus).reduce((a, b) => a + (Number(b) || 0), 0);
   const topicPending = (byStatus.suggested || 0) + (byStatus.saved || 0) + (byStatus.in_progress || 0);
@@ -2987,6 +3021,21 @@ refresh = async function () {
   await mfOrigRefresh();
   if (mfIsViewActive("overview")) loadOverview().catch(() => {});
 };
+$("#btn-test-ai")?.addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const message = $("#settings-ai-message");
+  btn.disabled = true;
+  if (message) { message.textContent = "正在测试…"; message.classList.remove("is-error"); }
+  try {
+    const data = await loadAIStatus();
+    if (message) {
+      message.textContent = data?.configured ? `连接正常 · ${safeText(data.model || "模型")}` : (data?.error || "尚未配置 AI 模型，请按下方说明设置环境变量后重启服务");
+      message.classList.toggle("is-error", !data?.configured);
+    }
+  } catch (error) {
+    if (message) { message.textContent = error.message || "测试失败"; message.classList.add("is-error"); }
+  } finally { btn.disabled = false; }
+});
 $("#btn-refresh-all")?.addEventListener("click", async (event) => {
   const btn = event.currentTarget;
   btn.disabled = true;
