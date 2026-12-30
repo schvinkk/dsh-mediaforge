@@ -1,6 +1,14 @@
 # Security policy
 
-DSH MediaForge is an early-development local-first application. Do not expose it as an unauthenticated public multi-tenant service.
+DSH MediaForge is a local-first application. Do not expose it as an unauthenticated public multi-tenant service.
+
+## Supported versions
+
+Security fixes target the latest `main` / `v0.7.x` release. Older tags may not receive backports.
+
+## Reporting a vulnerability
+
+Please report suspected vulnerabilities through GitHub **Private vulnerability reporting** (enabled for this repository) or a **Security Advisory**, rather than publishing exploit details in a public issue.
 
 ## Reporting a vulnerability
 
