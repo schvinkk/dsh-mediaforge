@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — 原生 DSH 组合包 + 本地服务自动启动
+
+- **真正的 DSH 插件**：新增根 `package.json`（`@schvinkk/dsh-mediaforge`，`dsh.bundle.patch`、`dsh.client.platform=web`、`engines.dsh >=0.2.0 <0.5.0`）、`cordis.patch.yml`、`dsh-plugin/index.js`、`client.js`、`icon.svg`、`locale/zh.json`、`locale/en.json` 与 `scripts/verify-dsh-bundle.mjs`。
+- **6 个模型工具**：`mediaforge_status`、`mediaforge_quick_create`、`mediaforge_diagnose`、`mediaforge_checklist`、`mediaforge_platforms`、`mediaforge_list_drafts`；默认本地规则 `mode=local`，未配置 AI 也能用；AI 模式未配置时返回明确中文指引。
+- **装完即用**：插件加载时后台调用随包附带的 Python 3.10+ 核心启动本地服务（默认 `http://127.0.0.1:8765`，数据在 `~/.dsh-mediaforge/mediaforge.sqlite3`）；支持 `MEDIAFORGE_API_URL` / `MEDIAFORGE_AUTH_TOKEN` / `MEDIAFORGE_PORT` / `MEDIAFORGE_DB` / `MEDIAFORGE_PYTHON` / `MEDIAFORGE_DISABLE_AUTOSTART`。Python 缺失、端口占用、URL 非法均返回可操作中文提示，绝不让 DSH 崩溃。
+- **DSH Web 面板**：侧栏「小K自媒体工坊」与插件详情页 Settings 展示服务状态、版本与工作台地址，每 10 秒自动刷新并支持一键打开工作台；`/api/health` 为回环来源的只读健康检查提供 CORS 白名单（其他跨站请求仍被 Host/Origin 校验拒绝，安全测试全部保留）。
+- **零安装期脚本**：`package.json` 不含 `prepare` / `prepack` / `preinstall` / `install` / `postinstall`，`dsh plugin --profile web add github:schvinkk/dsh-mediaforge` 不需要 `allowBuilds`；npm pack 自动排除 `__pycache__`/`.pyc`。
+- **测试与真机验证**：新增 `tests/dsh-plugin.test.mjs`（4 项：注册 6 工具与清理副作用、真实 Python 子进程自动启动 + 快速创作/草稿/体检/清单/平台端到端、离线降级、非法配置提示）；在 `@deepseek-ai/dsh@0.4.0-rc.2` + Node 24.24.0 + Chromium 1440×900 中验证安装、插件详情页 `Running`、面板「已连接 · 0.7.0」、自动启动与 0 页面错误。
+- 新增 `docs/DSH_PLUGIN.md`、`docs/assets/dsh-plugin-panel.png`，更新 README / `adapters/README.md`；版本同步到 `0.7.0`。
+- **验证**：Python 195 passed / 1 skipped / 37 subtests passed；DSH 插件测试 4 passed；hosted Edge harness 49 checks；`npm run verify:bundle` 通过。
+
 ## 0.6.1 — ContentKit 本地稿准确性与界面一致性打磨
 
 - **标题数量不再虚标**：本地 ContentKit 的标题候选（如「N 个能马上用的小方法」）现在严格按用户在素材里实际提供的要点数量计算（3–6 条），不再出现「只写了 4 条素材却宣称 6 个方法」的不一致。

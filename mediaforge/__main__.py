@@ -255,7 +255,14 @@ class Handler(BaseHTTPRequestHandler):
                     origin_port = parsed_origin.port
                 except ValueError:
                     origin_port = None
-                if (parsed_origin.scheme != "http"
+                loopback_health_probe = (
+                    path == "/api/health"
+                    and self.command == "GET"
+                    and parsed_origin.scheme == "http"
+                    and origin_host in {"127.0.0.1", "localhost", "::1"}
+                )
+                if not loopback_health_probe and (
+                        parsed_origin.scheme != "http"
                         or origin_host != host_name
                         or origin_port != self.server.server_address[1]):
                     self._json(403, {"error": "Cross-origin API requests are blocked"})
@@ -278,11 +285,25 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("JSON request body must be an object")
         return value
 
+    def do_OPTIONS(self) -> None:
+        """Allow read-only cross-origin health checks from the DSH Web plugin panel."""
+        path = urlparse(self.path).path
+        headers = {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Max-Age": "600",
+        }
+        if path in {"/healthz", "/api/health"}:
+            return self._send(204, b"", "text/plain; charset=utf-8", headers)
+        return self._json(404, {"error": "API endpoint not found"})
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.6.1"})
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.7.0"},
+                              {"Access-Control-Allow-Origin": "*"})
         if not self._guard_api_request():
             return
         if path == "/api/auth/status":
@@ -292,10 +313,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.6.1",
+                "ok": True, "name": "DSH MediaForge", "version": "0.7.0",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
-            })
+            }, {"Access-Control-Allow-Origin": "*"})
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
         if path == "/api/sources/templates":
