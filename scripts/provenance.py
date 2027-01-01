@@ -8,7 +8,7 @@ AUTHOR = "Schvinkk · ZFluentK"
 PROVENANCE_ID = "SZ-MEDIAFORGE"
 PAYLOAD = "SCHVINKK+ZFLUENTK|dsh-mediaforge|NONCOMMERCIAL|v1"
 _ZERO, _ONE, _FRAME = "\u200b", "\u200c", "\u2063"
-FOOTER = f"灵素作者 {AUTHOR} · 原创标识 {PROVENANCE_ID} · 非商业使用许可：允许免费使用与免费帮人，禁止出售/收费/付费代写 · {REPO}"
+FOOTER = f"原创作者 {AUTHOR} · 原创标识 {PROVENANCE_ID} · 非商业使用许可：允许免费使用与免费帮人，禁止出售/收费/付费代写 · {REPO}"
 def encode_invisible(text: str = PAYLOAD) -> str:
     bits = "".join(f"{b:08b}" for b in text.encode("utf-8"))
     return _FRAME + bits.replace("0", _ZERO).replace("1", _ONE) + _FRAME
