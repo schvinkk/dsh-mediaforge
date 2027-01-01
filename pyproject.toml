@@ -8,9 +8,9 @@ version = "0.7.0"
 description = "Creator intelligence, source-grounded research, AI writing and multi-platform publishing workspace"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = "LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0"
 license-files = ["LICENSE"]
-authors = [{ name = "schvinkk" }]
+authors = [{ name = "Schvinkk · ZFluentK" }]
 keywords = [
   "creator-economy",
   "content-creation",
