@@ -11,7 +11,7 @@
     "content-creation",
     "creator-economy"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "./dsh-plugin/index.js",
   "exports": {
@@ -64,5 +64,6 @@
   "bugs": {
     "url": "https://github.com/schvinkk/dsh-mediaforge/issues"
   },
-  "homepage": "https://github.com/schvinkk/dsh-mediaforge#readme"
+  "homepage": "https://github.com/schvinkk/dsh-mediaforge#readme",
+  "author": "Schvinkk · ZFluentK"
 }
