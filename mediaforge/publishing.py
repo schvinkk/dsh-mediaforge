@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .platforms import get_platform_profile
+from . import publish_state
 
 
 COMMON_STEPS = [
@@ -77,3 +78,22 @@ def checklist_to_markdown(checklist: dict) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def plan_publish_transition(current: str, target: str) -> dict:
+    """校验一次发布状态迁移是否合法（领域层状态机，不改既有数据库状态取值）。"""
+    return publish_state.transition_plan(current, target)
+
+
+def assert_publish_transition(current: str, target: str) -> str:
+    """执行迁移判定，非法时抛 :class:`publish_state.InvalidTransition`，成功返回新状态。"""
+    return publish_state.transition(current, target)
+
+
+def publication_state_summary() -> list[dict]:
+    """返回规范化发布状态及其说明，供 UI / 清单展示。"""
+    return [
+        {"state": state, "description": publish_state.describe(state),
+         "terminal": publish_state.is_terminal(state)}
+        for state in publish_state.ALL_STATES
+    ]

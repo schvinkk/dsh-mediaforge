@@ -4,7 +4,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 
 ## Phase 0 — Project foundation
 
-- [x] Public repository and MIT license for original code.
+- [x] Public repository with the original code released under the custom Non-Commercial License 1.0 (SPDX `LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0`, see LICENSE); third-party dependencies keep their own licenses.
 - [x] Product overview, architecture direction, attribution policy.
 - [x] Runnable standard-library local server and responsive workspace shell.
 - [x] Automated tests and CI (Python 3.10–3.13; keep expanding coverage).
@@ -80,7 +80,7 @@ This roadmap distinguishes product intent from shipped functionality. A checkbox
 - [x] Initial local MCP host configuration notes for Claude Desktop, Cursor and VS Code; cloud-hosted clients still require an explicit trusted bridge.
 - [x] Skill capability negotiation distinguishes instruction-only, HTTP API and optional MCP tool-enabled modes.
 - [x] Optional standards-based MCP stdio adapter wrapping the same core API.
-- [ ] Optional DSH-native plugin wrapping the same core API.
+- [x] Optional DSH-native plugin wrapping the same core API (six `mediaforge_*` tools + Web panel + local-service auto-start; see docs/DSH_PLUGIN.md).
 - [x] Automated in-memory MCP client test for tool discovery and calls.
 - [ ] Manual compatibility test matrix across supported AI hosts.
 

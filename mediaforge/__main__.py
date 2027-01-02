@@ -39,7 +39,9 @@ from .publishing import build_manual_checklist, checklist_to_markdown
 from .calendar_export import render_calendar_ics
 from .research_export import research_analysis_to_markdown
 from .content_review import diagnose_content, validate_source_urls
+from .platform_rules import validate_against_rules
 from .integrations import list_platform_integrations
+from .feature_status import build_capabilities
 from .accounts import AccountRepository, TokenVault, TokenVaultError, create_oauth_transaction
 from .douyin import DouyinConfig, DouyinConnector, DouyinError
 from .wechat import WeChatConnector, WeChatError
@@ -60,6 +62,9 @@ MAX_DRAFT_REQUEST_BYTES = 1024 * 1024
 MAX_OPML_REQUEST_BYTES = 600 * 1024
 AUTH_TOKEN = os.environ.get("MEDIAFORGE_AUTH_TOKEN", "")
 ALLOW_LOCAL_CONTAINER_BIND = os.environ.get("MEDIAFORGE_ALLOW_LOCAL_CONTAINER_BIND", "").lower() == "true"
+# 嵌入框架策略：sameorigin（默认，保持原行为：仅同源可嵌入）/ deny（阻断一切嵌入）/
+# allow（不发送帧阻断头，供把工作台嵌入作者本人站点的 iframe 使用；宿主需自行保证嵌入边界）。
+FRAME_MODE = os.environ.get("MEDIAFORGE_FRAME_MODE", "sameorigin").lower()
 SESSION_COOKIE = "mediaforge_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
 LOGIN_PASSWORD = os.environ.get("MEDIAFORGE_ACCESS_PASSWORD", "") or AUTH_TOKEN
@@ -154,8 +159,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        if FRAME_MODE == "deny":
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+        elif FRAME_MODE == "allow":
+            # 嵌入到外部站点 iframe 时不发送帧阻断头；其余安全头仍保留。
+            pass
+        else:
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
         self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "no-cache")
         for name, value in (extra_headers or {}).items():
             self.send_header(name, value)
@@ -535,6 +547,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"settings": public_ai_settings()})
         if path == "/api/platforms":
             return self._json(200, {"platforms": list_platform_profiles()})
+        if path == "/api/capabilities":
+            # 机读能力清单，与 mediaforge/capabilities.json、docs/FEATURE_STATUS.md 同源。
+            return self._json(200, build_capabilities())
         if path == "/api/publishing/checklist":
             try:
                 params = parse_qs(parsed.query)
@@ -1278,6 +1293,14 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
                 result = diagnose_content(body)
                 result["source_urls"] = validate_source_urls(body.get("source_urls"))
+                return self._json(200, result)
+            validate_match = re.fullmatch(r"/api/platforms/([^/]+)/validate", path)
+            if validate_match:
+                body = self._read_json(MAX_DRAFT_REQUEST_BYTES)
+                try:
+                    result = validate_against_rules(validate_match.group(1), body)
+                except ValueError as exc:
+                    return self._json(400, {"error": str(exc)})
                 return self._json(200, result)
             if path == "/api/profile/analyze":
                 client = OpenAICompatibleClient(resolve_ai_config())
