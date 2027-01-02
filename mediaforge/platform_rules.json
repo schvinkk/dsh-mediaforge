@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "verified_date": "2027-01-02",
+  "platforms": [
+    {
+      "id": "wechat",
+      "label": "微信公众号",
+      "trusted": true,
+      "needs_verification": false,
+      "source_url": "https://developers.weixin.qq.com/doc/subscription/api/draftbox/draftmanage/api_draft_add",
+      "verified_date": "2027-01-02",
+      "account_types": [
+        "订阅号",
+        "服务号"
+      ],
+      "notes": "约束来自公众号草稿箱服务端接口文档；编辑器端标题/摘要显示限制可能更紧，正文内图片数量未在该接口列明。",
+      "constraints": {
+        "title_max_chars": 32,
+        "title_min_chars": null,
+        "body_max_chars": 20000,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "正文去除 JS，外部图片 URL 会被过滤；「阅读原文」地址另受 1KB 限制。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "douyin",
+      "label": "抖音",
+      "trusted": true,
+      "needs_verification": false,
+      "source_url": "https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management",
+      "verified_date": "2027-01-02",
+      "account_types": [
+        "个人号",
+        "企业号"
+      ],
+      "notes": "约束来自抖音开放平台「创建图文」接口文档；配文字数上限未在该接口页面列明。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": 30,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": 20971520,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链与导流受平台审核规则约束，具体以发布页与审核规范为准。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "xiaohongshu",
+      "label": "小红书",
+      "trusted": false,
+      "needs_verification": true,
+      "source_url": null,
+      "verified_date": null,
+      "account_types": [
+        "个人号",
+        "专业号"
+      ],
+      "notes": "笔记标题/正文/图卡数量与尺寸限制需以官方创作中心与开放平台最新规范为准；本次未取得可直接核对的现行官方数值文档。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链是否允许、以何种形式呈现待按官方规范复核。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "weibo",
+      "label": "微博",
+      "trusted": false,
+      "needs_verification": true,
+      "source_url": null,
+      "verified_date": null,
+      "account_types": [
+        "个人号",
+        "认证号"
+      ],
+      "notes": "短微博字数、话题与外链限制受账号类型和会员等级影响；开放平台头条文章接口文档已标注作废，需复核现行规范。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链是否允许、以何种形式呈现待按官方规范复核。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "baijiahao",
+      "label": "百度百家号",
+      "trusted": false,
+      "needs_verification": true,
+      "source_url": null,
+      "verified_date": null,
+      "account_types": [
+        "个人号",
+        "机构号"
+      ],
+      "notes": "标题/正文/图片限制需按百家号最新创作规范复核；本次未取得含明确数值的官方文档。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链是否允许、以何种形式呈现待按官方规范复核。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "zhihu",
+      "label": "知乎",
+      "trusted": false,
+      "needs_verification": true,
+      "source_url": null,
+      "verified_date": null,
+      "account_types": [
+        "个人号",
+        "机构号"
+      ],
+      "notes": "回答/文章字数、配图与外链规则需以知乎官方规范为准；本次未取得含明确数值的官方文档。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链是否允许、以何种形式呈现待按官方规范复核。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    },
+    {
+      "id": "toutiao",
+      "label": "今日头条",
+      "trusted": false,
+      "needs_verification": true,
+      "source_url": null,
+      "verified_date": null,
+      "account_types": [
+        "个人号",
+        "机构号"
+      ],
+      "notes": "文章/微头条字数与配图限制需按头条最新规范复核；视频规则与文章规则不同，本次未取得官方数值文档。",
+      "constraints": {
+        "title_max_chars": null,
+        "title_min_chars": null,
+        "body_max_chars": null,
+        "body_min_chars": null,
+        "images_max_count": null,
+        "images_max_width": null,
+        "images_max_height": null,
+        "images_max_bytes": null,
+        "images_allowed_formats": [],
+        "hashtags_max_count": null,
+        "external_links_allowed": null,
+        "external_links_note": "外链是否允许、以何种形式呈现待按官方规范复核。"
+      },
+      "ai_labeling_note": "涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。"
+    }
+  ]
+}

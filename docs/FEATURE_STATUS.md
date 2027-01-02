@@ -9,7 +9,7 @@
 > - **仅计划**（`planned`）
 
 - 清单生成基准日期：2027-01-02
-- 能力条目总数：55
+- 能力条目总数：59
 
 ## 能力分级原则
 
@@ -18,7 +18,7 @@
 - 仅计划表示仓库内没有可用实现；Mock 或契约测试不能代替真实环境验收。
 - 热点雷达为 RSS/Atom 与公开源聚合，不是各平台实时热榜；选题规则打分不是流量预测。
 
-## 核心工作流（8）
+## 核心工作流（12）
 
 | capability_id | 名称 | 代码入口 | 形态 | 状态 | 必需条件/权限 | 已知限制 | 对应测试 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -30,6 +30,10 @@
 | core:quick-create | 快速创作 ContentKit | mediaforge/creator_kit.py | web, dsh_plugin | 已自动化验证 (`automated_verified`) | — | 本地模式只做结构整理；素材为空时生成的是通用框架，不能等同高质量原创文章。 | tests/test_v060.py |
 | core:visual-assets | 本地 SVG 封面 / 图卡与 ZIP 素材包 | mediaforge/visual_assets.py | web | 已自动化验证 (`automated_verified`) | — | 仅本地 SVG 源文件，不内置在线设计器或 DOCX 导出；PNG 需用浏览器/矢量软件导出。 | tests/test_v060.py |
 | core:ai-writing-assistant | AI 写作助手（标题/钩子/大纲/润色等） | mediaforge/ai.py | web, python_package, mcp | 需真实凭据 (`needs_real_credentials`) | OpenAI 兼容接口的 Base URL / 模型 / API Key（可选） | 未配置 AI 时相关入口返回 503 中文引导；AI 输出结构需另行校验。 | tests/test_ai.py |
+| core:source-health | 来源健康度监控 | mediaforge/source_health.py, mediaforge/ingestion.py, mediaforge/storage.py | web, python_package | 已自动化验证 (`automated_verified`) | — | 健康判定基于本地已落库的抓取指标，不做主动网络探测；错误分类沿用 dns/tls/http/timeout/auth/rate_limit/parse_error/route_not_found。 | tests/test_sources_phase2.py |
+| core:manual-import | 人工导入连接器 | mediaforge/manual_import.py, mediaforge/storage.py | web, python_package | 已自动化验证 (`automated_verified`) | — | 仅导入用户主动提交的条目，标记 provenance=manual_import；不抓取登录墙/付费墙内容；单次最多 200 条。 | tests/test_sources_phase2.py |
+| core:rsshub-adapter | RSSHub 自建实例适配 | mediaforge/ingestion.py | web, python_package | 已自动化验证 (`automated_verified`) | 用户自行部署的 RSSHub 实例 base_url | 只做 URL 拼接与校验，不内置任何第三方 RSSHub 域名；路由 404 归类为 route_not_found。 | tests/test_sources_phase2.py |
+| core:platform-rule-registry-v2 | 平台规则注册表（可信分级） | mediaforge/platform_rules.py | web, python_package | 已自动化验证 (`automated_verified`) | — | 未取得官方文档数值的规则保持 trusted=False 且只产出 warning；可信规则才允许产出 error；规则来源 URL 与验证日期缺失时按不可信处理。 | tests/test_platform_rules.py |
 
 ## 平台内容适配（7）
 

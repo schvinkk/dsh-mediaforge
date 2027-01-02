@@ -1,6 +1,6 @@
 {
   "name": "@schvinkk/dsh-mediaforge",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": false,
   "description": "DSH MediaForge（小K自媒体工坊）DSH 组合包：内置快速创作、内容体检、发布检查清单与 7 平台适配工具，自动连接/启动本地 MediaForge 服务。",
   "keywords": [
