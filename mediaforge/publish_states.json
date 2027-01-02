@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "states": [
+    {
+      "id": "draft_saved",
+      "label": "草稿已保存，尚未提交平台",
+      "terminal": false,
+      "retry_allowed": true,
+      "note": "草稿已保存，尚未提交平台"
+    },
+    {
+      "id": "submitted",
+      "label": "已向平台提交，等待受理",
+      "terminal": false,
+      "retry_allowed": false,
+      "note": "已向平台提交，等待受理"
+    },
+    {
+      "id": "under_review",
+      "label": "平台已受理，审核中",
+      "terminal": false,
+      "retry_allowed": false,
+      "note": "平台已受理，审核中"
+    },
+    {
+      "id": "published",
+      "label": "平台确认公开可见",
+      "terminal": true,
+      "retry_allowed": false,
+      "note": "平台确认公开可见"
+    },
+    {
+      "id": "rejected",
+      "label": "平台拒绝或未通过审核",
+      "terminal": false,
+      "retry_allowed": false,
+      "note": "平台拒绝或未通过审核"
+    },
+    {
+      "id": "failed",
+      "label": "提交失败，可排查后重试",
+      "terminal": false,
+      "retry_allowed": true,
+      "note": "提交失败，可排查后重试"
+    },
+    {
+      "id": "unknown_outcome",
+      "label": "结果不确定，需到平台核对",
+      "terminal": false,
+      "retry_allowed": false,
+      "note": "结果不确定，需到平台核对"
+    }
+  ],
+  "unknown_outcome_note": "去平台核对后再决定，不要重复提交"
+}
