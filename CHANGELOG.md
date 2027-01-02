@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1 — Phase 2：多源接入 + 来源健康度 + 可信平台规则
+
+- **来源健康度**：`sources` 表增量迁移新增成功/失败时间、连续失败次数、HTTP 状态、延迟、抓取与失败计数、错误类型等指标；`GET /api/sources/health` 返回每个源的 `ok/degraded/failing/never_fetched` 判定与可执行建议；错误分类沿用 `dns/tls/http/timeout/auth/rate_limit/parse_error/route_not_found`。
+- **人工导入连接器**：`POST /api/sources/import` 接受用户自行提交的条目，按规范化 URL 去重，标记 `provenance=manual_import`；单次最多 200 条，仅允许 http/https，拒绝项带原因，不静默丢弃。
+- **RSSHub 适配**：源类型新增 `rsshub`（自建实例 `base_url` + 路由拼接），`manual` 类型不参与抓取；不内置任何第三方 RSSHub 域名；404 归类为 `route_not_found`。
+- **平台规则注册表 v2**：规则带来源 URL、验证日期与可信分级；未取得官方文档数值的规则保持 `trusted=False` 且只产出 warning，可信规则超限才允许产出 error；回填微信公众号草稿接口（标题 ≤32、正文 <2 万字符）与抖音创建图文接口（单图 ≤20M、最多 30 张）的官方数值。
+- **可信源目录报告**：`scripts/source_catalog_report.py` 统计模板数量、分类/语言/地区分布与近 30 天成功抓取的源，生成 `docs/SOURCE_CATALOG.md`，数字由脚本计算。
+- **能力清单**：新增 `source_health`、`manual_import`、`rsshub_adapter`、`platform_rule_registry_v2` 四条目；版本 patch 到 `0.7.1`。新增离线测试覆盖健康判定、导入去重/拒绝、RSSHub 拼接与规则可信分级。
+
 ## 0.7.0 — 原生 DSH 组合包 + 本地服务自动启动
 
 - **真正的 DSH 插件**：新增根 `package.json`（`@schvinkk/dsh-mediaforge`，`dsh.bundle.patch`、`dsh.client.platform=web`、`engines.dsh >=0.2.0 <0.5.0`）、`cordis.patch.yml`、`dsh-plugin/index.js`、`client.js`、`icon.svg`、`locale/zh.json`、`locale/en.json` 与 `scripts/verify-dsh-bundle.mjs`。

@@ -48,6 +48,8 @@ from .wechat import WeChatConnector, WeChatError
 from .renderers import render_wechat_html
 from .storage import Database
 from .topics import TopicEngine
+from .source_health import source_health_record
+from .manual_import import import_items, ManualImportError
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -314,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/healthz":
-            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.7.0"},
+            return self._json(200, {"ok": True, "name": "DSH MediaForge", "version": "0.7.1"},
                               {"Access-Control-Allow-Origin": "*"})
         if not self._guard_api_request():
             return
@@ -325,12 +327,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"required": required, "authenticated": authenticated})
         if path == "/api/health":
             return self._json(200, {
-                "ok": True, "name": "DSH MediaForge", "version": "0.7.0",
+                "ok": True, "name": "DSH MediaForge", "version": "0.7.1",
                 "stage": "creator-workflow-workbench",
                 "capabilities": ["rss_atom_ingestion", "opml_import_export", "sqlite_persistence", "creator_profile", "creator_article_import", "ai_profile_suggestions", "rule_based_topics", "topic_lifecycle", "research_briefs", "openai_compatible_ai", "platform_variants", "wechat_html_export", "draft_revisions", "content_diagnostics", "platform_integration_catalog", "wechat_published_content_analytics", "normalized_creator_analytics_import", "manual_publishing_checklists", "overview_dashboard", "source_templates", "item_to_topic", "draft_compose", "full_backup_export"],
             }, {"Access-Control-Allow-Origin": "*"})
         if path == "/api/sources":
             return self._json(200, {"sources": self.server.service.db.list_sources()})
+        if path == "/api/sources/health":
+            records = [source_health_record(source)
+                       for source in self.server.service.db.list_sources(include_internal=True)]
+            summary = {"ok": 0, "degraded": 0, "failing": 0, "never_fetched": 0}
+            for record in records:
+                summary[record["health"]] = summary.get(record["health"], 0) + 1
+            return self._json(200, {"sources": records, "summary": summary})
         if path == "/api/sources/templates":
             return self._json(200, list_source_templates())
         if path == "/api/sources/export-opml":
@@ -1590,10 +1599,17 @@ class Handler(BaseHTTPRequestHandler):
                             errors.append(str(exc)[:200])
                 return self._json(201, {"discovered": len(entries), "added": added,
                                         "duplicates": skipped, "errors": errors[:20]})
+            if path == "/api/sources/import":
+                body = self._read_json(MAX_IMPORT_REQUEST_BYTES)
+                result = import_items(self.server.service.db, body)
+                return self._json(201, result)
             if path == "/api/sources":
                 body = self._read_json()
                 source = self.server.service.add_source(
-                    str(body.get("name", "")), str(body.get("url", "")))
+                    str(body.get("name", "")), str(body.get("url", "")),
+                    source_type=str(body.get("source_type", "rss") or "rss"),
+                    base_url=body.get("base_url"),
+                )
                 return self._json(201, {"source": source})
             if path == "/api/sources/sync":
                 return self._json(200, {"results": self.server.service.sync_all()})
@@ -1610,6 +1626,8 @@ class Handler(BaseHTTPRequestHandler):
             status = 503 if "not configured" in str(exc).lower() else 502
             return self._json(status, {"error": str(exc)})
         except ValueError as exc:
+            return self._json(400, {"error": str(exc)})
+        except ManualImportError as exc:
             return self._json(400, {"error": str(exc)})
         except KeyError as exc:
             return self._json(404, {"error": str(exc)})

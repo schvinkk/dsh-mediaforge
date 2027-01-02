@@ -1,12 +1,19 @@
-"""结构化平台规则库与规则校验器。
+"""结构化平台规则库与规则校验器（Phase 2：可信回填 + 规则分级）。
 
 设计原则（见审查建议 3.7 / 工程 D）：
 
 - 每条规则带来源 URL、验证日期、适用账号类型；没有权威来源的数字一律
-  ``trusted=False`` / ``needs_verification=True``，并在消息里标注“待复核”。
+  ``trusted=False`` / ``needs_verification=True``，并在消息里标注"待复核"。
 - **不在本仓库编造平台官方字符数、图片尺寸、数量上限**。无法从权威官方文档核实的字段，
   约束值留空（``None``），校验器对空约束不发声；等拿到官方来源后再回填。
 - 校验器只做结构化、可解释的检查，返回 issue 列表；它不代表平台官方审核，也不做事实核验。
+
+可信分级与发声规则：
+
+- ``trusted=False`` 的规则即使命中超限约束，也只能产出 ``warning``（不得产出 ``error``），
+  因为约束本身待复核；
+- ``trusted=True`` 且确实超限，才允许产出 ``error``；
+- 规则条目缺 ``source_url`` 或 ``verified_date`` 时，按不可信处理（测试会强制校验完整性）。
 
 issue 结构::
 
@@ -16,7 +23,7 @@ issue 结构::
         "code": str,
         "message": str,
         "suggestion": str,
-        "rule_trusted": bool,   # 触发该 issue 的约束是否来自可信来源
+        "rule_trusted": bool,
     }
 """
 from __future__ import annotations
@@ -39,6 +46,7 @@ class RuleConstraint:
     max_count: int | None = None
     max_width: int | None = None
     max_height: int | None = None
+    max_bytes: int | None = None
     allowed_formats: tuple[str, ...] = field(default_factory=tuple)
 
 
@@ -54,6 +62,7 @@ def _rule(
     hashtags: RuleConstraint,
     external_links_allowed: bool | None,
     external_links_note: str,
+    ai_labeling_note: str = "",
 ) -> dict[str, Any]:
     # 没有权威来源 URL 时，规则一律标记为待复核、不可信。
     trusted = source_url is not None
@@ -62,7 +71,7 @@ def _rule(
         "label": label,
         "account_types": list(account_types),
         "source_url": source_url,
-        "verified_date": RULES_VERIFIED_DATE,
+        "verified_date": RULES_VERIFIED_DATE if trusted else None,
         "trusted": trusted,
         "needs_verification": not trusted,
         "notes": notes,
@@ -80,6 +89,7 @@ def _rule(
                 "max_count": images.max_count,
                 "max_width": images.max_width,
                 "max_height": images.max_height,
+                "max_bytes": images.max_bytes,
                 "allowed_formats": list(images.allowed_formats),
             },
             "hashtags": {"max_count": hashtags.max_count},
@@ -88,19 +98,58 @@ def _rule(
                 "note": external_links_note,
             },
         },
+        "ai_labeling": {"note": ai_labeling_note},
     }
 
 
-# 七个内容适配平台。约束值在未取得权威官方来源前全部留空（None），避免把经验值当成官方限制。
+# 可信回填说明（2027-01-02 人工核对）：
+#
+# wechat（微信公众号）：来源为微信开放文档「新增草稿」服务端接口；
+#   title ≤32 字、content <2 万字符且 <1M；摘要 digest ≤120 字；图片消息最多 20 张。
+#   注意：编辑器端标题可能显示更紧的限制，正文内图片数量未在该接口文档列明。
+# douyin（抖音）：来源为抖音开放平台「创建图文」接口；
+#   单张图片 ≤20M，每次最多上传 30 张；配文字数上限未在该接口页面列明。
+# 其余平台（小红书 / 微博 / 知乎 / 百家号 / 头条）：未取得可直接打开且含明确数值的
+#   现行官方文档（微博头条文章接口文档已标注作废），约束保持空值、trusted=False。
 PLATFORM_RULES: dict[str, dict[str, Any]] = {}
+
+PLATFORM_RULES["wechat"] = _rule(
+    "wechat", "微信公众号", ["订阅号", "服务号"],
+    "https://developers.weixin.qq.com/doc/subscription/api/draftbox/draftmanage/api_draft_add",
+    "约束来自公众号草稿箱服务端接口文档；编辑器端标题/摘要显示限制可能更紧，正文内图片数量未在该接口列明。",
+    title=RuleConstraint(max_chars=32),
+    body=RuleConstraint(max_chars=20000),
+    images=RuleConstraint(),
+    hashtags=RuleConstraint(),
+    external_links_allowed=None,
+    external_links_note="正文去除 JS，外部图片 URL 会被过滤；「阅读原文」地址另受 1KB 限制。",
+    ai_labeling_note="涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。",
+)
+
+PLATFORM_RULES["douyin"] = _rule(
+    "douyin", "抖音", ["个人号", "企业号"],
+    "https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/video-management",
+    "约束来自抖音开放平台「创建图文」接口文档；配文字数上限未在该接口页面列明。",
+    title=RuleConstraint(),
+    body=RuleConstraint(),
+    images=RuleConstraint(max_count=30, max_bytes=20 * 1024 * 1024),
+    hashtags=RuleConstraint(),
+    external_links_allowed=None,
+    external_links_note="外链与导流受平台审核规则约束，具体以发布页与审核规范为准。",
+    ai_labeling_note="涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。",
+)
+
 for _pid, _label, _accounts, _notes in [
-    ("wechat", "微信公众号", ["订阅号", "服务号"], "公众号标题、摘要、封面与正文限制随账号类型与编辑器版本变化，需按官方最新文档复核。"),
-    ("xiaohongshu", "小红书", ["个人号", "专业号"], "笔记标题/正文/图卡数量与尺寸限制需以官方创作中心与开放平台最新规范为准。"),
-    ("douyin", "抖音", ["个人号", "企业号"], "图文/短视频配文、图片数量与尺寸限制需按最新官方规范复核；视频规则另计。"),
-    ("weibo", "微博", ["个人号", "认证号"], "短文案字数、话题与外链限制受账号类型和会员等级影响，需复核。"),
-    ("baijiahao", "百度百家号", ["个人号", "机构号"], "标题/正文/图片限制需按百家号最新创作规范复核。"),
-    ("zhihu", "知乎", ["个人号", "机构号"], "回答/文章字数、配图与外链规则需以知乎官方规范为准。"),
-    ("toutiao", "今日头条", ["个人号", "机构号"], "文章/微头条字数与配图限制需按头条最新规范复核；视频规则与文章规则不同。"),
+    ("xiaohongshu", "小红书", ["个人号", "专业号"],
+     "笔记标题/正文/图卡数量与尺寸限制需以官方创作中心与开放平台最新规范为准；本次未取得可直接核对的现行官方数值文档。"),
+    ("weibo", "微博", ["个人号", "认证号"],
+     "短微博字数、话题与外链限制受账号类型和会员等级影响；开放平台头条文章接口文档已标注作废，需复核现行规范。"),
+    ("baijiahao", "百度百家号", ["个人号", "机构号"],
+     "标题/正文/图片限制需按百家号最新创作规范复核；本次未取得含明确数值的官方文档。"),
+    ("zhihu", "知乎", ["个人号", "机构号"],
+     "回答/文章字数、配图与外链规则需以知乎官方规范为准；本次未取得含明确数值的官方文档。"),
+    ("toutiao", "今日头条", ["个人号", "机构号"],
+     "文章/微头条字数与配图限制需按头条最新规范复核；视频规则与文章规则不同，本次未取得官方数值文档。"),
 ]:
     PLATFORM_RULES[_pid] = _rule(
         _pid, _label, _accounts, None, _notes,
@@ -110,6 +159,7 @@ for _pid, _label, _accounts, _notes in [
         hashtags=RuleConstraint(),
         external_links_allowed=None,
         external_links_note="外链是否允许、以何种形式呈现待按官方规范复核。",
+        ai_labeling_note="涉及 AI 生成内容时按平台最新声明要求标注；本仓库未回填具体标识入口。",
     )
 
 
@@ -137,6 +187,13 @@ def _issue(level: str, field: str, code: str, message: str,
     }
 
 
+def _cap_level(level: str, trusted: bool) -> str:
+    """不可信规则不得产出 error；error 降级为 warning。"""
+    if not trusted and level == "error":
+        return "warning"
+    return level
+
+
 def validate_against_rules(platform: str, payload: dict[str, Any],
                            rule: dict[str, Any] | None = None) -> dict[str, Any]:
     """按规则校验一份待发布内容，返回结构化 issue 列表。
@@ -145,7 +202,7 @@ def validate_against_rules(platform: str, payload: dict[str, Any],
 
     - ``title``: str
     - ``body``: str
-    - ``images``: list[dict]，每项可含 ``width``/``height``/``format``
+    - ``images``: list[dict]，每项可含 ``width``/``height``/``format``/``bytes``
     - ``hashtags``: list[str] 或逗号分隔字符串
     - ``external_links``: list[str]
 
@@ -154,7 +211,7 @@ def validate_against_rules(platform: str, payload: dict[str, Any],
     if rule is None:
         rule = get_platform_rule(platform)
     constraints = rule["constraints"]
-    trusted = rule["trusted"]
+    trusted = bool(rule["trusted"])
     issues: list[dict[str, Any]] = []
 
     title = str(payload.get("title", "")).strip()
@@ -167,94 +224,79 @@ def validate_against_rules(platform: str, payload: dict[str, Any],
         hashtags = [tag.strip() for tag in hashtags.replace("，", ",").split(",") if tag.strip()]
     external_links = payload.get("external_links", []) or []
 
+    def add(level: str, field: str, code: str, message: str, suggestion: str) -> None:
+        issues.append(_issue(_cap_level(level, trusted), field, code, message, suggestion, trusted))
+
     if not title and rule["platform_id"] != "douyin":
-        issues.append(_issue(
-            "warning", "title", "title_missing",
-            "缺少标题。", "先明确作品核心信息，再写一个具体、准确的标题。", trusted,
-        ))
+        add("warning", "title", "title_missing",
+            "缺少标题。", "先明确作品核心信息，再写一个具体、准确的标题。")
 
     title_rule = constraints["title"]
     if title:
         if title_rule["max_chars"] is not None and len(title) > title_rule["max_chars"]:
-            issues.append(_issue(
-                "error", "title", "title_too_long",
+            add("error", "title", "title_too_long",
                 f"标题 {len(title)} 字符，超过规则上限 {title_rule['max_chars']}。",
-                "压缩背景信息，把主题和最重要的价值前置。", trusted,
-            ))
+                "压缩背景信息，把主题和最重要的价值前置。")
         if title_rule["min_chars"] is not None and len(title) < title_rule["min_chars"]:
-            issues.append(_issue(
-                "info", "title", "title_too_short",
+            add("info", "title", "title_too_short",
                 f"标题 {len(title)} 字符，少于建议下限 {title_rule['min_chars']}。",
-                "补充主题对象或读者收益，避免空洞词语。", trusted,
-            ))
+                "补充主题对象或读者收益，避免空洞词语。")
 
     body_rule = constraints["body"]
     if body:
         if body_rule["max_chars"] is not None and len(body) > body_rule["max_chars"]:
-            issues.append(_issue(
-                "error", "body", "body_too_long",
+            add("error", "body", "body_too_long",
                 f"正文 {len(body)} 字符，超过规则上限 {body_rule['max_chars']}。",
-                "拆分长文或删减重复论述。", trusted,
-            ))
+                "拆分长文或删减重复论述。")
         if body_rule["min_chars"] is not None and len(body) < body_rule["min_chars"]:
-            issues.append(_issue(
-                "info", "body", "body_too_short",
+            add("info", "body", "body_too_short",
                 f"正文 {len(body)} 字符，少于建议下限 {body_rule['min_chars']}。",
-                "补充背景、关键事实、分析依据或下一步建议。", trusted,
-            ))
+                "补充背景、关键事实、分析依据或下一步建议。")
     elif rule["platform_id"] != "douyin":
-        issues.append(_issue(
-            "warning", "body", "body_missing",
-            "缺少正文。", "补充正文内容后再做平台适配。", trusted,
-        ))
+        add("warning", "body", "body_missing",
+            "缺少正文。", "补充正文内容后再做平台适配。")
 
     image_rule = constraints["images"]
     if image_rule["max_count"] is not None and len(images) > image_rule["max_count"]:
-        issues.append(_issue(
-            "error", "images", "image_too_many",
+        add("error", "images", "image_too_many",
             f"图片 {len(images)} 张，超过规则上限 {image_rule['max_count']}。",
-            "删减非必要图片，保留信息量最高的图。", trusted,
-        ))
+            "删减非必要图片，保留信息量最高的图。")
     for index, image in enumerate(images):
         if not isinstance(image, dict):
             continue
         width = image.get("width")
         height = image.get("height")
         fmt = str(image.get("format", "")).lower()
+        size_bytes = image.get("bytes") or image.get("size_bytes")
         if image_rule["allowed_formats"] and fmt and fmt not in image_rule["allowed_formats"]:
-            issues.append(_issue(
-                "warning", "images", "image_format_unsupported",
+            add("warning", "images", "image_format_unsupported",
                 f"第 {index + 1} 张图片格式 {fmt} 不在允许列表内。",
-                "转换为平台允许的图片格式后再上传。", trusted,
-            ))
+                "转换为平台允许的图片格式后再上传。")
         if width is not None and image_rule["max_width"] is not None and width > image_rule["max_width"]:
-            issues.append(_issue(
-                "warning", "images", "image_width_exceeded",
+            add("warning", "images", "image_width_exceeded",
                 f"第 {index + 1} 张图片宽度 {width}px 超过上限 {image_rule['max_width']}px。",
-                "压缩或裁剪到规则宽度以内。", trusted,
-            ))
+                "压缩或裁剪到规则宽度以内。")
         if height is not None and image_rule["max_height"] is not None and height > image_rule["max_height"]:
-            issues.append(_issue(
-                "warning", "images", "image_height_exceeded",
+            add("warning", "images", "image_height_exceeded",
                 f"第 {index + 1} 张图片高度 {height}px 超过上限 {image_rule['max_height']}px。",
-                "压缩或裁剪到规则高度以内。", trusted,
-            ))
+                "压缩或裁剪到规则高度以内。")
+        if size_bytes is not None and image_rule.get("max_bytes") is not None \
+                and int(size_bytes) > image_rule["max_bytes"]:
+            add("warning", "images", "image_size_exceeded",
+                f"第 {index + 1} 张图片体积 {int(size_bytes)}B 超过上限 {image_rule['max_bytes']}B。",
+                "压缩图片体积后再上传。")
 
     hashtag_rule = constraints["hashtags"]
     if hashtag_rule["max_count"] is not None and len(hashtags) > hashtag_rule["max_count"]:
-        issues.append(_issue(
-            "warning", "hashtags", "too_many_hashtags",
+        add("warning", "hashtags", "too_many_hashtags",
             f"话题标签 {len(hashtags)} 个，超过规则上限 {hashtag_rule['max_count']}。",
-            "只保留与内容最相关的少数话题标签。", trusted,
-        ))
+            "只保留与内容最相关的少数话题标签。")
 
     link_rule = constraints["external_links"]
     if external_links and link_rule["allowed"] is False:
-        issues.append(_issue(
-            "error", "external_links", "external_link_not_allowed",
+        add("error", "external_links", "external_link_not_allowed",
             "该平台规则不允许在正文放置外链。",
-            "移除外链，或按平台允许的方式引导读者。", trusted,
-        ))
+            "移除外链，或按平台允许的方式引导读者。")
 
     summary = {
         "issue_count": len(issues),
@@ -269,10 +311,12 @@ def validate_against_rules(platform: str, payload: dict[str, Any],
         "needs_verification": rule["needs_verification"],
         "source_url": rule["source_url"],
         "verified_date": rule["verified_date"],
+        "ai_labeling": rule.get("ai_labeling", {"note": ""}),
         "issues": issues,
         "summary": summary,
         "limitations": [
             "规则库未回填官方字符/图片/数量上限时，对应校验不发声；不要把缺失限制理解为“无限制”。",
+            "不可信（待复核）规则命中超限只会给出 warning，不会给出 error。",
             "本校验为结构化检查，不代表平台官方审核，也不做事实核验。",
         ],
     }

@@ -25,6 +25,15 @@ CREATE TABLE IF NOT EXISTS sources (
     last_modified TEXT,
     last_fetched_at TEXT,
     last_error TEXT,
+    source_type TEXT NOT NULL DEFAULT 'rss' CHECK (source_type IN ('rss','rsshub','manual')),
+    base_url TEXT,
+    last_success_at TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    last_http_status INTEGER,
+    last_latency_ms INTEGER,
+    total_fetches INTEGER NOT NULL DEFAULT 0,
+    total_failures INTEGER NOT NULL DEFAULT 0,
+    last_error_kind TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE TABLE IF NOT EXISTS content_items (
@@ -209,6 +218,30 @@ class Database:
                 if name not in profile_columns:
                     conn.execute(f"ALTER TABLE creator_profile ADD COLUMN {name} {ddl}")
 
+            # Phase 2：来源健康度指标（增量迁移，老库逐列补齐，不删除已有数据）。
+            source_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sources)")}
+            health_columns = (
+                ("source_type", "TEXT NOT NULL DEFAULT 'rss'"),
+                ("base_url", "TEXT"),
+                ("last_success_at", "TEXT"),
+                ("consecutive_failures", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_http_status", "INTEGER"),
+                ("last_latency_ms", "INTEGER"),
+                ("total_fetches", "INTEGER NOT NULL DEFAULT 0"),
+                ("total_failures", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_error_kind", "TEXT"),
+            )
+            for name, ddl in health_columns:
+                if name not in source_columns:
+                    conn.execute(f"ALTER TABLE sources ADD COLUMN {name} {ddl}")
+
+            # Phase 2：内容条目来源标记（手动导入 / 抓取），老库默认 feed。
+            item_columns = {row["name"] for row in conn.execute("PRAGMA table_info(content_items)")}
+            if "provenance" not in item_columns:
+                conn.execute(
+                    "ALTER TABLE content_items ADD COLUMN provenance TEXT NOT NULL DEFAULT 'feed'"
+                )
+
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
         is_memory = self._memory_connection is not None
@@ -229,17 +262,46 @@ class Database:
             else:
                 self._memory_lock.release()
 
-    def add_source(self, name: str, url: str, kind: str = "rss") -> dict:
+    def add_source(self, name: str, url: str, kind: str = "rss",
+                   source_type: str | None = None, base_url: str | None = None) -> dict:
+        stype = source_type or kind
+        if stype not in {"rss", "rsshub", "manual"}:
+            raise ValueError("source_type 必须是 rss / rsshub / manual")
         with self.connection() as conn:
             try:
                 cur = conn.execute(
-                    "INSERT INTO sources(name,url,kind) VALUES(?,?,?)",
-                    (name.strip(), url.strip(), kind),
+                    "INSERT INTO sources(name,url,kind,source_type,base_url) VALUES(?,?,?,?,?)",
+                    (name.strip(), url.strip(), kind, stype, base_url),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ValueError("A source with this URL already exists") from exc
             row = conn.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
             return dict(row)
+
+    def record_source_success(self, source_id: int, *, fetched_at: str,
+                             http_status: int | None, latency_ms: int | None) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """UPDATE sources SET
+                   last_fetched_at=?, last_success_at=?, consecutive_failures=0,
+                   last_http_status=?, last_latency_ms=?,
+                   total_fetches=total_fetches+1, last_error=NULL, last_error_kind=NULL
+                   WHERE id=?""",
+                (fetched_at, fetched_at, http_status, latency_ms, source_id),
+            )
+
+    def record_source_failure(self, source_id: int, *, fetched_at: str,
+                             http_status: int | None, latency_ms: int | None,
+                             error_kind: str, error: str | None) -> None:
+        with self.connection() as conn:
+            conn.execute(
+                """UPDATE sources SET
+                   last_fetched_at=?, consecutive_failures=consecutive_failures+1,
+                   last_http_status=?, last_latency_ms=?,
+                   total_fetches=total_fetches+1, total_failures=total_failures+1,
+                   last_error=?, last_error_kind=? WHERE id=?""",
+                (fetched_at, http_status, latency_ms, error, error_kind, source_id),
+            )
 
     def list_sources(self, include_internal: bool = False) -> list[dict]:
         where = "" if include_internal else " WHERE kind <> 'manual'"
@@ -262,7 +324,6 @@ class Database:
                    last_error=? WHERE id=?""",
                 (etag, last_modified, fetched_at, error, source_id),
             )
-
     def save_items(self, source_id: int, items: list[dict]) -> int:
         """Persist canonical content once while retaining each feed's provenance."""
         inserted = 0
@@ -310,6 +371,66 @@ class Database:
                          item["fetched_at"], item["content_hash"], stored["id"]),
                     )
         return inserted
+
+    def get_or_create_manual_import_source(self) -> dict:
+        """内部人工导入源（source_type=manual，不参与抓取）。"""
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT id FROM sources WHERE url=?", ("manual://import",),
+            ).fetchone()
+            if row is None:
+                cur = conn.execute(
+                    """INSERT INTO sources(name,url,kind,source_type,enabled)
+                       VALUES(?,?,?,?,0)""",
+                    ("人工导入（手动提交）", "manual://import", "manual", "manual"),
+                )
+                source_id = cur.lastrowid
+            else:
+                source_id = int(row["id"])
+            return dict(conn.execute("SELECT * FROM sources WHERE id=?",
+                                     (source_id,)).fetchone())
+
+    def import_manual_items(self, items: list[dict]) -> dict:
+        """写入手动导入条目；按规范化 URL 去重，provenance=manual_import。
+
+        ``items`` 已通过 URL 校验（http/https）。返回 imported / duplicated /
+        每条记录的内部 item_id（用于选题候选）。
+        """
+        now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        source = self.get_or_create_manual_import_source()
+        source_id = int(source["id"])
+        imported: list[dict] = []
+        duplicated: list[dict] = []
+        with self.connection() as conn:
+            for item in items:
+                canonical = item["canonical_url"]
+                existing = conn.execute(
+                    "SELECT id FROM content_items WHERE canonical_url=?", (canonical,),
+                ).fetchone()
+                if existing is not None:
+                    duplicated.append({"url": canonical, "item_id": int(existing["id"])})
+                    continue
+                cur = conn.execute(
+                    """INSERT INTO content_items
+                       (source_id,title,url,canonical_url,summary,author,published_at,
+                        fetched_at,content_hash,provenance)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (source_id, item["title"], item["url"], canonical,
+                     item.get("summary", ""), item.get("author", ""),
+                     item.get("published_at"), now, item["content_hash"], "manual_import"),
+                )
+                item_id = int(cur.lastrowid)
+                conn.execute(
+                    """INSERT INTO content_item_sources
+                       (content_item_id,source_id,title,url,summary,author,published_at,
+                        fetched_at,content_hash)
+                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (item_id, source_id, item["title"], item["url"],
+                     item.get("summary", ""), item.get("author", ""),
+                     item.get("published_at"), now, item["content_hash"]),
+                )
+                imported.append({"url": canonical, "item_id": item_id})
+        return {"imported": imported, "duplicated": duplicated}
 
     def list_items(self, limit: int = 50, offset: int = 0,
                    query: str | None = None, source_id: int | None = None) -> list[dict]:
