@@ -9,12 +9,17 @@
 > **把「今天写什么、怎么写、发到哪」变成一条普通人也能走通的创作流水线。**  
 > **Editorial Studio for independent creators — trend radar, topic desk, draft room, platform formatter and publishing checklist. Local-first, AI optional, noncommercial source-available.**
 
-[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [快速创作指南](docs/CONTENT_KIT.md) · [DSH 插件指南](docs/DSH_PLUGIN.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[简体中文](#中文) · [English](#english) · [AI 模型配置](docs/AI_PROVIDERS.md) · [快速创作指南](docs/CONTENT_KIT.md) · [DSH 插件指南](docs/DSH_PLUGIN.md) · [能力清单](docs/FEATURE_STATUS.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Publishing](docs/PUBLISHING.md) · [API reference](docs/API.md) · [Platform outputs](docs/PLATFORM_OUTPUTS.md) · [Open-source research](docs/OPEN_SOURCE_RESEARCH.md) · [Credits](CREDITS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ![DSH MediaForge 横幅](docs/assets/banner.png)
 
 **当前版本：`v0.7.0` · 创作者编辑部 + 快速创作 ContentKit + 原生 DSH 插件**  
-一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看热点 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
+一个真正能独立运行的桌面/本地 Web 工作台：**不接 AI 也能走完「选赛道 → 看选题源 → 写提纲 → 适配平台 → 发布前检查」**；想用 AI 时，在设置页填入任意 OpenAI 兼容服务或你自己的中转站即可，Key 只存在本机、不回显。
+
+> **能力边界速览（避免误读）**：
+> - **热点雷达 = RSS/Atom 与公开信息源聚合**，不是抖音/小红书/微博等平台的实时热榜、站内搜索或热度数据；规则选题打分不是流量预测，不承诺爆款。
+> - 平台能力分四级：**内容适配**（生成文案/结构）→ **人工发布**（清单/复制/导出）→ **官方账号连接**（授权/凭据）→ **自动发布与数据读取**（API + 权限 + 审核均满足才可用）。七个平台只做到第一级内容适配；微信公众号、抖音有连接器代码但未用真实账号验收，其余平台连接器仍为计划。
+> - 机器可读能力清单见 [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md) 与 `GET /api/capabilities`。
 
 ### 界面实拍（v0.6.0 · 演示数据）
 
@@ -60,7 +65,7 @@
 
 1. **快速创作（最快入口）**（`快速创作`）：写一句想法（或从选题库选已有选题）+ 3–5 行手头素材，选平台、内容目标（干货教程 / 观点评论 / 经验复盘 / 清单盘点）与本地/AI 模式，一键得到整套内容包并保存为草稿；可继续在写稿台编辑、加入内容日历、生成 7 平台版本、下载封面图卡 ZIP 素材包，或直接去发布助手。
 2. **选赛道 / 填账号画像**（`我的赛道`）：不知道怎么填就点一张赛道卡片，自动预填赛道、受众、语气、关键词、排除词、内容目标、主发平台；之后可以自由改。
-3. **收热点**（`热点雷达`）：按 9 大分类浏览 51 个公开 RSS/Atom 源模板，搜索过滤后「一键批量订阅」；也可以自己粘贴任意公开 RSS/Atom 地址。同步后在「采集条目」里按来源筛选、搜索、分页浏览，感兴趣的直接「转为选题」。
+3. **收选题源**（`热点雷达`）：按 9 大分类浏览 51 个公开 RSS/Atom 源模板，搜索过滤后「一键批量订阅」；也可以自己粘贴任意公开 RSS/Atom 地址。注意这里聚合的是公开订阅源，不是各平台实时热榜。同步后在「采集条目」里按来源筛选、搜索、分页浏览，感兴趣的直接「转为选题」。
 4. **看选题**（`选题库`）：系统按时效、跨来源、画像关键词匹配、证据数量给出可解释的规则分。每条选题默认只显示 4 个主操作：
    - **先写本地提纲（免 AI）**：立刻生成带来源链接、待补充占位、可编辑提纲的草稿；
    - **AI 写稿**：未配置 AI 时给出中文引导；
@@ -123,9 +128,10 @@
 - 内容日历：时区感知排期、月视图、平台/状态筛选、`.ics` 导出；内容诊断；表现数据导入与同口径分析。
 - 快速创作 ContentKit：一句话 + 素材 → 5 标题 / 封面标题 / 钩子 / 提纲 / 初稿 / 摘要 / 图卡要点 / 标签 / 首评 / 发布提醒；本地免 AI 与 AI 双模式；手动灵感选题；封面与图卡 SVG（4 主题）；ZIP 素材包（MD/TXT/清单/SVG/metadata）；一键 7 平台本地版本（见 [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md)）。
 - 独立 Web App、Python wheel、可选 MCP stdio 服务、Universal Skill、**原生 DSH 组合包**（6 个工具 + Web 面板 + 自动启动本地服务，见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)）；托管版 Cloudflare Worker + Supabase Edge `mediaforge-api`（版本 0.7.0）与本地 v0.5.x 能力对齐，支持主站账号隔离（v0.6.0 快速创作 / 图卡 / 素材包 / 批量版本为本地 Python 服务独有，托管 Edge 暂未提供）。
-- 托管版已实现的平台直连：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）。其余平台仍需人工发布，不伪造自动发布能力。
+- 平台能力按四级区分（详见 [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md)）：七个平台均提供**内容适配**（本地规则/AI 生成文案结构）与**人工发布**清单；**官方账号连接**与**自动发布/数据读取**仅微信公众号、抖音有连接器代码，且均未用真实平台账号验收（状态：需真实凭据）；其余平台连接器为计划阶段，不伪造自动发布能力。
+- 已落地的连接器：微信公众号 AppID/AppSecret 官方 API（封面/正文图片上传、草稿、明确确认后的发布提交、状态查询、Data Cube 统计）与抖音官方 OAuth / 图文投稿（需配置应用及 `video.create` 权限）；两者的发布资格、账号资质与线上结果均需在真实环境复验。
 - 安全：AES-256-GCM 令牌加密、OAuth state 短时单次哈希保存、RSS 抓取 SSRF 防护（公网 IP 固定、禁代理、重定向复检、响应大小/超时/限速）、本地 API Host/Origin 校验、非 loopback 绑定强制 Bearer Token。
-- **测试**：Python 全量 **195 passed, 1 skipped, 37 subtests passed**；DSH 插件测试 **4 passed**（真实本地服务端到端）；托管 Edge 契约 harness **49 checks passed**；`npm run verify:bundle` 通过；`web/` 与 `mediaforge/web/` 静态资源逐字节一致；真实浏览器走查在 Windows Edge 与 Linux Chromium 两套环境完成：总览、四步引导、画像预填、分类批量订阅与真实公网 RSS 同步、本地提纲与编辑保存、本地适配、发布助手、AI 设置测试/保存/刷新持久化/清除、内容诊断与移动端布局，并接入真实本地 HTTP 服务、真实公网 RSS 与 fake OpenAI 兼容网关验证完整 AI 保存/测试/清除链路；v0.6.0 另走查快速创作（示例填入 → 生成内容包 → 切换图卡主题 → ZIP 素材包下载 → 日历预填并保存 → 发布助手预选草稿与平台 → 写稿台 → 7 平台本地版 → ZIP 下载 → 移动端/平板布局），无 JS 异常、无 ≥400 的 `/api` 响应。
+- **测试**：本轮 Python 全量 **237 passed, 1 skipped, 37 subtests passed**（`python3 -m pytest -q`，离线可复现）；DSH 插件 Node 测试与托管 Edge 契约 harness 为独立 Node 流程，其历史结果见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)，本轮未在 Python CI 内重跑；`web/` 与 `mediaforge/web/` 静态资源由 `scripts/sync_web_assets.py` 单向同步并保证逐字节一致；既有真实浏览器走查记录见历史版本说明，不代表本轮重新验收。
 
 **尚未实现 / 边界说明**：DSH 插件的本地服务自动启动需要 Python 3.10+（无 Python 时插件本身可安装/加载但工具返回安装指引，也可用 `MEDIAFORGE_API_URL` 连接远程服务）；快速创作、SVG 图卡、素材包和 7 平台批量版本只在本地 Python 服务提供，托管 Edge 仍保持 v0.5.x 接口；图卡为本地 SVG 源文件（不内置在线设计器或 `.docx` 导出，可用浏览器/Figma/Inkscape 编辑后导出 PNG，文案可下载 Markdown/TXT/HTML 再转 Word/PDF）；小红书、微博、知乎、百家号、今日头条没有官方开放自动发布接口，本项目只提供适配内容 + 发布检查清单 + 人工发布指引，不模拟点击、不绕过登录；抖音视频发布与数据分析、公众号远端历史草稿读取尚未实现；独立本地 Python 服务是单用户模式，托管版通过主站账号和服务端 `account_id` 隔离；选题排序是规则打分而非流量预测，不承诺爆款；PyPI 首次发布需先在 PyPI 配置 Trusted Publisher（未配置时 Release 工作流默认跳过 PyPI job，不会导致整个发版失败；配置后在仓库 Variables 设置 `PYPI_PUBLISH_ENABLED=true` 即可启用），GitHub Release 始终独立可用。
 
@@ -197,6 +203,7 @@ POST /api/calendar/entries    GET /api/calendar/upcoming  GET /api/calendar/expo
 GET  /api/publishing/checklist?platform=&format=json|md
 POST /api/analytics/import    GET /api/analytics/performance
 GET  /api/backup              GET /api/platforms  GET /api/accounts
+GET  /api/capabilities       # 机读能力清单（与 FEATURE_STATUS.md / capabilities.json 同源）
 ```
 
 完整请求/响应示例见 [docs/API.md](docs/API.md)。DSH 插件安装见 [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md)，MCP 安装见 [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md)。
@@ -240,7 +247,7 @@ dsh-mediaforge/
 
 AI is optional, not a gate. Anything that claims to publish automatically must use official platform APIs and explicit user confirmation; platforms without official publishing APIs are handled through formatted output, checklists and human publishing. No virality or traffic guarantees.
 
-**Status**: `v0.7.0`, actively developed. Python suite: 195 passed / 1 skipped / 37 subtests; DSH plugin tests: 4 passed (real local Python service end-to-end); hosted Edge contract harness: 49 checks; `npm run verify:bundle` passed. See [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
+**Status**: `v0.7.0`, actively developed. Python suite: **237 passed / 1 skipped / 37 subtests** (`python3 -m pytest -q`, offline); the DSH plugin Node tests and hosted Edge contract harness are separate Node flows whose historical results are recorded in [docs/DSH_PLUGIN.md](docs/DSH_PLUGIN.md) and were not re-run in this Python CI round. Machine-readable capability list: [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md) and `GET /api/capabilities`. See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/API.md](docs/API.md), [docs/CONTENT_KIT.md](docs/CONTENT_KIT.md), [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

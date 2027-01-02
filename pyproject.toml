@@ -57,4 +57,4 @@ packages = ["mediaforge", "mediaforge.web"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-"mediaforge" = ["web/*.html", "web/*.js", "web/*.css"]
+"mediaforge" = ["web/*.html", "web/*.js", "web/*.css", "capabilities.json"]

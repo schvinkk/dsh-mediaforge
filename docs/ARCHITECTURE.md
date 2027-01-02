@@ -64,6 +64,19 @@ Source Registry
 
 A rank on one platform is not a universal measure of demand. Scores must expose their components and missing data. Do not synthesize unavailable engagement numbers.
 
+> **Source boundary**: the current discovery pipeline ingests RSS/Atom and public sources only; it does **not** read Douyin/Xiaohongshu/Weibo real-time hot lists, in-platform search, or engagement metrics. Rule-based topic scores are not traffic predictions.
+
+## Platform capability levels
+
+Each platform is described along four independent levels that must not be conflated:
+
+1. **Content adaptation** — generate copy, structure and assets for the platform.
+2. **Manual publishing** — checklist, copy/export, open the platform creation center.
+3. **Official account connection** — OAuth or documented credential connection.
+4. **Auto-publish / data read** — available only when API, scope, app review and account eligibility all line up.
+
+The machine-readable registry lives in `mediaforge/feature_status.py`, mirrored to `mediaforge/capabilities.json`, `docs/FEATURE_STATUS.md` and `GET /api/capabilities`. A connector that has code but has not been verified with a real account is marked `needs_real_credentials`, not "integrated".
+
 ## Model abstraction
 
 Model providers are adapters behind a common interface. Provider credentials are user-supplied, stored outside source control, redacted from logs, and never returned in API responses. Prompts and output schemas remain provider-neutral. Since 0.5.0, local users can store one OpenAI-compatible profile (base URL, model, key, loopback-HTTP opt-in) in `ai_settings.json` beside the database with `0600` permissions; environment variables still take precedence and lock the local file. Local fallbacks (`local_writer.py`: outline generation and rule-based 7-platform adaptation) sit alongside the AI adapter so the core workflow remains usable without any provider.

@@ -28,13 +28,17 @@ jobs:
         run: python -m unittest discover -v
       - name: Validate JavaScript syntax
         run: node --check web/app.js && node --check mediaforge/web/app.js
-      - name: Check packaged assets match source assets
+      - name: Sync web assets from single source and verify mirror parity
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          for name in ("index.html", "app.js", "style.css"):
-              assert (Path("web") / name).read_bytes() == (Path("mediaforge/web") / name).read_bytes(), name
-          PY
+          python scripts/sync_web_assets.py
+          # 生成的镜像必须已随源码提交：重新生成后不允许出现未提交的差异。
+          git diff --exit-code mediaforge/web/
+          python scripts/sync_web_assets.py --check
+      - name: Verify capabilities artifacts are in sync with the registry
+        run: |
+          python scripts/export_capabilities.py
+          git diff --exit-code mediaforge/capabilities.json docs/FEATURE_STATUS.md
+          python scripts/export_capabilities.py --check
       - name: Build wheel and source distribution
         run: |
           python -m pip install --upgrade build twine tomli
@@ -53,7 +57,14 @@ jobs:
           metadata = tomllib.loads(Path("pyproject.toml").read_text())["project"]
           assert metadata["version"] == __version__
           assert metadata["name"] == "dsh-mediaforge"
-          assert metadata["license"] == "MIT"
+          # 现行许可是自定义非商业许可（SPDX LicenseRef-*），不是 MIT；禁止再硬编码 MIT。
+          license_id = str(metadata["license"])
+          assert license_id.startswith("LicenseRef-"), f"unexpected license identifier: {license_id}"
+          license_text = Path("LICENSE").read_text(encoding="utf-8")
+          assert "LicenseRef-Schvinkk-ZFluentK-NonCommercial-1.0" in license_text
+          for clause in ("非商业", "禁止", "商业"):
+              assert clause in license_text, f"LICENSE 缺少非商业条款关键词：{clause}"
+          assert "MIT" not in license_id, "package license must not claim MIT"
           wheel = glob.glob("dist/*.whl")[0]
           with zipfile.ZipFile(wheel) as archive:
               names = archive.namelist()
